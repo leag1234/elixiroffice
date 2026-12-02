@@ -64,6 +64,10 @@
      }
      const views=editor?.wb?.wsViews;
      if(!views)return;
+     // The cell drawing contexts skip a font load when the name, size and style are those of the last call: the
+     // face drawn for "Calibri" stays the packaged substitute while shaping now gives the computer face glyph
+     // ids, and every cell draws as gibberish (#112). Forget that last font so the next draw loads the new face.
+     window.AscCommonExcel?.resetDrawingContextFonts?.();
      for(const key in views)views[key]?.cache?.reset?.();
      editor.wb.drawWorksheet?.();
     }catch{}

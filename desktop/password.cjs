@@ -87,6 +87,7 @@ function encrypted(input,format){
  const bytes=Buffer.from(input);
  if(office.has(format)&&bytes.subarray(0,8).equals(signature))return compound(bytes);
  if(odf.has(format)){
+  if(require('./odf-envelope.cjs').isEnvelope(bytes))return true;
   const entries=require('./protection-manifest.cjs').protectedEntries(manifest(bytes)),protectedFiles=[...entries.values()].filter(e=>e.encrypted);
   if(!protectedFiles.length)return false;
   const members=guard.entries(bytes);

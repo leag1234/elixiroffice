@@ -50,7 +50,7 @@ test('activation exposes one owner view and cannot switch away from a closing do
 test('shell snapshot exposes presentation metadata only and removing one tab preserves the other',()=>{
  const {registry,owner,a,b}=fixture();a.state.password='secret-fixture';a.state.target='/not-public';
  registry.activate(b.id);registry.remove(a.id);
- assert.deepEqual(registry.snapshot(owner.id),{windowId:owner.id,revision:owner.revision,activeId:b.id,documents:[{id:b.id,name:'B',dirty:false,closing:false,status:'opening'}]});
+ assert.deepEqual(registry.snapshot(owner.id),{windowId:owner.id,revision:owner.revision,activeId:b.id,documents:[{id:b.id,name:'B',dirty:false,closing:false,status:'opening',readOnly:false}]});
  assert.throws(()=>registry.removeWindow(owner.id),/still owns documents/);
  registry.remove(b.id);registry.removeWindow(owner.id);assert.equal(registry.windows().length,0);
 });

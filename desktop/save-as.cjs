@@ -17,15 +17,15 @@ function choices(current){
  const first=preferred(current);
  return [first,...available(current).filter(format=>format!==first)];
 }
-function extension(target,current,explicitFormat){
+function extension(target,current,explicitFormat,exclude){
  if(typeof target!=='string'||!path.isAbsolute(target)||/[. ]$/.test(target))throw extensionError(current);
  const format=files.extension(target);
- if(!format||!available(current).includes(format)||explicitFormat&&format!==explicitFormat)throw extensionError(current);
+ if(!format||!available(current).includes(format)||explicitFormat&&format!==explicitFormat||exclude&&format===exclude)throw extensionError(current,exclude);
  return format;
 }
-function extensionError(current){
+function extensionError(current,exclude){
  const error=Error('Choose a supported file format extension');
- error.code='SAVE_AS_EXTENSION';error.formats=available(current);return error;
+ error.code='SAVE_AS_EXTENSION';error.formats=exclude?available(current).filter(format=>format!==exclude):available(current);return error;
 }
 function suggestion(current,format=preferred(current),copyLabel='Copy'){
  if(!available(current).includes(format))throw extensionError(current);
@@ -35,8 +35,8 @@ function suggestion(current,format=preferred(current),copyLabel='Copy'){
  name+='.'+format;
  return source?path.join(path.dirname(source),name):name;
 }
-function filters(current,t,explicitFormat){
- const list=explicitFormat?[explicitFormat]:choices(current);
+function filters(current,t,explicitFormat,exclude){
+ const list=explicitFormat?[explicitFormat]:choices(current).filter(format=>format!==exclude);
  if(list.some(format=>!available(current).includes(format)))throw extensionError(current);
  return list.map(format=>({name:t(labels[format]),extensions:[format]}));
 }
@@ -45,7 +45,7 @@ function warning(current,format){
  if(format===current.format)return null;
  return {rtf:'saveLossRtf',txt:'saveLossTxt',md:'saveLossMd',csv:'saveLossCsv',pdf:current.format==='pdf'?null:'saveLossPdf'}[format]||null;
 }
-function nativeFormats(platform=process.platform,enabled=false){return enabled===true&&(platform==='darwin'||platform==='win32');}
+function nativeFormats(platform=process.platform,setting=process.env.EO_NATIVE_SAVE_AS){return (platform==='darwin'||platform==='win32')&&setting!=='0';}
 async function destinationState(target){
  try{return await files.fingerprint(target)}catch(error){if(error.code==='ENOENT')return null;throw error;}
 }

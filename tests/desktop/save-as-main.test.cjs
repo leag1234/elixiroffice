@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 ElixirOffice contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+// Main is booted with placeholder documents ('PK...'), not real Office files.
+process.env.EO_TEST_ACCEPT_FAKE_DOCUMENTS='1';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),fsp=require('node:fs/promises'),path=require('node:path'),vm=require('node:vm'),{createRequire}=require('node:module');
 const helper=path.join(__dirname,'close-recovery.test.cjs'),load=createRequire(helper),scope={exports:{}};
 const bootstrap=fs.readFileSync(helper,'utf8');
@@ -14,7 +16,7 @@ test('real-main Save As info includes client PDF per family and preserves conver
  const env=await boot({document:true});
  try{
   const info=await env.invoke('save-as-info',env.selected.token);
-  assert.equal(info.nativeFormats,false);assert.equal(info.defaultFormat,'docx');
+  assert.equal(info.nativeFormats,process.platform==='darwin'||process.platform==='win32');assert.equal(info.defaultFormat,'docx');
   assert.deepEqual(Array.from(info.formats,x=>x.value),['docx','odt','rtf','txt','md','pdf']);
   for(const format of ['xlsx','pptx']){
    await env.invoke('return-home');

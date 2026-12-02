@@ -9,7 +9,8 @@
   openMissing:'This file may have been moved or deleted. Choose it again with File → Open.',
   openUnavailable:'The file could not be read. If it is stored in the cloud, make it available offline and check the connection. Check that security software allows ElixirOffice to read it.',
   openInvalid:'Choose a supported, regular document under 512 MiB, not a symbolic link. Text and CSV files must use UTF-8.',
-  openPath:'The file path is too long. Move the document to a shorter folder path and open it again.'
+  openPath:'The file path is too long. Move the document to a shorter folder path and open it again.',
+  openDamaged:"ElixirOffice can't open this file because its contents are damaged or it is not a real document file."
  };
  function openMessage(error,strings={},platform){
   const code=error?.code;let key='openUnavailable';
@@ -18,6 +19,7 @@
   else if(code==='EBUSY')key='openBusy';
   else if(['EACCES','EPERM'].includes(code))key=platform==='darwin'?'openPermissionMac':platform==='win32'?'openUnavailable':'openPermission';
   else if(code==='ENAMETOOLONG')key='openPath';
+  else if(code==='EODAMAGED')key='openDamaged';
   else if(!code&&/^(?:Unsupported document format|Choose a regular document|Document grew beyond|Text and CSV documents must use UTF-8)/.test(raw(error)))key='openInvalid';
   return strings[key]||openFallback[key];
  }

@@ -19,7 +19,7 @@ class Recovery {
    const stat=await fs.lstat(path.join(this.root,entry));if(stat.isFile())used+=stat.size;
   }
   if(used+header.length+input.length>limit)throw Error('Recovery storage is full; remove older recovery copies first');
-  await files.atomic(path.join(this.root,meta.id+'.recovery'),Buffer.concat([header,Buffer.from(input)]),undefined,writeOptions);
+  await files.atomic(path.join(this.root,meta.id+'.recovery'),Buffer.concat([header,Buffer.from(input)]),undefined,writeOptions,'private');
   return record;
  });}
  async read(value){await this.directory();const filename=path.join(this.root,id(value)+'.recovery'),stat=await fs.lstat(filename);

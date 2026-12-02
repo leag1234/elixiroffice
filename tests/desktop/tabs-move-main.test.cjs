@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+// Main is booted with placeholder documents ('PK...'), not real Office files.
+process.env.EO_TEST_ACCEPT_FAKE_DOCUMENTS='1';
+process.env.EO_TEMP_LOCATION_CHECK='0';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),fsp=require('node:fs/promises'),path=require('node:path'),vm=require('node:vm'),{createRequire}=require('node:module'),{randomUUID}=require('node:crypto');
 const helper=path.join(__dirname,'close-recovery.test.cjs'),load=createRequire(helper),scope={exports:{}};
 let point={x:0,y:0};

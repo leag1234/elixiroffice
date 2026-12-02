@@ -71,7 +71,10 @@
   function update(event){
    if(closed||event.scope!==scope)return false;
    if(event.phase==='preparing'){dismissed=false;id=event.id;if(!notice.contains(document.activeElement))previousFocus=document.activeElement;}else if(event.id!==id)return false;
-   latest=event;notice.hidden=obscured||dismissed||nativePrintChoice(event)||quietOpen(event);const ended=terminal.has(event.phase),message=label(event,strings);
+   latest=event;
+   // Blocking failures are shown by the single modal alert (EOOfficeAlert); never render a second error card here.
+   if(event.phase==='error'){clearTimer();notice.hidden=true;announcement.setAttribute('role','alert');announcement.textContent=label(event,strings);lastAnnouncement=Date.now();return true;}
+   notice.hidden=obscured||dismissed||nativePrintChoice(event)||quietOpen(event);const ended=terminal.has(event.phase),message=label(event,strings);
    // A finished, non-error operation is a discreet status-bar message (Office style); progress and errors keep the card.
    notice.classList.toggle('eo-operation-status',ended&&event.phase!=='error'&&event.phase!=='warning');
    notice.setAttribute('aria-busy',String(!ended));announcement.setAttribute('role',event.phase==='error'?'alert':'status');text.textContent=message;

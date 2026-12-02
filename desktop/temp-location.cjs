@@ -33,6 +33,10 @@ function isTemporaryPath(filePath,{platform=process.platform,env=process.env,hom
  const home=path.normalize(homedir).toLowerCase();
  return startsWith(resolved,path.normalize(tmpdir).toLowerCase())||startsWith(resolved,'/var/folders/')||startsWith(resolved,path.join(home,'library','containers','com.apple.mail','data','library','mail downloads'));
  }
- return startsWith(resolved,path.resolve(tmpdir))||!!(env.XDG_RUNTIME_DIR&&startsWith(resolved,path.resolve(env.XDG_RUNTIME_DIR)));
+ // GVfs mounts and the document portal live under XDG_RUNTIME_DIR but are real
+ // document locations, not temporary folders.
+ const runtime=env.XDG_RUNTIME_DIR?path.resolve(env.XDG_RUNTIME_DIR):null;
+ if(runtime&&(startsWith(resolved,path.join(runtime,'gvfs'))||startsWith(resolved,path.join(runtime,'doc'))))return false;
+ return startsWith(resolved,path.resolve(tmpdir))||!!(runtime&&startsWith(resolved,runtime));
 }
 module.exports={isTemporaryPath};

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+// Main is booted with placeholder documents ('PK...'), not real Office files.
+process.env.EO_TEST_ACCEPT_FAKE_DOCUMENTS='1';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),io=require('node:fs/promises'),path=require('node:path'),vm=require('node:vm'),{createRequire}=require('node:module');
 const helper=path.join(__dirname,'windows-replace.test.cjs'),real=createRequire(helper),scope={exports:{}};
 vm.runInNewContext(fs.readFileSync(helper,'utf8')+'\nmodule.exports={fixture,bootMain};',{require:n=>n==='node:test'?()=>{}:real(n),module:scope,__dirname,process,console,Buffer,Uint8Array,TextDecoder,URL,setTimeout,clearTimeout,setImmediate,setInterval,clearInterval});

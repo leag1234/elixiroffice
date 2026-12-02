@@ -114,3 +114,15 @@ test("Linux writes only the LibreOffice lock, not the Office owner file",async()
  require("node:assert").deepEqual(handle.held.map(item=>path.basename(item.file)),[".~lock.Report.docx#"]);
  await locks.release(handle);await fs.rm(dir,{recursive:true});
 });
+test("releaseSync removes both lock files synchronously and leaves a foreign lock alone",async t=>{
+ const sync=require('node:fs'),dir=await folder(t),file=path.join(dir,'Report.docx');await fs.writeFile(file,'x');
+ const handle=await locks.acquire(file,me,{platform:'darwin'});assert.equal(handle.held.length,2);
+ locks.releaseSync(handle);
+ assert.deepEqual(sync.readdirSync(dir),['Report.docx']);
+ assert.equal(handle.held.length,0);
+ const theirs='Other,other,pc,01.01.2026 10:00,file:///p;';await fs.writeFile(path.join(dir,'.~lock.a.xlsx#'),theirs);
+ const foreign=await locks.acquire(path.join(dir,'a.xlsx'),me,{platform:'darwin'});assert.equal(foreign.held.length,1);
+ await fs.writeFile(path.join(dir,'.~lock.a.xlsx#'),'changed by someone');
+ locks.releaseSync(foreign);
+ assert.equal(await fs.readFile(path.join(dir,'.~lock.a.xlsx#'),'utf8'),'changed by someone');
+});

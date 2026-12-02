@@ -1,0 +1,13 @@
+{
+  "source": "Generated for ElixirOffice with LibreOffice 24.8.2.1 (headless, UNO): a 5-row sheet with a column chart and a one-line text document, each saved unprotected and with the password \"elixir17\".",
+  "license": "AGPL-3.0-only (project test data, no third-party content)",
+  "files": {
+    "lo248-pw.ods": "whole-package encryption (encrypted-package, AES-256-GCM, Argon2id)",
+    "lo248-pw.odt": "whole-package encryption (encrypted-package, AES-256-GCM, Argon2id)",
+    "lo248-plain.ods": "same sheet, unprotected",
+    "lo248-plain.odt": "same text, unprotected",
+    "inner.ods": "expected decrypted package of lo248-pw.ods",
+    "inner.odt": "expected decrypted package of lo248-pw.odt"
+  },
+  "purpose": "Regression fixtures for opening LibreOffice 24.2+ password-protected OpenDocument files (#17)."
+}

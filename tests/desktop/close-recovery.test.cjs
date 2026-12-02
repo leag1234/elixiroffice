@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Unit fault injection runs the real main close handler; native dialogs remain runtime/manual coverage.
 'use strict';
+// Main is booted with placeholder documents ('PK...'), not real Office files.
+process.env.EO_TEST_ACCEPT_FAKE_DOCUMENTS='1';
+process.env.EO_TEMP_LOCATION_CHECK='0';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),vm=require('node:vm'),{EventEmitter}=require('node:events'),{createRequire}=require('node:module');
 const source=path.resolve(__dirname,'../../desktop/main.cjs'),load=createRequire(source),{ORIGIN}=load('./resources.cjs');
 const tick=()=>new Promise(setImmediate);
@@ -15,7 +18,7 @@ async function boot({extraArgs=[],platform=process.platform,document=false,failR
  const releaseRequests=[],externalOpened=[];let releaseController,releaseDone=Promise.resolve();
  const appPaths={userData:directory};
  let window,focusedWindow,started=false,removeCalls=0;
- Object.assign(app,{isPackaged:false,commandLine:{appendSwitch(){}},setPath(name,value){appPaths[name]=value},getPath:name=>appPaths[name]||directory,requestSingleInstanceLock:()=>true,whenReady:()=>Promise.resolve(),getPreferredSystemLanguages:()=>systemLanguages,getLocale:()=>systemLocale,relaunch(options){(app.relaunchCalls??=[]).push(options);},quit(){app.quitCalls=(app.quitCalls||0)+1;},isReady:()=>true,exit(code){this.exitCode=code;},getVersion:()=> '0.1.0',setAboutPanelOptions(options){this.aboutOptions=options},showAboutPanel(){this.aboutShown=true}});
+ Object.assign(app,{isPackaged:false,commandLine:{appendSwitch(){}},setPath(name,value){appPaths[name]=value},setAppUserModelId(id){app.appUserModelId=id},getPath:name=>appPaths[name]||directory,requestSingleInstanceLock:()=>true,whenReady:()=>Promise.resolve(),getPreferredSystemLanguages:()=>systemLanguages,getLocale:()=>systemLocale,relaunch(options){(app.relaunchCalls??=[]).push(options);},quit(){app.quitCalls=(app.quitCalls||0)+1;},isReady:()=>true,exit(code){this.exitCode=code;},getVersion:()=> '0.1.0',setAboutPanelOptions(options){this.aboutOptions=options},showAboutPanel(){this.aboutShown=true}});
  function contents(url){
   const wc=new EventEmitter(),rendererState=documentContents.length?{dirty:false}:state;
   Object.assign(wc,{mainFrame:{url},state:rendererState,dead:false,zoomFactor:1,setZoomFactor(value){this.zoomFactor=value},getZoomFactor(){return this.zoomFactor},isDestroyed(){return this.dead;},getURL(){return this.mainFrame.url;},focus(){},setWindowOpenHandler(){},send(...args){sent.push(args);onSend?.(...args)},executeJavaScript:async expression=>getRendererState?getRendererState(expression,wc):({...wc.state,opening:wc.state.opening===true}),loadURL:async function(url){this.mainFrame.url=url;started=true;},close(){this.dead=true;this.emit('destroyed');}});

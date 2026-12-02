@@ -24,7 +24,7 @@
   document.querySelector('#tab-bar').hidden=!compact&&(state.openInTabs===false||state.stripVisible===false);
   list.hidden=compact&&(!state.openInTabs||!state.stripVisible);
   single.hidden=!compact||state.openInTabs&&state.stripVisible;single.dataset.hasDocument=String(!!active?.name);
-  document.querySelector('#single-name').textContent=String(active?.name||'ElixirOffice').replace(/[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'');
+  document.querySelector('#single-name').textContent=String(active?.name||'ElixirOffice').replace(/[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'')+(active?.readOnly&&strings.readOnlySuffix?' ('+strings.readOnlySuffix+')':'');
   document.querySelector('#single-dirty').textContent=active?.dirty?'●':'';
   const type=/\.pdf$/i.test(active?.name||'')?'pdf':/\.(xlsx|xls|ods|csv|xltx|xlsm)$/i.test(active?.name||'')?'cell':/\.(pptx|ppt|odp|potx|ppsx)$/i.test(active?.name||'')?'slide':'word';
   const icon=single.querySelector('svg');icon.setAttribute('class','document-icon t-'+type);icon.querySelector('use').setAttribute('href','/example/local-assets/desktop-home/icons.svg#i-'+type);
@@ -41,7 +41,7 @@
    const group=document.createElement('div'),tab=document.createElement('button'),name=document.createElement('bdi'),dirty=document.createElement('span'),close=document.createElement('button');
    group.className='document-tab'+(item.id===state.activeId?' selected':'');group.setAttribute('role','presentation');
    tab.type='button';tab.className='document-label';tab.dataset.document=item.id;tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(item.id===state.activeId));tab.tabIndex=item.id===state.activeId?0:-1;
-   const label=String(item.name||strings.tabUntitled).replace(/[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim()||strings.tabUntitled;
+   const label=(String(item.name||strings.tabUntitled).replace(/[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim()||strings.tabUntitled)+(item.readOnly&&strings.readOnlySuffix?' ('+strings.readOnlySuffix+')':'');
    const type=/\.pdf$/i.test(label)?'pdf':/\.(xlsx|xls|ods|csv|xltx|xlsm)$/i.test(label)?'cell':/\.(pptx|ppt|odp|potx|ppsx)$/i.test(label)?'slide':'word';
    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS(icon.namespaceURI||'http://www.w3.org/2000/svg','use');
    icon.setAttribute('class','document-icon t-'+type);icon.setAttribute('aria-hidden','true');

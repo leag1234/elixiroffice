@@ -87,7 +87,7 @@ Learn more: [Fidelity measurement](fidelity.md), [Fonts](fonts.md), [Computer fo
 | Feature | ElixirOffice | LibreOffice | ONLYOFFICE |
 |---|---|---|---|
 | Telemetry | None, and no account. Nothing goes to the publisher. | No telemetry by default. | The upstream code has telemetry hooks (disabled in ElixirOffice). |
-| Password-protected files | Open, save, change and remove passwords on Word, Excel and PowerPoint files and their OpenDocument equivalents, locally. | — | — |
+| Password-protected files | Open, save, change and remove passwords on Word, Excel and PowerPoint files and their OpenDocument equivalents, locally, including OpenDocument files protected by LibreOffice 24.2 or later. | — | — |
 | Ask Elixir (AI) | Optional. Ask from the search box, right-click or the mini toolbar; edits are proposed and can be undone in one step. | No built-in AI. | An AI plugin, oriented to text. |
 | AI configuration | Off by default. You pick any compatible service, including your own; keys are never sent to the browser and consent is requested first. | No AI, or a service chosen by the build. | An AI plugin with a provider list. |
 
@@ -98,7 +98,8 @@ Learn more: [AI features](ai-features.md) and [Passwords](local-passwords.md).
 | Feature | ElixirOffice | LibreOffice | ONLYOFFICE |
 |---|---|---|---|
 | Local editing | Documents are converted and edited on your computer, with no server and no account. | A desktop application. | — |
-| Save As | A dialog that describes each format and warns before anything is lost or overwritten, in 45 languages; text documents can save Markdown. | Native format and destination controls. | A format-button chooser. |
+| Save As | On Windows and macOS one native Save dialog with the type list preset to the current format, like Microsoft Office; on Linux a dialog that describes each format; both warn before anything is lost or overwritten, in 45 languages; text documents open and save Markdown (.md), written back from the document itself: headings, lists, task lists, tables, links, code blocks and quotes stay Markdown. | Native format and destination controls. | A format-button chooser. |
+| Errors and notices | One Office-style place each: a single ElixirOffice dialog for failures (plain sentence naming the document, Show details, Copy diagnostics) and one closable message bar at the top for notices; never a bare "Error". | Native message boxes. | In-editor alert windows and notifications. |
 | Mail attachments | A document opened from a temporary folder (mail attachment) shows a notice, and its first Save goes to Save As in Documents so changes are not lost. | Saves in place. | Saves in place. |
 | Recent files | Remove one file from the Home list, or clear the list, without touching the files. | Remove from list; clear the list. | A recent list on the start page. |
 | Windows and tabs | One window per document by default, with optional tabs. | — | One document per window. |

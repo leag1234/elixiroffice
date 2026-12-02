@@ -57,6 +57,37 @@ Excel references) before it is integrated.
 
 ## Security check before each release
 
+### 2026-12-02 (release 0.9.6)
+
+- Release with the fixes and changes listed in the changelog since 0.9.5 (DocumentServer pins: sdkjs, web-apps, core
+  with the new conversion runtime `f77735e26e75-ebce3cfc1c14-st` for the Markdown import, and the server).
+- Server dependencies: three advisories published on 2026-12-01 are fixed in the server: GHSA-37g9-w4hg-h9qr (ws,
+  memory exhaustion through automatic pong replies) with ws 8.21.3 -> 8.23.0 through an npm override, because
+  engine.io and socket.io-adapter pin ws ~8.21.0; GHSA-v775-f652-7rv6 (engine.io, denial of service through an
+  unhandled upgrade error) with engine.io 6.6.11 -> 6.6.13; GHSA-ghv9-86vm-4v8m (cross-spawn, command injection
+  with batch files on Windows) with cross-spawn 7.0.6 -> 7.1.2 in FileConverter (the server runs on Linux only, so
+  it was not exploitable). Checked with a socket.io websocket round trip on ws 8.23.0 and the DocService unit tests
+  (98 passed, 1 skipped).
+- Dependency scan (OSV) re-run on 2026-12-02 after these updates: in the production dependencies of released
+  components, the only high or critical finding left is request-filtering-agent 1.0.5 in the server, still reviewed
+  as not affected. The 63 findings new since the previous run are all outside that production set (build and
+  development tooling, vendored test trees of web-apps, the AdminPanel client, the example application).
+- Vendored C/C++ check of 2026-12-02: unchanged (xpdf 4.03, dcraw 8.93, V8 8.9, ICU 74.2 and HarfBuzz stay on the
+  plan).
+- Container image scan (Trivy): run on the 0.9.6 server images before they are published; this entry is updated
+  then.
+- Electron 44.11.6 -> 44.12.0 (Chromium 152.0.7977.169 unchanged, embedded Node.js 24.22.3 -> 24.23.0, V8
+  15.2.124.45). The release notes list no CVE identifiers. The signed update policy and the QA baseline were
+  re-qualified for 44.12.0 in the same change.
+- npm audit of desktop/package-lock.json: production dependencies 0 findings. Build tooling updated without
+  breaking changes: cross-spawn 7.1.2, tar 7.5.24, undici 6.29.1 and 7.30.3, fast-uri 3.1.9. Left: minimatch
+  (moderate) and tar up to 8.0.1 (fixed only in tar 8, which electron-builder and node-gyp do not accept yet); both
+  run on the build machines only and are not part of the packaged application.
+- New code in this release: a container check refuses damaged or fake documents before conversion (it reads only
+  the ZIP central directory or the OLE header, no decompression); the editors receive the system regional format;
+  new documents get the system default permissions (0666 minus the user umask, as Microsoft Office does) while the
+  application's own logs, diagnostics and caches stay readable by the user only. No new network access.
+
 ### 2026-11-26 (release 0.9.5)
 
 - Release with the fixes and changes listed in the changelog since 0.9.4 (DocumentServer pins: sdkjs, web-apps and the

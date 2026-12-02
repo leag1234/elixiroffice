@@ -141,3 +141,27 @@ test('a volume that refuses chmod (mounted NTFS/FAT) still saves; other chmod er
   assert.equal(await fs.readFile(target,'utf8'),'PK saved');
  }finally{fs.open=open;await fs.rm(dir,{recursive:true,force:true})}
 });
+
+test('a GVfs-style mount where the removed backup name still collides saves via a fresh backup name',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'eo-desktop-gvfs-')),copy=fs.copyFile,open=fs.open,unlink=fs.unlink;
+ const events=[];files.setDiagnostics(event=>events.push(event));
+ try{
+  const target=path.join(dir,'public.docx');await fs.writeFile(target,'PK original');
+  let partial=null;
+  // copyFile creates the backup, then fails on fchmod (ENOTSUP); the removed name
+  // stays visible to an exclusive create (EEXIST), as on a GVfs mount.
+  fs.copyFile=async(from,to,flags)=>{if(from===target){await copy(from,to,flags);partial=to;throw Object.assign(Error('Injected fchmod refusal'),{code:'ENOTSUP'});}return copy(from,to,flags)};
+  fs.unlink=async(name,...args)=>{if(name===partial)partial='unlinked:'+name;return unlink(name,...args)};
+  fs.open=async(name,...args)=>{
+   if(name===partial&&args[0]==='wx')throw Object.assign(Error('Injected stale-name collision'),{code:'EEXIST'});
+   return open(name,...args);
+  };
+  const original=await files.read(target);
+  const saved=await files.atomic(target,Buffer.from('PK edited'),original);
+  assert.equal(await fs.readFile(target,'utf8'),'PK edited');
+  assert.equal(saved.hash,files.hash(Buffer.from('PK edited')));
+  assert.deepEqual(await fs.readdir(dir),['public.docx']);
+  assert(events.some(event=>event.step==='backup-copy'&&event.code==='ENOTSUP'&&event.outcome==='failure'),JSON.stringify(events));
+  assert(events.some(event=>event.step==='backup-copy-fallback'&&event.outcome==='success'),JSON.stringify(events));
+ }finally{fs.copyFile=copy;fs.open=open;fs.unlink=unlink;files.setDiagnostics(null);await fs.rm(dir,{recursive:true,force:true})}
+});

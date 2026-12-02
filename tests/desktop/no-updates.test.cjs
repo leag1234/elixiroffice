@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+// Main is booted with placeholder documents ('PK...'), not real Office files.
+process.env.EO_TEST_ACCEPT_FAKE_DOCUMENTS='1';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),fsp=require('node:fs/promises'),path=require('node:path'),vm=require('node:vm'),Module=require('node:module');
 const helper=path.join(__dirname,'close-recovery.test.cjs'),load=Module.createRequire(helper);
 const forbidden=/\b(?:autoUpdater|checkForUpdates(?:AndNotify)?|setFeedURL)\b|electron-updater|appimageupdatetool/i;
@@ -24,9 +26,9 @@ function assertNoUpdaterDependencies(pkg,lock){
 // release review/278 approve this exact dependency closure. Production capability is
 // still admitted only by the separate reviewed source qualification.
 function assertDormantUpdaterDependencies(pkg,lock){
- assert.deepEqual(pkg.dependencies,{'electron-updater':'6.8.9','@elixiroffice/lazy-val-shim':'file:vendor/lazy-val-shim'});
+ assert.deepEqual(pkg.dependencies,{'electron-updater':'6.8.9','@elixiroffice/lazy-val-shim':'file:vendor/lazy-val-shim','@noble/hashes':'2.4.0'});
  assert.deepEqual(pkg.overrides,{'electron-updater':{'lazy-val':'file:../../vendor/lazy-val-shim'}});
- const reviewed=require('../../docs/reviews/electron-updater-6.8.9.json').packages.filter(p=>p.name!=='lazy-val');
+ const reviewed=[...require('../../docs/reviews/electron-updater-6.8.9.json').packages.filter(p=>p.name!=='lazy-val'),...require('../../docs/reviews/noble-hashes-2.4.0.json').packages];
  const pins=new Map(reviewed.map(p=>[p.name,p])),seen=new Set();
  for(const [name,entry] of Object.entries(lock.packages)){
   if(!name||entry.dev===true)continue;
@@ -43,8 +45,8 @@ function assertDormantUpdaterDependencies(pkg,lock){
  }
  assert.equal(seen.size,pins.size);
  const production=require('../../desktop/update-policy.cjs').production;
- assert.equal(production.capability({platform:'linux',packageType:'AppImage',arch:'x64',electronVersion:'44.11.6'}).enabled,true);
- assert.equal(production.capability({platform:'win32',packageType:'nsis',arch:'x64',electronVersion:'44.11.6'}).enabled,true);
+ assert.equal(production.capability({platform:'linux',packageType:'AppImage',arch:'x64',electronVersion:'44.12.0'}).enabled,true);
+ assert.equal(production.capability({platform:'win32',packageType:'nsis',arch:'x64',electronVersion:'44.12.0'}).enabled,true);
 }
 function ownRuntimeSources(directory){
  const skip=new Set(['assets','node_modules','dist','mac-licenses','.git']);

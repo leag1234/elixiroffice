@@ -10,7 +10,7 @@ test('added desktop formats open as converted copies with scoped export lists',(
 });
 test('export output validation accepts real signatures and refuses wrong or unsafe representations',()=>{
  for(const [data,format] of [['PKtest','docx'],['{\\rtf1 test}','rtf'],['é','txt'],['# Heading\n','md'],['a,b\n1,2','csv'],['%PDF-1.7','pdf']])assert(formats.output(Buffer.from(data),format));
- for(const [data,format] of [['bad','docx'],['bad','rtf'],['PKtest','exe'],['bad','pdf'],['a\u0000b','txt']])assert.throws(()=>formats.output(Buffer.from(data),format));
+ for(const [data,format] of [['bad','docx'],['bad','rtf'],['PKtest','exe'],['bad','pdf'],['a\u0000b','txt'],['a\u0000b','md']])assert.throws(()=>formats.output(Buffer.from(data),format));
  assert.throws(()=>formats.output(new Uint8Array([255]),'csv'),/UTF-8/);
 });
 test('short UTF-8 exports retain atomic write safety',async()=>{

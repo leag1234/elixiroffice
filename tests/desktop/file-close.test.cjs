@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Real IPC and renderer lifecycle with injected native choices; packaged UI is a separate gate.
 'use strict';
+// Main is booted with placeholder documents ('PK...'), not real Office files.
+process.env.EO_TEST_ACCEPT_FAKE_DOCUMENTS='1';
+process.env.EO_TEMP_LOCATION_CHECK='0';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),fsp=require('node:fs/promises'),path=require('node:path'),vm=require('node:vm'),{createRequire}=require('node:module');
 const root=path.resolve(__dirname,'../..'),load=createRequire(path.join(root,'desktop/main.cjs')),scope={exports:{}};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,'close-recovery.test.cjs'),'utf8')+'\nmodule.exports={boot};',{

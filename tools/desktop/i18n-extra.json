@@ -190,7 +190,13 @@
     "lockOpenReadOnly": "Open read-only",
     "lockEditAnyway": "Edit anyway",
     "readOnlySuffix": "(Read-only)",
-    "readOnlySave": "This document is open read-only, so the original file was not changed. Use Save As to save a copy."
+    "readOnlySave": "This document is open read-only, so the original file was not changed. Use Save As to save a copy.",
+    "opFailedGeneric": "Something went wrong with {name}.",
+    "opFailedGenericNoName": "Something went wrong.",
+    "opShowDetails": "Show details",
+    "opHideDetails": "Hide details",
+    "opClose": "Close",
+    "openDamaged": "ElixirOffice can't open this file because its contents are damaged or it is not a real document file."
   },
   "fr": {
     "privacy": "Les documents restent sur cet ordinateur",
@@ -382,7 +388,13 @@
     "lockOpenReadOnly": "Ouvrir en lecture seule",
     "lockEditAnyway": "Modifier quand même",
     "readOnlySuffix": "(Lecture seule)",
-    "readOnlySave": "Ce document est ouvert en lecture seule : le fichier d’origine n’a pas été modifié. Utilisez Enregistrer sous pour enregistrer une copie."
+    "readOnlySave": "Ce document est ouvert en lecture seule : le fichier d’origine n’a pas été modifié. Utilisez Enregistrer sous pour enregistrer une copie.",
+    "opFailedGeneric": "Une erreur est survenue avec {name}.",
+    "opFailedGenericNoName": "Une erreur est survenue.",
+    "opShowDetails": "Afficher les détails",
+    "opHideDetails": "Masquer les détails",
+    "opClose": "Fermer",
+    "openDamaged": "ElixirOffice ne peut pas ouvrir ce fichier car son contenu est endommagé ou il ne s'agit pas d'un véritable fichier de document."
   },
   "de": {
     "privacy": "Dokumente bleiben auf diesem Computer",
@@ -570,7 +582,13 @@
     "lockOpenReadOnly": "Schreibgeschützt öffnen",
     "lockEditAnyway": "Trotzdem bearbeiten",
     "readOnlySuffix": "(Schreibgeschützt)",
-    "readOnlySave": "Dieses Dokument ist schreibgeschützt geöffnet, die Originaldatei wurde nicht geändert. Verwenden Sie „Speichern unter“, um eine Kopie zu speichern."
+    "readOnlySave": "Dieses Dokument ist schreibgeschützt geöffnet, die Originaldatei wurde nicht geändert. Verwenden Sie „Speichern unter“, um eine Kopie zu speichern.",
+    "opFailedGeneric": "Mit {name} ist ein Fehler aufgetreten.",
+    "opFailedGenericNoName": "Ein Fehler ist aufgetreten.",
+    "opShowDetails": "Details anzeigen",
+    "opHideDetails": "Details ausblenden",
+    "opClose": "Schließen",
+    "openDamaged": "ElixirOffice kann diese Datei nicht öffnen, da ihr Inhalt beschädigt ist oder es keine echte Dokumentdatei ist."
   },
   "es": {
     "privacy": "Los documentos permanecen en este equipo",
@@ -758,7 +776,13 @@
     "lockOpenReadOnly": "Abrir como solo lectura",
     "lockEditAnyway": "Editar de todos modos",
     "readOnlySuffix": "(Solo lectura)",
-    "readOnlySave": "Este documento está abierto como solo lectura y el archivo original no se ha modificado. Use Guardar como para guardar una copia."
+    "readOnlySave": "Este documento está abierto como solo lectura y el archivo original no se ha modificado. Use Guardar como para guardar una copia.",
+    "opFailedGeneric": "Se produjo un error con {name}.",
+    "opFailedGenericNoName": "Se produjo un error.",
+    "opShowDetails": "Mostrar detalles",
+    "opHideDetails": "Ocultar detalles",
+    "opClose": "Cerrar",
+    "openDamaged": "ElixirOffice no puede abrir este archivo porque su contenido está dañado o no es un archivo de documento real."
   },
   "it": {
     "privacy": "I documenti restano su questo computer",
@@ -946,7 +970,13 @@
     "lockOpenReadOnly": "Apri in sola lettura",
     "lockEditAnyway": "Modifica comunque",
     "readOnlySuffix": "(Sola lettura)",
-    "readOnlySave": "Questo documento è aperto in sola lettura e il file originale non è stato modificato. Usa Salva con nome per salvare una copia."
+    "readOnlySave": "Questo documento è aperto in sola lettura e il file originale non è stato modificato. Usa Salva con nome per salvare una copia.",
+    "opFailedGeneric": "Si è verificato un errore con {name}.",
+    "opFailedGenericNoName": "Si è verificato un errore.",
+    "opShowDetails": "Mostra dettagli",
+    "opHideDetails": "Nascondi dettagli",
+    "opClose": "Chiudi",
+    "openDamaged": "ElixirOffice non può aprire questo file perché il suo contenuto è danneggiato o non è un vero file di documento."
   },
   "pt": {
     "privacy": "Os documentos ficam neste computador",
@@ -1134,7 +1164,13 @@
     "lockOpenReadOnly": "Abrir como somente leitura",
     "lockEditAnyway": "Editar mesmo assim",
     "readOnlySuffix": "(Somente leitura)",
-    "readOnlySave": "Este documento está aberto como somente leitura e o arquivo original não foi alterado. Use Salvar como para salvar uma cópia."
+    "readOnlySave": "Este documento está aberto como somente leitura e o arquivo original não foi alterado. Use Salvar como para salvar uma cópia.",
+    "opFailedGeneric": "Ocorreu um erro com {name}.",
+    "opFailedGenericNoName": "Ocorreu um erro.",
+    "opShowDetails": "Mostrar detalhes",
+    "opHideDetails": "Ocultar detalhes",
+    "opClose": "Fechar",
+    "openDamaged": "O ElixirOffice não pode abrir este ficheiro porque o seu conteúdo está danificado ou não é um verdadeiro ficheiro de documento."
   },
   "pt-pt": {
     "privacy": "Os documentos ficam neste computador",
@@ -1322,7 +1358,13 @@
     "lockOpenReadOnly": "Abrir só de leitura",
     "lockEditAnyway": "Editar mesmo assim",
     "readOnlySuffix": "(Só de leitura)",
-    "readOnlySave": "Este documento está aberto só de leitura e o ficheiro original não foi alterado. Utilize Guardar como para guardar uma cópia."
+    "readOnlySave": "Este documento está aberto só de leitura e o ficheiro original não foi alterado. Utilize Guardar como para guardar uma cópia.",
+    "opFailedGeneric": "Ocorreu um erro com {name}.",
+    "opFailedGenericNoName": "Ocorreu um erro.",
+    "opShowDetails": "Mostrar detalhes",
+    "opHideDetails": "Ocultar detalhes",
+    "opClose": "Fechar",
+    "openDamaged": "O ElixirOffice não pode abrir este ficheiro porque o seu conteúdo está danificado ou não é um verdadeiro ficheiro de documento."
   },
   "nl": {
     "privacy": "Documenten blijven op deze computer",
@@ -1510,7 +1552,13 @@
     "lockOpenReadOnly": "Alleen-lezen openen",
     "lockEditAnyway": "Toch bewerken",
     "readOnlySuffix": "(Alleen-lezen)",
-    "readOnlySave": "Dit document is alleen-lezen geopend en het originele bestand is niet gewijzigd. Gebruik Opslaan als om een kopie op te slaan."
+    "readOnlySave": "Dit document is alleen-lezen geopend en het originele bestand is niet gewijzigd. Gebruik Opslaan als om een kopie op te slaan.",
+    "opFailedGeneric": "Er is iets misgegaan met {name}.",
+    "opFailedGenericNoName": "Er is iets misgegaan.",
+    "opShowDetails": "Details tonen",
+    "opHideDetails": "Details verbergen",
+    "opClose": "Sluiten",
+    "openDamaged": "ElixirOffice kan dit bestand niet openen omdat de inhoud beschadigd is of het geen echt documentbestand is."
   },
   "pl": {
     "privacy": "Dokumenty pozostają na tym komputerze",
@@ -1698,7 +1746,13 @@
     "lockOpenReadOnly": "Otwórz tylko do odczytu",
     "lockEditAnyway": "Edytuj mimo to",
     "readOnlySuffix": "(Tylko do odczytu)",
-    "readOnlySave": "Ten dokument jest otwarty tylko do odczytu, a oryginalny plik nie został zmieniony. Użyj opcji Zapisz jako, aby zapisać kopię."
+    "readOnlySave": "Ten dokument jest otwarty tylko do odczytu, a oryginalny plik nie został zmieniony. Użyj opcji Zapisz jako, aby zapisać kopię.",
+    "opFailedGeneric": "Wystąpił błąd podczas pracy z plikiem {name}.",
+    "opFailedGenericNoName": "Wystąpił błąd.",
+    "opShowDetails": "Pokaż szczegóły",
+    "opHideDetails": "Ukryj szczegóły",
+    "opClose": "Zamknij",
+    "openDamaged": "ElixirOffice nie może otworzyć tego pliku, ponieważ jego zawartość jest uszkodzona lub nie jest to prawdziwy plik dokumentu."
   },
   "ru": {
     "privacy": "Документы остаются на этом компьютере",
@@ -1886,7 +1940,13 @@
     "lockOpenReadOnly": "Открыть только для чтения",
     "lockEditAnyway": "Всё равно редактировать",
     "readOnlySuffix": "(Только чтение)",
-    "readOnlySave": "Документ открыт только для чтения, исходный файл не изменён. Используйте «Сохранить как», чтобы сохранить копию."
+    "readOnlySave": "Документ открыт только для чтения, исходный файл не изменён. Используйте «Сохранить как», чтобы сохранить копию.",
+    "opFailedGeneric": "Произошла ошибка при работе с {name}.",
+    "opFailedGenericNoName": "Произошла ошибка.",
+    "opShowDetails": "Показать подробности",
+    "opHideDetails": "Скрыть подробности",
+    "opClose": "Закрыть",
+    "openDamaged": "ElixirOffice не может открыть этот файл: его содержимое повреждено или это не настоящий файл документа."
   },
   "ja": {
     "privacy": "文書はこのコンピューターに保存されます",
@@ -2074,7 +2134,13 @@
     "lockOpenReadOnly": "読み取り専用で開く",
     "lockEditAnyway": "それでも編集する",
     "readOnlySuffix": "（読み取り専用）",
-    "readOnlySave": "この文書は読み取り専用で開かれているため、元のファイルは変更されていません。コピーを保存するには「名前を付けて保存」を使用してください。"
+    "readOnlySave": "この文書は読み取り専用で開かれているため、元のファイルは変更されていません。コピーを保存するには「名前を付けて保存」を使用してください。",
+    "opFailedGeneric": "{name} で問題が発生しました。",
+    "opFailedGenericNoName": "問題が発生しました。",
+    "opShowDetails": "詳細を表示",
+    "opHideDetails": "詳細を非表示",
+    "opClose": "閉じる",
+    "openDamaged": "このファイルは内容が破損しているか、実際のドキュメントファイルではないため、ElixirOffice で開くことができません。"
   },
   "zh": {
     "privacy": "文档保留在此计算机上",
@@ -2262,7 +2328,13 @@
     "lockOpenReadOnly": "以只读方式打开",
     "lockEditAnyway": "仍然编辑",
     "readOnlySuffix": "（只读）",
-    "readOnlySave": "此文档以只读方式打开，原文件未被更改。请使用“另存为”保存副本。"
+    "readOnlySave": "此文档以只读方式打开，原文件未被更改。请使用“另存为”保存副本。",
+    "opFailedGeneric": "处理 {name} 时出错。",
+    "opFailedGenericNoName": "出错了。",
+    "opShowDetails": "显示详细信息",
+    "opHideDetails": "隐藏详细信息",
+    "opClose": "关闭",
+    "openDamaged": "ElixirOffice 无法打开此文件，因为其内容已损坏或它不是真正的文档文件。"
   },
   "zh-tw": {
     "privacy": "文件保留在此電腦上",
@@ -2453,7 +2525,13 @@
     "lockOpenReadOnly": "以唯讀方式開啟",
     "lockEditAnyway": "仍要編輯",
     "readOnlySuffix": "（唯讀）",
-    "readOnlySave": "此文件以唯讀方式開啟，原始檔案未被變更。請使用「另存新檔」儲存副本。"
+    "readOnlySave": "此文件以唯讀方式開啟，原始檔案未被變更。請使用「另存新檔」儲存副本。",
+    "opFailedGeneric": "處理 {name} 時發生錯誤。",
+    "opFailedGenericNoName": "發生錯誤。",
+    "opShowDetails": "顯示詳細資訊",
+    "opHideDetails": "隱藏詳細資訊",
+    "opClose": "關閉",
+    "openDamaged": "ElixirOffice 無法開啟此檔案，因為其內容已損毀，或它不是真正的文件檔案。"
   },
   "ar": {
     "privacy": "تبقى المستندات على هذا الكمبيوتر",
@@ -2644,7 +2722,13 @@
     "lockOpenReadOnly": "فتح للقراءة فقط",
     "lockEditAnyway": "التحرير على أي حال",
     "readOnlySuffix": "(للقراءة فقط)",
-    "readOnlySave": "هذا المستند مفتوح للقراءة فقط ولم يتم تغيير الملف الأصلي. استخدم «حفظ باسم» لحفظ نسخة."
+    "readOnlySave": "هذا المستند مفتوح للقراءة فقط ولم يتم تغيير الملف الأصلي. استخدم «حفظ باسم» لحفظ نسخة.",
+    "opFailedGeneric": "حدث خطأ أثناء التعامل مع {name}.",
+    "opFailedGenericNoName": "حدث خطأ ما.",
+    "opShowDetails": "إظهار التفاصيل",
+    "opHideDetails": "إخفاء التفاصيل",
+    "opClose": "إغلاق",
+    "openDamaged": "لا يمكن لـ ElixirOffice فتح هذا الملف لأن محتواه تالف أو لأنه ليس ملف مستند حقيقيًا."
   },
   "az": {
     "privacy": "Sənədlər bu kompüterdə qalır",
@@ -2835,7 +2919,13 @@
     "lockOpenReadOnly": "Yalnız oxumaq üçün aç",
     "lockEditAnyway": "Yenə də redaktə et",
     "readOnlySuffix": "(Yalnız oxumaq)",
-    "readOnlySave": "Bu sənəd yalnız oxumaq üçün açılıb, orijinal fayl dəyişdirilməyib. Surəti saxlamaq üçün “Fərqli saxla” istifadə edin."
+    "readOnlySave": "Bu sənəd yalnız oxumaq üçün açılıb, orijinal fayl dəyişdirilməyib. Surəti saxlamaq üçün “Fərqli saxla” istifadə edin.",
+    "opFailedGeneric": "{name} ilə problem yarandı.",
+    "opFailedGenericNoName": "Problem yarandı.",
+    "opShowDetails": "Detalları göstər",
+    "opHideDetails": "Detalları gizlə",
+    "opClose": "Bağla",
+    "openDamaged": "ElixirOffice bu faylı aça bilmir, çünki onun məzmunu zədələnib və ya bu, əsl sənəd faylı deyil."
   },
   "be": {
     "privacy": "Дакументы застаюцца на гэтым камп’ютары",
@@ -3026,7 +3116,13 @@
     "lockOpenReadOnly": "Адкрыць толькі для чытання",
     "lockEditAnyway": "Усё роўна рэдагаваць",
     "readOnlySuffix": "(Толькі чытанне)",
-    "readOnlySave": "Дакумент адкрыты толькі для чытання, зыходны файл не зменены. Выкарыстоўвайце «Захаваць як», каб захаваць копію."
+    "readOnlySave": "Дакумент адкрыты толькі для чытання, зыходны файл не зменены. Выкарыстоўвайце «Захаваць як», каб захаваць копію.",
+    "opFailedGeneric": "Адбылася памылка з {name}.",
+    "opFailedGenericNoName": "Адбылася памылка.",
+    "opShowDetails": "Паказаць падрабязнасці",
+    "opHideDetails": "Схаваць падрабязнасці",
+    "opClose": "Закрыць",
+    "openDamaged": "ElixirOffice не можа адкрыць гэты файл, бо яго змесціва пашкоджана або гэта не сапраўдны файл дакумента."
   },
   "bg": {
     "privacy": "Документите остават на този компютър",
@@ -3220,7 +3316,13 @@
     "lockOpenReadOnly": "Отваряне само за четене",
     "lockEditAnyway": "Редактиране въпреки това",
     "readOnlySuffix": "(Само за четене)",
-    "readOnlySave": "Документът е отворен само за четене и оригиналният файл не е променен. Използвайте „Запиши като“, за да запишете копие."
+    "readOnlySave": "Документът е отворен само за четене и оригиналният файл не е променен. Използвайте „Запиши като“, за да запишете копие.",
+    "opFailedGeneric": "Възникна грешка при работа с {name}.",
+    "opFailedGenericNoName": "Възникна грешка.",
+    "opShowDetails": "Покажи подробности",
+    "opHideDetails": "Скрий подробности",
+    "opClose": "Затвори",
+    "openDamaged": "ElixirOffice не може да отвори този файл, защото съдържанието му е повредено или защото той не е истински файл за документи."
   },
   "ca": {
     "privacy": "Els documents romanen en aquest ordinador",
@@ -3411,7 +3513,13 @@
     "lockOpenReadOnly": "Obre en mode de només lectura",
     "lockEditAnyway": "Edita igualment",
     "readOnlySuffix": "(Només lectura)",
-    "readOnlySave": "Aquest document està obert en mode de només lectura i el fitxer original no s’ha modificat. Useu Desa com a per desar una còpia."
+    "readOnlySave": "Aquest document està obert en mode de només lectura i el fitxer original no s’ha modificat. Useu Desa com a per desar una còpia.",
+    "opFailedGeneric": "S'ha produït un error amb {name}.",
+    "opFailedGenericNoName": "S'ha produït un error.",
+    "opShowDetails": "Mostra els detalls",
+    "opHideDetails": "Amaga els detalls",
+    "opClose": "Tanca",
+    "openDamaged": "ElixirOffice no pot obrir aquest fitxer perquè el seu contingut està malmès o no és un fitxer de document real."
   },
   "cs": {
     "privacy": "Dokumenty zůstávají v tomto počítači",
@@ -3602,7 +3710,13 @@
     "lockOpenReadOnly": "Otevřít jen pro čtení",
     "lockEditAnyway": "Přesto upravit",
     "readOnlySuffix": "(Jen pro čtení)",
-    "readOnlySave": "Tento dokument je otevřen jen pro čtení a původní soubor nebyl změněn. Kopii uložíte pomocí Uložit jako."
+    "readOnlySave": "Tento dokument je otevřen jen pro čtení a původní soubor nebyl změněn. Kopii uložíte pomocí Uložit jako.",
+    "opFailedGeneric": "Při práci s {name} došlo k chybě.",
+    "opFailedGenericNoName": "Došlo k chybě.",
+    "opShowDetails": "Zobrazit podrobnosti",
+    "opHideDetails": "Skrýt podrobnosti",
+    "opClose": "Zavřít",
+    "openDamaged": "ElixirOffice nemůže tento soubor otevřít, protože jeho obsah je poškozený nebo nejde o skutečný soubor dokumentu."
   },
   "da": {
     "privacy": "Dokumenter bliver på denne computer",
@@ -3793,7 +3907,13 @@
     "lockOpenReadOnly": "Åbn skrivebeskyttet",
     "lockEditAnyway": "Rediger alligevel",
     "readOnlySuffix": "(Skrivebeskyttet)",
-    "readOnlySave": "Dette dokument er åbnet skrivebeskyttet, og den oprindelige fil er ikke ændret. Brug Gem som for at gemme en kopi."
+    "readOnlySave": "Dette dokument er åbnet skrivebeskyttet, og den oprindelige fil er ikke ændret. Brug Gem som for at gemme en kopi.",
+    "opFailedGeneric": "Der opstod en fejl med {name}.",
+    "opFailedGenericNoName": "Der opstod en fejl.",
+    "opShowDetails": "Vis detaljer",
+    "opHideDetails": "Skjul detaljer",
+    "opClose": "Luk",
+    "openDamaged": "ElixirOffice kan ikke åbne denne fil, fordi dens indhold er beskadiget, eller fordi den ikke er en ægte dokumentfil."
   },
   "el": {
     "privacy": "Τα έγγραφα παραμένουν σε αυτόν τον υπολογιστή",
@@ -3984,7 +4104,13 @@
     "lockOpenReadOnly": "Άνοιγμα μόνο για ανάγνωση",
     "lockEditAnyway": "Επεξεργασία παρ’ όλα αυτά",
     "readOnlySuffix": "(Μόνο για ανάγνωση)",
-    "readOnlySave": "Αυτό το έγγραφο είναι ανοιχτό μόνο για ανάγνωση και το αρχικό αρχείο δεν άλλαξε. Χρησιμοποιήστε το Αποθήκευση ως για να αποθηκεύσετε ένα αντίγραφο."
+    "readOnlySave": "Αυτό το έγγραφο είναι ανοιχτό μόνο για ανάγνωση και το αρχικό αρχείο δεν άλλαξε. Χρησιμοποιήστε το Αποθήκευση ως για να αποθηκεύσετε ένα αντίγραφο.",
+    "opFailedGeneric": "Παρουσιάστηκε σφάλμα με {name}.",
+    "opFailedGenericNoName": "Παρουσιάστηκε σφάλμα.",
+    "opShowDetails": "Εμφάνιση λεπτομερειών",
+    "opHideDetails": "Απόκρυψη λεπτομερειών",
+    "opClose": "Κλείσιμο",
+    "openDamaged": "Το ElixirOffice δεν μπορεί να ανοίξει αυτό το αρχείο επειδή το περιεχόμενό του είναι κατεστραμμένο ή δεν είναι πραγματικό αρχείο εγγράφου."
   },
   "eu": {
     "privacy": "Dokumentuak ordenagailu honetan geratzen dira",
@@ -4175,7 +4301,13 @@
     "lockOpenReadOnly": "Ireki irakurtzeko soilik",
     "lockEditAnyway": "Editatu hala ere",
     "readOnlySuffix": "(Irakurtzeko soilik)",
-    "readOnlySave": "Dokumentu hau irakurtzeko soilik irekita dago eta jatorrizko fitxategia ez da aldatu. Erabili Gorde honela kopia bat gordetzeko."
+    "readOnlySave": "Dokumentu hau irakurtzeko soilik irekita dago eta jatorrizko fitxategia ez da aldatu. Erabili Gorde honela kopia bat gordetzeko.",
+    "opFailedGeneric": "Errore bat gertatu da {name}-rekin.",
+    "opFailedGenericNoName": "Errore bat gertatu da.",
+    "opShowDetails": "Erakutsi xehetasunak",
+    "opHideDetails": "Ezkutatu xehetasunak",
+    "opClose": "Itxi",
+    "openDamaged": "ElixirOffice-k ezin du fitxategi hau ireki, bere edukia hondatuta dagoelako edo benetako dokumentu-fitxategi bat ez delako."
   },
   "fi": {
     "privacy": "Asiakirjat pysyvät tällä tietokoneella",
@@ -4368,7 +4500,13 @@
     "lockOpenReadOnly": "Avaa vain luku -tilassa",
     "lockEditAnyway": "Muokkaa silti",
     "readOnlySuffix": "(Vain luku)",
-    "readOnlySave": "Tämä asiakirja on avattu vain luku -tilassa, eikä alkuperäistä tiedostoa muutettu. Tallenna kopio Tallenna nimellä -toiminnolla."
+    "readOnlySave": "Tämä asiakirja on avattu vain luku -tilassa, eikä alkuperäistä tiedostoa muutettu. Tallenna kopio Tallenna nimellä -toiminnolla.",
+    "opFailedGeneric": "Tiedostossa {name} tapahtui virhe.",
+    "opFailedGenericNoName": "Tapahtui virhe.",
+    "opShowDetails": "Näytä tiedot",
+    "opHideDetails": "Piilota tiedot",
+    "opClose": "Sulje",
+    "openDamaged": "ElixirOffice ei voi avata tätä tiedostoa, koska sen sisältö on vaurioitunut tai se ei ole aito dokumenttitiedosto."
   },
   "gl": {
     "privacy": "Os documentos quedan neste ordenador",
@@ -4559,7 +4697,13 @@
     "lockOpenReadOnly": "Abrir como só lectura",
     "lockEditAnyway": "Editar igualmente",
     "readOnlySuffix": "(Só lectura)",
-    "readOnlySave": "Este documento está aberto como só lectura e o ficheiro orixinal non se modificou. Use Gardar como para gardar unha copia."
+    "readOnlySave": "Este documento está aberto como só lectura e o ficheiro orixinal non se modificou. Use Gardar como para gardar unha copia.",
+    "opFailedGeneric": "Produciuse un erro con {name}.",
+    "opFailedGenericNoName": "Produciuse un erro.",
+    "opShowDetails": "Mostrar detalles",
+    "opHideDetails": "Ocultar detalles",
+    "opClose": "Pechar",
+    "openDamaged": "ElixirOffice non pode abrir este ficheiro porque o seu contido está danificado ou non é un ficheiro de documento real."
   },
   "he": {
     "privacy": "המסמכים נשארים במחשב זה",
@@ -4750,7 +4894,13 @@
     "lockOpenReadOnly": "פתח לקריאה בלבד",
     "lockEditAnyway": "ערוך בכל זאת",
     "readOnlySuffix": "(קריאה בלבד)",
-    "readOnlySave": "מסמך זה פתוח לקריאה בלבד וקובץ המקור לא שונה. השתמשו ב״שמירה בשם״ כדי לשמור עותק."
+    "readOnlySave": "מסמך זה פתוח לקריאה בלבד וקובץ המקור לא שונה. השתמשו ב״שמירה בשם״ כדי לשמור עותק.",
+    "opFailedGeneric": "אירעה שגיאה בעבודה עם {name}.",
+    "opFailedGenericNoName": "אירעה שגיאה.",
+    "opShowDetails": "הצג פרטים",
+    "opHideDetails": "הסתר פרטים",
+    "opClose": "סגור",
+    "openDamaged": "ElixirOffice אינו יכול לפתוח קובץ זה מכיוון שתוכנו פגום או שאינו קובץ מסמך אמיתי."
   },
   "hu": {
     "privacy": "A dokumentumok ezen a számítógépen maradnak",
@@ -4941,7 +5091,13 @@
     "lockOpenReadOnly": "Megnyitás csak olvasásra",
     "lockEditAnyway": "Szerkesztés mégis",
     "readOnlySuffix": "(Csak olvasható)",
-    "readOnlySave": "Ez a dokumentum csak olvasásra van megnyitva, az eredeti fájl nem módosult. A másolat mentéséhez használja a Mentés másként parancsot."
+    "readOnlySave": "Ez a dokumentum csak olvasásra van megnyitva, az eredeti fájl nem módosult. A másolat mentéséhez használja a Mentés másként parancsot.",
+    "opFailedGeneric": "Hiba történt a(z) {name} fájljal.",
+    "opFailedGenericNoName": "Hiba történt.",
+    "opShowDetails": "Részletek megjelenítése",
+    "opHideDetails": "Részletek elrejtése",
+    "opClose": "Bezárás",
+    "openDamaged": "Az ElixirOffice nem tudja megnyitni ezt a fájlt, mert a tartalma sérült, vagy mert nem valódi dokumentumfájl."
   },
   "hy": {
     "privacy": "Փաստաթղթերը մնում են այս համակարգչում",
@@ -5132,7 +5288,13 @@
     "lockOpenReadOnly": "Բացել միայն կարդալու համար",
     "lockEditAnyway": "Այնուամենայնիվ խմբագրել",
     "readOnlySuffix": "(Միայն կարդալու համար)",
-    "readOnlySave": "Այս փաստաթուղթը բաց է միայն կարդալու համար, բնօրինակ ֆայլը չի փոփոխվել։ Պատճենը պահելու համար օգտագործեք «Պահել որպես»։"
+    "readOnlySave": "Այս փաստաթուղթը բաց է միայն կարդալու համար, բնօրինակ ֆայլը չի փոփոխվել։ Պատճենը պահելու համար օգտագործեք «Պահել որպես»։",
+    "opFailedGeneric": "Սխալ էเกิดขึ้น {name}-ի հետ։",
+    "opFailedGenericNoName": "Սխալ էเกิดขึ้น։",
+    "opShowDetails": "Ցույց տալ подробности",
+    "opHideDetails": "Թաքցնել подробности",
+    "opClose": "Փակել",
+    "openDamaged": "ElixirOffice-ը չի կարող բացել այս ֆայլը, քանի որ դրա բովանդակությունը վնասված է կամ այն իսկական փաստաթղթի ֆայլ չէ։"
   },
   "id": {
     "privacy": "Dokumen tetap berada di komputer ini",
@@ -5323,7 +5485,13 @@
     "lockOpenReadOnly": "Buka hanya-baca",
     "lockEditAnyway": "Tetap edit",
     "readOnlySuffix": "(Hanya-baca)",
-    "readOnlySave": "Dokumen ini dibuka sebagai hanya-baca sehingga berkas asli tidak diubah. Gunakan Simpan Sebagai untuk menyimpan salinan."
+    "readOnlySave": "Dokumen ini dibuka sebagai hanya-baca sehingga berkas asli tidak diubah. Gunakan Simpan Sebagai untuk menyimpan salinan.",
+    "opFailedGeneric": "Terjadi kesalahan dengan {name}.",
+    "opFailedGenericNoName": "Terjadi kesalahan.",
+    "opShowDetails": "Tampilkan detail",
+    "opHideDetails": "Sembunyikan detail",
+    "opClose": "Tutup",
+    "openDamaged": "ElixirOffice tidak dapat membuka berkas ini karena isinya rusak atau bukan berkas dokumen yang sebenarnya."
   },
   "ko": {
     "privacy": "문서는 이 컴퓨터에 보관됩니다",
@@ -5514,7 +5682,13 @@
     "lockOpenReadOnly": "읽기 전용으로 열기",
     "lockEditAnyway": "그래도 편집",
     "readOnlySuffix": "(읽기 전용)",
-    "readOnlySave": "이 문서는 읽기 전용으로 열려 있어 원본 파일이 변경되지 않았습니다. 다른 이름으로 저장을 사용하여 사본을 저장하세요."
+    "readOnlySave": "이 문서는 읽기 전용으로 열려 있어 원본 파일이 변경되지 않았습니다. 다른 이름으로 저장을 사용하여 사본을 저장하세요.",
+    "opFailedGeneric": "{name}에서 문제가 발생했습니다.",
+    "opFailedGenericNoName": "문제가 발생했습니다.",
+    "opShowDetails": "세부 정보 표시",
+    "opHideDetails": "세부 정보 숨기기",
+    "opClose": "닫기",
+    "openDamaged": "ElixirOffice에서는 내용이 손상되었거나 실제 문서 파일이 아니기 때문에 이 파일을 열 수 없습니다."
   },
   "lo": {
     "privacy": "ເອກະສານຢູ່ໃນຄອມພິວເຕີນີ້",
@@ -5705,7 +5879,13 @@
     "lockOpenReadOnly": "ເປີດແບບອ່ານຢ່າງດຽວ",
     "lockEditAnyway": "ແກ້ໄຂຕໍ່ໄປ",
     "readOnlySuffix": "(ອ່ານຢ່າງດຽວ)",
-    "readOnlySave": "ເອກະສານນີ້ເປີດແບບອ່ານຢ່າງດຽວ ໄຟລ໌ຕົ້ນສະບັບບໍ່ໄດ້ຖືກປ່ຽນແປງ. ໃຊ້ບັນທຶກເປັນ ເພື່ອບັນທຶກສຳເນົາ."
+    "readOnlySave": "ເອກະສານນີ້ເປີດແບບອ່ານຢ່າງດຽວ ໄຟລ໌ຕົ້ນສະບັບບໍ່ໄດ້ຖືກປ່ຽນແປງ. ໃຊ້ບັນທຶກເປັນ ເພື່ອບັນທຶກສຳເນົາ.",
+    "opFailedGeneric": "ເກີດຂໍ້ຜິດພลาดกับ {name}.",
+    "opFailedGenericNoName": "ເກີດຂໍ້ຜິດพลาด.",
+    "opShowDetails": "ສະແດງລາຍละเอียด",
+    "opHideDetails": "ซ่อนรายละเอียด",
+    "opClose": "ປິດ",
+    "openDamaged": "ElixirOffice ບໍ່ສາມາດເປີດໄຟລ໌ນີ້ໄດ້ ເພາະວ່າເນື້ອຫາຂອງມັນເສຍຫາຍ ຫຼື ບໍ່ແມ່ນໄຟລ໌ເອກະສານທີ່ແທ້ຈິງ."
   },
   "lv": {
     "privacy": "Dokumenti paliek šajā datorā",
@@ -5896,7 +6076,13 @@
     "lockOpenReadOnly": "Atvērt tikai lasīšanai",
     "lockEditAnyway": "Tomēr rediģēt",
     "readOnlySuffix": "(Tikai lasāms)",
-    "readOnlySave": "Šis dokuments ir atvērts tikai lasīšanai, un oriģinālais fails nav mainīts. Lai saglabātu kopiju, izmantojiet Saglabāt kā."
+    "readOnlySave": "Šis dokuments ir atvērts tikai lasīšanai, un oriģinālais fails nav mainīts. Lai saglabātu kopiju, izmantojiet Saglabāt kā.",
+    "opFailedGeneric": "Radās kļūda ar {name}.",
+    "opFailedGenericNoName": "Radās kļūda.",
+    "opShowDetails": "Rādīt detalizētu informāciju",
+    "opHideDetails": "Slēpt detalizētu informāciju",
+    "opClose": "Aizvērt",
+    "openDamaged": "ElixirOffice nevar atvērt šo failu, jo tā saturs ir bojāts vai tas nav īsts dokumenta fails."
   },
   "ms": {
     "privacy": "Dokumen kekal pada komputer ini",
@@ -6087,7 +6273,13 @@
     "lockOpenReadOnly": "Buka baca sahaja",
     "lockEditAnyway": "Sunting juga",
     "readOnlySuffix": "(Baca sahaja)",
-    "readOnlySave": "Dokumen ini dibuka sebagai baca sahaja dan fail asal tidak diubah. Gunakan Simpan Sebagai untuk menyimpan salinan."
+    "readOnlySave": "Dokumen ini dibuka sebagai baca sahaja dan fail asal tidak diubah. Gunakan Simpan Sebagai untuk menyimpan salinan.",
+    "opFailedGeneric": "Ralat berlaku dengan {name}.",
+    "opFailedGenericNoName": "Ralat berlaku.",
+    "opShowDetails": "Tunjukkan butiran",
+    "opHideDetails": "Sembunyikan butiran",
+    "opClose": "Tutup",
+    "openDamaged": "ElixirOffice tidak boleh membuka fail ini kerana kandungannya rosak atau ia bukan fail dokumen sebenar."
   },
   "no": {
     "privacy": "Dokumenter blir på denne datamaskinen",
@@ -6289,7 +6481,13 @@
     "lockOpenReadOnly": "Åpne skrivebeskyttet",
     "lockEditAnyway": "Rediger likevel",
     "readOnlySuffix": "(Skrivebeskyttet)",
-    "readOnlySave": "Dette dokumentet er åpnet skrivebeskyttet, og den opprinnelige filen er ikke endret. Bruk Lagre som for å lagre en kopi."
+    "readOnlySave": "Dette dokumentet er åpnet skrivebeskyttet, og den opprinnelige filen er ikke endret. Bruk Lagre som for å lagre en kopi.",
+    "opFailedGeneric": "Det oppstod en feil med {name}.",
+    "opFailedGenericNoName": "Det oppstod en feil.",
+    "opShowDetails": "Vis detaljer",
+    "opHideDetails": "Skjul detaljer",
+    "opClose": "Lukk",
+    "openDamaged": "ElixirOffice kan ikke åpne denne filen fordi innholdet er skadet, eller fordi den ikke er en ekte dokumentfil."
   },
   "ro": {
     "privacy": "Documentele rămân pe acest computer",
@@ -6480,7 +6678,13 @@
     "lockOpenReadOnly": "Deschide numai pentru citire",
     "lockEditAnyway": "Editează oricum",
     "readOnlySuffix": "(Numai citire)",
-    "readOnlySave": "Acest document este deschis numai pentru citire, iar fișierul original nu a fost modificat. Folosiți Salvare ca pentru a salva o copie."
+    "readOnlySave": "Acest document este deschis numai pentru citire, iar fișierul original nu a fost modificat. Folosiți Salvare ca pentru a salva o copie.",
+    "opFailedGeneric": "A apărut o eroare la {name}.",
+    "opFailedGenericNoName": "A apărut o eroare.",
+    "opShowDetails": "Afișează detalii",
+    "opHideDetails": "Ascunde detalii",
+    "opClose": "Închide",
+    "openDamaged": "ElixirOffice nu poate deschide acest fișier deoarece conținutul său este deteriorat sau nu este un fișier de document real."
   },
   "si": {
     "privacy": "ලේඛන මෙම පරිගණකයේ රැඳේ",
@@ -6671,7 +6875,13 @@
     "lockOpenReadOnly": "කියවීමට පමණක් විවෘත කරන්න",
     "lockEditAnyway": "කෙසේ වුවද සංස්කරණය කරන්න",
     "readOnlySuffix": "(කියවීමට පමණි)",
-    "readOnlySave": "මෙම ලේඛනය කියවීමට පමණක් විවෘත කර ඇති අතර මුල් ගොනුව වෙනස් කර නැත. පිටපතක් සුරැකීමට “මෙලෙස සුරකින්න” භාවිත කරන්න."
+    "readOnlySave": "මෙම ලේඛනය කියවීමට පමණක් විවෘත කර ඇති අතර මුල් ගොනුව වෙනස් කර නැත. පිටපතක් සුරැකීමට “මෙලෙස සුරකින්න” භාවිත කරන්න.",
+    "opFailedGeneric": "{name} සමඟ දෝෂයක් ඇති විය.",
+    "opFailedGenericNoName": "දෝෂයක් ඇති විය.",
+    "opShowDetails": " explaining details",
+    "opHideDetails": "details cooperative",
+    "opClose": "වසන්න",
+    "openDamaged": "ElixirOffice මෙම ගොනුව විවෘත කළ නොහැක්කේ එහි අන්තර්ගතය හානි වී ඇති බැවින් හෝ එය සැබෑ ලේඛන ගොනුවක් නොවන බැවිනි."
   },
   "sk": {
     "privacy": "Dokumenty zostávajú v tomto počítači",
@@ -6862,7 +7072,13 @@
     "lockOpenReadOnly": "Otvoriť iba na čítanie",
     "lockEditAnyway": "Napriek tomu upraviť",
     "readOnlySuffix": "(Iba na čítanie)",
-    "readOnlySave": "Tento dokument je otvorený iba na čítanie a pôvodný súbor sa nezmenil. Kópiu uložíte pomocou Uložiť ako."
+    "readOnlySave": "Tento dokument je otvorený iba na čítanie a pôvodný súbor sa nezmenil. Kópiu uložíte pomocou Uložiť ako.",
+    "opFailedGeneric": "Pri práci s {name} došlo k chybe.",
+    "opFailedGenericNoName": "Došlo k chybe.",
+    "opShowDetails": "Zobraziť podrobnosti",
+    "opHideDetails": "Skryť podrobnosti",
+    "opClose": "Zavrieť",
+    "openDamaged": "ElixirOffice nemôže otvoriť tento súbor, pretože jeho obsah je poškodený alebo nejde o skutočný súbor dokumentu."
   },
   "sl": {
     "privacy": "Dokumenti ostanejo v tem računalniku",
@@ -7057,7 +7273,13 @@
     "lockOpenReadOnly": "Odpri samo za branje",
     "lockEditAnyway": "Vseeno uredi",
     "readOnlySuffix": "(Samo za branje)",
-    "readOnlySave": "Ta dokument je odprt samo za branje in izvirna datoteka ni bila spremenjena. Kopijo shranite z ukazom Shrani kot."
+    "readOnlySave": "Ta dokument je odprt samo za branje in izvirna datoteka ni bila spremenjena. Kopijo shranite z ukazom Shrani kot.",
+    "opFailedGeneric": "Pri {name} je prišlo do napake.",
+    "opFailedGenericNoName": "Prišlo je do napake.",
+    "opShowDetails": "Prikaži podrobnosti",
+    "opHideDetails": "Skrij podrobnosti",
+    "opClose": "Zapri",
+    "openDamaged": "ElixirOffice ne more odpreti te datoteke, ker je njena vsebina poškodovana ali ker ni prava datoteka dokumenta."
   },
   "sq": {
     "privacy": "Dokumentet mbeten në këtë kompjuter",
@@ -7248,7 +7470,13 @@
     "lockOpenReadOnly": "Hap vetëm për lexim",
     "lockEditAnyway": "Redakto gjithsesi",
     "readOnlySuffix": "(Vetëm për lexim)",
-    "readOnlySave": "Ky dokument është hapur vetëm për lexim dhe skedari origjinal nuk u ndryshua. Përdorni Ruaj si për të ruajtur një kopje."
+    "readOnlySave": "Ky dokument është hapur vetëm për lexim dhe skedari origjinal nuk u ndryshua. Përdorni Ruaj si për të ruajtur një kopje.",
+    "opFailedGeneric": "Ndodhi një gabim me {name}.",
+    "opFailedGenericNoName": "Ndodhi një gabim.",
+    "opShowDetails": "Shfaq detajet",
+    "opHideDetails": "Fshih detajet",
+    "opClose": "Mbyll",
+    "openDamaged": "ElixirOffice nuk mund ta hapë këtë skedar sepse përmbajtja e tij është e dëmtuar ose nuk është skedar i vërtetë dokumenti."
   },
   "sr": {
     "privacy": "Dokumenti ostaju na ovom računaru",
@@ -7439,7 +7667,13 @@
     "lockOpenReadOnly": "Otvori samo za čitanje",
     "lockEditAnyway": "Ipak izmeni",
     "readOnlySuffix": "(Samo za čitanje)",
-    "readOnlySave": "Ovaj dokument je otvoren samo za čitanje, a originalna datoteka nije izmenjena. Koristite Sačuvaj kao da biste sačuvali kopiju."
+    "readOnlySave": "Ovaj dokument je otvoren samo za čitanje, a originalna datoteka nije izmenjena. Koristite Sačuvaj kao da biste sačuvali kopiju.",
+    "opFailedGeneric": "Došlo je do greške sa {name}.",
+    "opFailedGenericNoName": "Došlo je do greške.",
+    "opShowDetails": "Prikaži detalje",
+    "opHideDetails": "Sakrij detalje",
+    "opClose": "Zatvori",
+    "openDamaged": "ElixirOffice не може да отвори ову датотеку јер је њен садржај оштећен или није права датотека документа."
   },
   "sr-cyrl": {
     "privacy": "Документи остају на овом рачунару",
@@ -7630,7 +7864,13 @@
     "lockOpenReadOnly": "Отвори само за читање",
     "lockEditAnyway": "Ипак измени",
     "readOnlySuffix": "(Само за читање)",
-    "readOnlySave": "Овај документ је отворен само за читање, а оригинална датотека није измењена. Користите Сачувај као да бисте сачували копију."
+    "readOnlySave": "Овај документ је отворен само за читање, а оригинална датотека није измењена. Користите Сачувај као да бисте сачували копију.",
+    "opFailedGeneric": "Дошло је до грешке са {name}.",
+    "opFailedGenericNoName": "Дошло је до грешке.",
+    "opShowDetails": "Прикажи детаље",
+    "opHideDetails": "Сакриј детаље",
+    "opClose": "Затвори",
+    "openDamaged": "ElixirOffice не може да отвори ову датотеку јер је њен садржај оштећен или није права датотека документа."
   },
   "sv": {
     "privacy": "Dokument stannar på den här datorn",
@@ -7821,7 +8061,13 @@
     "lockOpenReadOnly": "Öppna skrivskyddat",
     "lockEditAnyway": "Redigera ändå",
     "readOnlySuffix": "(Skrivskyddad)",
-    "readOnlySave": "Dokumentet är öppnat skrivskyddat och originalfilen har inte ändrats. Använd Spara som för att spara en kopia."
+    "readOnlySave": "Dokumentet är öppnat skrivskyddat och originalfilen har inte ändrats. Använd Spara som för att spara en kopia.",
+    "opFailedGeneric": "Ett fel uppstod med {name}.",
+    "opFailedGenericNoName": "Ett fel uppstod.",
+    "opShowDetails": "Visa detaljer",
+    "opHideDetails": "Dölj detaljer",
+    "opClose": "Stäng",
+    "openDamaged": "ElixirOffice kan inte öppna den här filen eftersom innehållet är skadat eller eftersom den inte är en äkta dokumentfil."
   },
   "tr": {
     "privacy": "Belgeler bu bilgisayarda kalır",
@@ -8012,7 +8258,13 @@
     "lockOpenReadOnly": "Salt okunur aç",
     "lockEditAnyway": "Yine de düzenle",
     "readOnlySuffix": "(Salt okunur)",
-    "readOnlySave": "Bu belge salt okunur açıldı ve özgün dosya değiştirilmedi. Kopyayı kaydetmek için Farklı Kaydet’i kullanın."
+    "readOnlySave": "Bu belge salt okunur açıldı ve özgün dosya değiştirilmedi. Kopyayı kaydetmek için Farklı Kaydet’i kullanın.",
+    "opFailedGeneric": "{name} ile bir sorun oluştu.",
+    "opFailedGenericNoName": "Bir sorun oluştu.",
+    "opShowDetails": "Ayrıntıları göster",
+    "opHideDetails": "Ayrıntıları gizle",
+    "opClose": "Kapat",
+    "openDamaged": "ElixirOffice bu dosyayı açamıyor çünkü içeriği bozuk ya da gerçek bir belge dosyası değil."
   },
   "uk": {
     "privacy": "Документи залишаються на цьому комп’ютері",
@@ -8203,7 +8455,13 @@
     "lockOpenReadOnly": "Відкрити лише для читання",
     "lockEditAnyway": "Усе одно редагувати",
     "readOnlySuffix": "(Лише читання)",
-    "readOnlySave": "Документ відкрито лише для читання, початковий файл не змінено. Використайте «Зберегти як», щоб зберегти копію."
+    "readOnlySave": "Документ відкрито лише для читання, початковий файл не змінено. Використайте «Зберегти як», щоб зберегти копію.",
+    "opFailedGeneric": "Сталася помилка під час роботи з {name}.",
+    "opFailedGenericNoName": "Сталася помилка.",
+    "opShowDetails": "Показати подробиці",
+    "opHideDetails": "Приховати подробиці",
+    "opClose": "Закрити",
+    "openDamaged": "ElixirOffice не може відкрити цей файл, оскільки його вміст пошкоджений або це не справжній файл документа."
   },
   "ur": {
     "privacy": "دستاویزات اس کمپیوٹر پر رہتی ہیں",
@@ -8394,7 +8652,13 @@
     "lockOpenReadOnly": "صرف پڑھنے کے لیے کھولیں",
     "lockEditAnyway": "پھر بھی ترمیم کریں",
     "readOnlySuffix": "(صرف پڑھنے کے لیے)",
-    "readOnlySave": "یہ دستاویز صرف پڑھنے کے لیے کھلی ہے اور اصل فائل تبدیل نہیں ہوئی۔ نقل محفوظ کرنے کے لیے «اس طرح محفوظ کریں» استعمال کریں۔"
+    "readOnlySave": "یہ دستاویز صرف پڑھنے کے لیے کھلی ہے اور اصل فائل تبدیل نہیں ہوئی۔ نقل محفوظ کرنے کے لیے «اس طرح محفوظ کریں» استعمال کریں۔",
+    "opFailedGeneric": "{name} کے ساتھ ایک خرابی پیش آئی۔",
+    "opFailedGenericNoName": "ایک خرابی پیش آئی۔",
+    "opShowDetails": "تفصیلات دکھائیں",
+    "opHideDetails": "تفصیلات چھپائیں",
+    "opClose": "بند کریں",
+    "openDamaged": "ElixirOffice اس فائل کو نہیں کھول سکتا کیونکہ اس کا مواد خراب ہے یا یہ کوئی حقیقی دستاویز فائل نہیں ہے۔"
   },
   "vi": {
     "privacy": "Tài liệu ở lại trên máy tính này",
@@ -8590,6 +8854,12 @@
     "lockOpenReadOnly": "Mở ở chế độ chỉ đọc",
     "lockEditAnyway": "Vẫn chỉnh sửa",
     "readOnlySuffix": "(Chỉ đọc)",
-    "readOnlySave": "Tài liệu này được mở ở chế độ chỉ đọc nên tệp gốc không bị thay đổi. Hãy dùng Lưu thành để lưu một bản sao."
+    "readOnlySave": "Tài liệu này được mở ở chế độ chỉ đọc nên tệp gốc không bị thay đổi. Hãy dùng Lưu thành để lưu một bản sao.",
+    "opFailedGeneric": "Đã xảy ra lỗi với {name}.",
+    "opFailedGenericNoName": "Đã xảy ra lỗi.",
+    "opShowDetails": "Hiện chi tiết",
+    "opHideDetails": "Ẩn chi tiết",
+    "opClose": "Đóng",
+    "openDamaged": "ElixirOffice không thể mở tệp này vì nội dung của tệp bị hỏng hoặc tệp không phải là tệp tài liệu thực sự."
   }
 }

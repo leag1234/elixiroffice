@@ -115,7 +115,7 @@ class DocumentRegistry extends EventEmitter{
  }
  snapshot(windowId){
   const owner=this.window(windowId);
-  return {windowId,revision:owner.revision,activeId:owner.activeId,documents:owner.documents.map(id=>{const document=this.document(id);return {id,name:document.name,dirty:document.dirty,closing:document.closing,status:document.status};})};
+  return {windowId,revision:owner.revision,activeId:owner.activeId,documents:owner.documents.map(id=>{const document=this.document(id);return {id,name:document.name,dirty:document.dirty,closing:document.closing,status:document.status,readOnly:!!document.state?.current?.readOnly};})};
  }
  #notificationFailure(error){try{Promise.resolve(this.#report(error)).catch(()=>{});}catch{}}
  changed(windowId){

@@ -15,6 +15,9 @@ test('Linux recognizes temporary and runtime locations',()=>{
  const options={platform:'linux',env:{XDG_RUNTIME_DIR:'/run/user/1000'},homedir:'/home/test',tmpdir:'/tmp'};
  assert.equal(isTemporaryPath('/tmp/attachment.docx',options),true);
  assert.equal(isTemporaryPath('/run/user/1000/attachment.docx',options),true);
+ assert.equal(isTemporaryPath('/run/user/1000/gvfs/onedrive:host=example.com,user=me/Documents/file.docx',options),false);
+ assert.equal(isTemporaryPath('/run/user/1000/doc/abc123/file.docx',options),false);
+ assert.equal(isTemporaryPath('/run/user/1000/other/file.docx',options),true);
  assert.equal(isTemporaryPath('/home/test/Documents/attachment.docx',options),false);
  assert.equal(isTemporaryPath('/home/test/Desktop/attachment.docx',options),false);
  assert.equal(isTemporaryPath('/home/test/Downloads/attachment.docx',options),false);

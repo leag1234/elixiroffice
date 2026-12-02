@@ -37,6 +37,14 @@ test('NSIS DisplayName accepts the electron-builder product-plus-version form (i
  await s.installed('C:\\Users\\Synthetic\\ElixirOffice');
  assert(!source.includes("'DisplayName') -ceq"),'exact DisplayName match rejects every default installation');
  const m=/-cmatch '([^']+)'/.exec(source);assert(m,'DisplayName regex present');const re=new RegExp(m[1]);
- for(const ok of ['ElixirOffice','ElixirOffice 0.9.5','ElixirOffice 0.9.3-rc.90'])assert(re.test(ok),ok);
- for(const bad of ['elixiroffice 0.9.5','ElixirOffice Evil','OtherApp 0.9.5','ElixirOffice 1.0 x','ElixirOffice  1'])assert(!re.test(bad),bad);
+ for(const ok of ['ElixirOffice','ElixirOffice 0.9.6','ElixirOffice 0.9.3-rc.90'])assert(re.test(ok),ok);
+ for(const bad of ['elixiroffice 0.9.6','ElixirOffice Evil','OtherApp 0.9.6','ElixirOffice 1.0 x','ElixirOffice  1'])assert(!re.test(bad),bad);
+});
+
+test('VERIFY accepts any allowed owner SID, not only the current user (issue 122)',async()=>{
+ let source='';const s=createWindowsSecurity({platform:'win32',systemRoot:'C:\\Windows',execFileSync(exe,args){source=Buffer.from(args[3],'base64').toString('utf16le');return 'OK';}});
+ await s.verify('C:\\Users\\Synthetic\\ElixirOffice');
+ assert(source.includes("$allowed=@($sid,'S-1-5-18','S-1-5-32-544')"),'allowed owner list present');
+ assert(source.includes('$allowed -notcontains $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value'),'owner rule uses the allowed list');
+ assert(!source.includes('GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid'),'owner rule no longer compares only to the current user');
 });

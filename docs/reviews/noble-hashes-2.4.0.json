@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "scope": "reviewed production dependency of the desktop application",
+  "reviewed_at": "2026-12-02",
+  "reason": "Argon2id key derivation for LibreOffice 24.2+ password-protected OpenDocument packages (#17, desktop/odf-envelope.cjs)",
+  "notes": "Pure JavaScript, no dependencies, no install scripts, no network or file access; widely used and publicly audited hashing library by Paul Miller. Only @noble/hashes/argon2.js is loaded, lazily, when such a file is opened.",
+  "packages": [
+    {
+      "name": "@noble/hashes",
+      "version": "2.4.0",
+      "resolved": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+      "integrity": "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==",
+      "license": "MIT"
+    }
+  ]
+}

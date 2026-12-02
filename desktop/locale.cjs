@@ -16,6 +16,16 @@ function match(preferred,supported){
  return null;
 }
 function choose(preferred,supported){return match(preferred,supported)||'en';}
+// #108: the OS regional format (e.g. fr-CH) as an editor region name "ll[-Ssss]-CC"; undefined without a country.
+function region(value){
+ const parts=String(value||'').replace(/[.@].*$/,'').replaceAll('_','-').split('-').filter(Boolean);
+ if(!/^[a-z]{2,3}$/i.test(parts[0]||''))return undefined;
+ const out=[parts[0].toLowerCase()];let i=1;
+ if(/^[a-z]{4}$/i.test(parts[i]||'')){out.push(parts[i][0].toUpperCase()+parts[i].slice(1).toLowerCase());i++;}
+ if(!/^([a-z]{2}|[0-9]{3})$/i.test(parts[i]||''))return undefined;
+ out.push(parts[i].toUpperCase());
+ return out.join('-');
+}
 async function load(assets,preferred,display){
  const home=path.join(assets,'desktop-home'),supported=JSON.parse(await fs.readFile(path.join(home,'locales.json'),'utf8'));
  if(display)preferred=require('./display-language.cjs').preferred({...display,system:preferred,supported});
@@ -24,4 +34,4 @@ async function load(assets,preferred,display){
  strings.saveRestoreUncertain||=safety[language]||safety.en;
  return {language,strings,supported};
 }
-module.exports={match,choose,load};
+module.exports={match,choose,region,load};

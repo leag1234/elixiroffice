@@ -83,12 +83,15 @@ async function readSelected(target,selected,maxBytes){
     return {target, bytes, hash: hash(bytes), mode: stat.mode, inode: stat.ino, device: stat.dev, embeddedObjects:['odt','ods','odp'].includes(extension(target))?packageGuard.embeddedObjects(bytes):0};
   } finally { await handle.close(); }
 }
-async function atomic(target,bytes,expected,options={}) {
+// access 'private': app-owned files (recovery copies, settings) stay readable by the user only (0600);
+// documents get the OS default permissions, like Microsoft Office.
+async function atomic(target,bytes,expected,options={},access) {
   const entry=writes.start(options);
   let failure;
-  try {return await atomicWrite(target,bytes,expected,entry.context)} catch(error) {failure=saveFailure(error);throw failure} finally {entry.finish(failure)}
+  try {return await atomicWrite(target,bytes,expected,entry.context,access)} catch(error) {failure=saveFailure(error);throw failure} finally {entry.finish(failure)}
 }
-async function atomicWrite(target, bytes, expected,options) {
+async function atomicWrite(target, bytes, expected,options,access) {
+  const privateFile=access==='private';
   retryWindow.check(options);
   target = validatePath(path.resolve(target));
   if (!(bytes instanceof Uint8Array) || bytes.length > 512 * 1024 * 1024) throw Error('Invalid output size');
@@ -110,9 +113,9 @@ async function atomicWrite(target, bytes, expected,options) {
     original = await run('target-fingerprint',()=>fingerprint(target));
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
   if (expected && (expected.absent ? !!original : !original || original.hash !== expected.hash || original.inode !== expected.inode || expected.device !== undefined && original.device !== expected.device)) throw Error('The original changed on disk. Use Save As to preserve both versions.');
-  const backup = original ? target + '.eo-' + crypto.randomUUID() + '.bak' : null;
+  let backup = original ? target + '.eo-' + crypto.randomUUID() + '.bak' : null;
   if(backup)validatePath(backup);
-  const temporaries=[],outputHash=hash(bytes);
+  const temporaries=[],staleBackups=[],outputHash=hash(bytes);
   let temporary,handle,backed=false,replaced=false,retained,staged;
   const unchanged=(actual,selected)=>actual.hash===selected.hash&&actual.inode===selected.inode&&actual.device===selected.device;
   try {
@@ -120,14 +123,16 @@ async function atomicWrite(target, bytes, expected,options) {
       // A refused exclusive open may leave a quarantined file: use a fresh name.
       temporary=validatePath(path.join(parent,'.'+path.basename(target)+'.eo-'+crypto.randomUUID()+'.tmp'));
       temporaries.push(temporary);
-      return fs.open(temporary,'wx',(original?.mode||0o600)&0o777);
+      // A new document gets the OS default permissions (0o666 minus the user umask), like Microsoft Office; an existing file keeps its own mode.
+      return fs.open(temporary,'wx',(original?original.mode&0o777:privateFile?0o600:0o666));
     });
     retryWindow.check(options);
     // Do not repeat writeFile: a partially advanced handle is not idempotent.
     try{await handle.writeFile(bytes);}catch(error){report('temporary-write',error);throw error;}
     // Mounted NTFS/FAT/SMB volumes fix permissions at mount time and refuse chmod;
     // the file was already created with this mode, so a refusal there must not fail the save.
-    await run('temporary-mode',async()=>{try{await handle.chmod((original?.mode || 0o600) & 0o777)}catch(error){if(!modeUnsupported(error))throw error;report('temporary-mode',error,0,'skipped');}});
+    // chmod ignores the umask, so a new document must not be chmodded: the open mode above already carries the OS default.
+    if (original||privateFile) await run('temporary-mode',async()=>{try{await handle.chmod(original?original.mode & 0o777:0o600)}catch(error){if(!modeUnsupported(error))throw error;report('temporary-mode',error,0,'skipped');}});
     await run('temporary-sync',()=>handle.sync());staged=await run('temporary-stat',()=>handle.stat());await run('temporary-close',()=>handle.close());handle=null;
     retryWindow.check(options);
     if (original) {
@@ -146,6 +151,12 @@ async function atomicWrite(target, bytes, expected,options) {
             // Remove a partial backup only when the name is this save's own random one.
             if (/^.+\.eo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.bak$/.test(backup))
               await fs.unlink(backup).catch(unlinkError=>{if(unlinkError.code!=='ENOENT')throw unlinkError;});
+            // GVfs mounts can still expose the removed name to an exclusive create
+            // (EEXIST), so the fallback copy must use a fresh random name.
+            const fresh=target + '.eo-' + crypto.randomUUID() + '.bak';
+            validatePath(fresh);
+            staleBackups.push(backup);
+            backup=fresh;
             const source=await fs.open(target,'r');
             let destination;
             try {
@@ -225,6 +236,7 @@ async function atomicWrite(target, bytes, expected,options) {
   } finally {
     if (handle) await handle.close().catch(() => {});
     for(const filename of temporaries)await fs.unlink(filename).catch(()=>{});
+    for(const filename of staleBackups)await fs.unlink(filename).catch(()=>{});
   }
 }
 // Rename the selected file without replacing another file or changing its bytes.

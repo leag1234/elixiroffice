@@ -24,10 +24,10 @@ test('feedback labels distinguish cancellation, print submission, warning and un
 });
 
 test('actual desktop operation observer preserves mapped errors without exposing OS paths or stale documents',()=>{
- const vm=require('node:vm'),source=fs.readFileSync(path.join(__dirname,'../../desktop/renderer.js'),'utf8'),updates=[],announcements=[],statuses=[];
+ const vm=require('node:vm'),source=fs.readFileSync(path.join(__dirname,'../../desktop/renderer.js'),'utf8'),updates=[],announcements=[],statuses=[],fails=[];
  const start=source.indexOf('function operationEvent('),end=source.indexOf('function outputOutcome(',start);assert(start>=0&&end>start);
  const context={file:{token:'current'},info:{strings:{...catalogs.fr,error:'Erreur locale'}},EODesktopErrors:require('../../desktop/errors.js'),lastOperation:null,statusOperation:null,
- status:text=>statuses.push(text),feedback:{update:event=>updates.push(event)},backstage:{operation(){}},window:{dispatchEvent:event=>announcements.push(event.detail)},CustomEvent:class{constructor(_type,options){this.detail=options.detail;}}};
+ status:text=>statuses.push(text),fail:(event,save)=>fails.push([event.reason,save]),feedback:{update:event=>updates.push(event)},backstage:{operation(){}},window:{dispatchEvent:event=>announcements.push(event.detail)},CustomEvent:class{constructor(_type,options){this.detail=options.detail;}}};
  vm.createContext(context);vm.runInContext(source.slice(start,end),context);
  context.operationEvent({scope:'stale',id:'one',phase:'error',reason:'EISDIR: /private/public-fixture'});assert.equal(updates.length,0);
  for(const [reason,expected]of [['EISDIR: open /private/public-fixture','Erreur locale'],['ENOSPC: write /private/public-fixture',catalogs.fr.saveSpace],[catalogs.fr.pdfReasonSignature,catalogs.fr.pdfReasonSignature]]){
@@ -36,6 +36,9 @@ test('actual desktop operation observer preserves mapped errors without exposing
  }
  const before=updates.length;context.operationEvent({scope:'current',id:'older-job',phase:'error',reason:'Stale action failure'});assert.equal(updates.length,before);
  assert(updates.every(e=>!e.reason.includes('/private/')));
+ // Every operation failure reaches the single Office-style alert; save kinds offer diagnostics, open and print do not.
+ assert.deepEqual(fails.map(x=>x[0]),['Erreur locale',catalogs.fr.saveSpace,catalogs.fr.pdfReasonSignature]);assert(fails.every(x=>x[1]===true));
+ context.operationEvent({scope:'current',id:'two',phase:'preparing',kind:'open'});context.operationEvent({scope:'current',id:'two',phase:'error',kind:'open',reason:'x'});assert.equal(fails.at(-1)[1],false);
 });
 
 test('feedback paints two visible frames, while hidden windows and stalled frames stay bounded',async()=>{

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
-const {app, screen, BrowserWindow, WebContentsView, ipcMain, dialog:nativeDialog, Menu, session, protocol, net, shell, clipboard, powerMonitor} = require('electron');
+const {app, screen, BrowserWindow, WebContentsView, ipcMain, dialog:nativeDialog, Menu, session, protocol, net, shell, clipboard, powerMonitor, systemPreferences} = require('electron');
 const fs = require('node:fs/promises'), path = require('node:path'), crypto = require('node:crypto');
+// Match electron-builder's build.appId (desktop/package.json) so Windows groups
+// the pinned taskbar shortcut with the running windows (issue 122).
+if (process.platform === 'win32') app.setAppUserModelId?.('org.elixiroffice.desktop');
 const packageGuard=require('./package-guard.cjs'),password=require('./password.cjs');
 const interfaceSize=require('./interface-size.cjs');
 let refreshInterfaceMenu=()=>{};
@@ -33,7 +36,7 @@ const pendingPaths=require('./launch-paths.cjs').createLaunchQueue({max:MAX_DOCU
 registry.on('changed',windowId=>{
  const owner=registry.window(windowId);if(owner.window.isDestroyed())return;
  const document=registry.active(windowId),current=document?.state.current;
- owner.window.setTitle((document?.dirty?'* ':'')+(current?.name?current.name+' — ':'')+'ElixirOffice');
+ owner.window.setTitle((document?.dirty?'* ':'')+(current?.name?current.name+(current.readOnly?' ('+t('readOnlySuffix')+')':'')+' — ':'')+'ElixirOffice');
 });
 const fonts = new Fonts({report:error=>{void safety.log('font-error');void safety.log(error?.code)}});
 const captureConsoleError=console.error.bind(console);
@@ -71,7 +74,7 @@ function restoreGeometry(ordinal){
  const displays=primary?[primary,...all.filter(display=>display.id!==primary.id)]:all;
  return windowState.restore(settings.rememberWindowPlacement===false?undefined:settings.windowState,displays,ordinal);
 }
-const locale=require('./locale.cjs'),capture=require('./capture.cjs'),decisions=require('./decisions.cjs');
+const locale=require('./locale.cjs'),capture=require('./capture.cjs'),decisions=require('./decisions.cjs'),measurementUnits=require('./measurement-units.cjs');
 let captureOptions,captureStartupError;
 let languageInfo,defaultDocumentLanguage;
 function documentLanguage(){return captureOptions?languageInfo.language:defaultDocumentLanguage;}
@@ -302,7 +305,7 @@ async function lockFor(document,target,stale){
  try{
   const previous=lockHandles.get(document.id);
   if(previous&&previous.filename===target)return;
-  lockHandles.delete(document.id);await fileLocks.release(previous,lockLog);
+  lockHandles.delete(document.id);fileLocks.releaseSync(previous);
   if(!target)return;
   const handle=await fileLocks.acquire(target,lockMe(),{stale,log:lockLog});
   if(document.live===false){fileLocks.releaseSync(handle);return;}
@@ -312,7 +315,7 @@ async function lockFor(document,target,stale){
 function releaseLocks(){for(const handle of lockHandles.values())fileLocks.releaseSync(handle);lockHandles.clear();}
 process.on('exit',releaseLocks);
 function releaseSession(document){
- const lock=lockHandles.get(document.id);lockHandles.delete(document.id);void fileLocks.release(lock,lockLog).catch(()=>{});
+ const lock=lockHandles.get(document.id);lockHandles.delete(document.id);fileLocks.releaseSync(lock);
  documentFiles.forget(document.id);
  for(const [id,entry] of recoveryRestores)if(entry.documentId===document.id)recoveryRestores.delete(id);
  for(const job of document.state.aiJobs.values())job.abort();document.state.aiJobs.clear();
@@ -433,7 +436,7 @@ async function openFile(filename,{reuse=true}={}){
    else{
     const found=await fileLocks.inspect(file.target,lockMe());validate();stale=found.stale;
     if(found.locked){
-     const answer=await dialog.showMessageBox(documentWindow(),{type:'warning',title:'ElixirOffice',message:t('lockedMessage').replace('{file}',()=>path.basename(file.target)).replace('{user}',()=>found.user||t('lockedUnknownUser')),buttons:[t('lockOpenReadOnly'),t('lockEditAnyway'),t('cancel')],normalizeAccessKeys:true,defaultId:0,cancelId:2});
+     const answer=await dialog.showMessageBox(documentWindow(),{type:'warning',title:'ElixirOffice',modal:true,message:t('lockedMessage').replace('{file}',()=>path.basename(file.target)).replace('{user}',()=>found.user||t('lockedUnknownUser')),buttons:[t('lockOpenReadOnly'),t('lockEditAnyway'),t('cancel')],normalizeAccessKeys:true,defaultId:0,cancelId:2});
      validate();
      if(answer.response===2)throw Object.assign(Error('Open cancelled'),{code:'OPEN_CANCELLED'});
      readOnly=answer.response===0;
@@ -762,6 +765,8 @@ async function select(filename,prepared,{readOnly=false}={}) {
   }
   const {bytes,...metadata}=opened;
   const sourceExtension=files.extension(opened.target),sourceFormat=sourceExtension==='markdown'?'md':sourceExtension,format=require('./formats.cjs').canonical[sourceFormat]||sourceFormat;
+  try{require('./container-check.cjs').check(bytes,sourceFormat)}
+  catch(error){await safety.log('file-error');throw Error(require('./errors.js').openMessage(error,languageInfo?.strings,process.platform));}
   documentState().artifacts.clear();clearDestination();
   documentState().current={...metadata,sourceTarget:opened.target,token:crypto.randomUUID(),name:path.basename(opened.target),format,sourceFormat,temporary:tempLocation.isTemporaryPath(opened.target),readOnly:readOnly===true};
   documentState().current.protected=password.encrypted(bytes,sourceFormat);documentState().current.recoveryLocked=documentState().current.protected;
@@ -947,6 +952,7 @@ async function start() {
   handle('printers',()=>require('./printers.cjs').list(docContents()));
   const pastedImages=require('./pasted-image.cjs').create({session});
   handle('pasted-image',url=>pastedImages.fetch(url));
+  handle('odf-envelope',(bytes,password)=>require('./odf-envelope.cjs').unwrap(bytes,password));
   // local file links of the editor: Chromium never lets the page open a file: URL itself; the native question is asked in openLocalLink
   handle('open-local-link',url=>{const document=registry.context();if(!document||!require('./external.cjs').isLocalLink(url))return false;void openLocalLink(document,url).catch(()=>safety.log('local-link-failure'));return true;});
   handle('about',()=>showAbout());
@@ -954,7 +960,7 @@ async function start() {
   handle('restart',()=>{if(captureOptions||quitPending||systemExiting)return false;return quitApplication('restart',{restart:true});});
   // Authorized top-frame action, with no renderer-supplied clipboard text.
   handle('copy-save-diagnostics',async()=>{await Promise.all([saveDiagnostics.flush(),openDiagnostics.flush()]);clipboard.writeText(saveDiagnostics.text()+'\n'+openDiagnostics.text());return true;});
-  handle('locale',async()=>({...languageInfo,documentLanguage:documentLanguage(),strings:localizedStrings(),capture:!!captureOptions}));
+  handle('locale',async()=>({...languageInfo,documentLanguage:documentLanguage(),strings:localizedStrings(),capture:!!captureOptions,region:captureOptions?undefined:locale.region(app.getSystemLocale?.()||app.getPreferredSystemLanguages?.()?.[0]),measurementUnit:(()=>{try{return measurementUnits.systemMeasurementUnit(process.platform,(key,type)=>systemPreferences.getUserDefault(key,type))}catch{return null}})()}));
   handle('capture-locale',async language=>{
     if(!captureOptions||!captureOptions.locales.includes(language))throw Error('Capture locale unavailable');
     languageInfo=await locale.load(assets,[language]);return {...languageInfo,documentLanguage:documentLanguage(),strings:localizedStrings(),capture:true};
@@ -1082,7 +1088,7 @@ async function start() {
     active(token);const current=documentState().current;
     if(current.sourceFormat!=='md'||current.format!=='docx')throw Error('Only Markdown originals use source save');
     if(current.readOnly)throw Error(t('readOnlySave'));
-    const bytes=output(input,'md'),target=current.sourceTarget;
+    const bytes=require('./formats.cjs').output(input,'md'),target=current.sourceTarget;
     if(!target)throw Error('The Markdown original is no longer selected');
     if(!current.markdownWarningShown){
       operationStage(token,operationId,'awaiting-user');
@@ -1103,7 +1109,7 @@ async function start() {
   handle('save-as-info',token=>{
     active(token);
     return {formats:saveAs.choices(documentState().current).map(value=>({value,name:t(saveAs.labels[value]),description:t(saveAs.labels[value]+'Desc')})),
-      defaultFormat:saveAs.preferred(documentState().current),nativeFormats:saveAs.nativeFormats(process.platform,process.env.EO_NATIVE_SAVE_AS==='1'),platform:process.platform};
+      defaultFormat:saveAs.preferred(documentState().current),nativeFormats:saveAs.nativeFormats(process.platform,process.env.EO_NATIVE_SAVE_AS),platform:process.platform};
   });
   handle('save-as-cancel',token=>{active(token);clearDestination();return true});
   handle('save-as-choose',(token,format,pdfCopy=false,exportCopy=false)=>operation(async()=>{
@@ -1111,20 +1117,21 @@ async function start() {
     const closingDocument=registry.context(),closingAttempt=pauseCloseSave(closingDocument);let destinationSelected=false;
     try{
      if(captureOptions)throw Error('Save As is unavailable in capture mode');
-     const multi=saveAs.nativeFormats(process.platform,process.env.EO_NATIVE_SAVE_AS==='1');
+     const multi=saveAs.nativeFormats(process.platform,process.env.EO_NATIVE_SAVE_AS);
      if(!multi&&!saveAs.available(documentState().current).includes(format))throw Error('Choose a Save As format');
      if(typeof pdfCopy!=='boolean'||typeof exportCopy!=='boolean')throw Error('Invalid PDF copy selection');
-     let defaultPath=saveAs.suggestion(documentState().current,format||saveAs.preferred(documentState().current),t('saveCopy'));
+     const exclude=exportCopy&&multi&&documentState().current.format!=='pdf'?documentState().current.format:undefined;
+     let defaultPath=saveAs.suggestion(documentState().current,format||(exclude?saveAs.choices(documentState().current).find(value=>value!==exclude):saveAs.preferred(documentState().current)),t('saveCopy'));
      for(;;){
       const result=await dialog.showSaveDialog(documentWindow(),{title:t(exportCopy?'exportTitle':'saveAs'),...(exportCopy?{buttonLabel:t('exportButton'),message:t('exportNote')}:{}),defaultPath,
-        filters:saveAs.filters(documentState().current,t,multi?undefined:format),properties:['showOverwriteConfirmation']});
+        filters:saveAs.filters(documentState().current,t,multi?undefined:format,multi?exclude:undefined),properties:['showOverwriteConfirmation']});
       active(token);if(result.canceled)return null;
       let selectedFormat;
-      try{selectedFormat=saveAs.extension(result.filePath,documentState().current,multi?undefined:format)}
+      try{selectedFormat=saveAs.extension(result.filePath,documentState().current,multi?undefined:format,multi?exclude:undefined)}
       catch(error){
         if(error.code!=='SAVE_AS_EXTENSION')throw error;
         await dialog.showMessageBox(documentWindow(),{type:'warning',message:t('saveError'),
-          detail:t('saveFormat')+': '+(multi?saveAs.available(documentState().current):[format]).map(value=>'*.'+value).join(', '),
+          detail:t('saveFormat')+': '+(multi?error.formats:[format]).map(value=>'*.'+value).join(', '),
           buttons:[t('ok')],defaultId:0,cancelId:0});
         active(token);defaultPath=result.filePath;continue;
       }

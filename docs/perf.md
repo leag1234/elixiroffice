@@ -733,4 +733,18 @@ The study is now based on integrated D4; rebasing preserves the experiment sourc
 
 ### Lead conclusion (2026-10-11)
 
-D5 is accepted as a study, not as an integrated optimization. With production bundles and compression, the97-page document becomes editable in about3.5–3.8s on linux. The scheduling experiment stays off and is not integrated: it provides no useful measured gain and does not establish typing/ten-page non-regression. Remaining gains from the studied UI changes are small; deeper work remains a proposal. The2–3s target was not achieved.
+D5 is accepted as a study, not as an integrated optimization. With production bundles and compression, the97-page document becomes editable in about3.5–3.8s on venus. The scheduling experiment stays off and is not integrated: it provides no useful measured gain and does not establish typing/ten-page non-regression. Remaining gains from the studied UI changes are small; deeper work remains a proposal. The2–3s target was not achieved.
+
+## 10. Spreadsheet sort on a wide sheet (#133, 2026-12-02)
+
+Reporter workbook: one sheet of 456 columns by 5,577 rows (24 MB xlsx), numbers with accounting formats, most cells bordered. Sort A-Z with expanded selection on column B, desktop 0.9.5 on the Windows test PC, CDP CPU profiles.
+
+| Rows | 0.9.5 | Row-height fix | Row-height + border fix |
+|---|---|---|---|
+| 500 | 81-92 s | 14.6 s | 13.6 s |
+| 1,000 | > 15 min | 18.8 s | |
+| 2,000 | | 51.9 s | 14.5 s |
+| 5,577 (full) | frozen (> 9 min) | 67 s | 22 s |
+
+Causes (sdkjs `d3b70728b0`): after a sort every row height is recomputed and each numeric cell went through the full text measure (`_addCellTextToCache`: formatting, HarfBuzz shaping, repeat fill), filling the draw cache for the whole sheet; a number on one line only needs its font line height, like a string. `Worksheet._doSort` cleared and restored the border of every bordered cell (two serialized history items per cell); it now rewrites only the positions whose border changed. Row heights, sorted values and borders are identical to the unpatched engine on the 500-row sample. What remains (about 22 s): text metrics of the visible row sector across all 456 columns, history serialization of the sort itself and garbage collection.
+

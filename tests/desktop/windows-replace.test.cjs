@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+// Main is booted with placeholder documents ('PK...'), not real Office files.
+process.env.EO_TEST_ACCEPT_FAKE_DOCUMENTS='1';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),io=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),vm=require('node:vm'),{createRequire}=require('node:module');
 const root=path.resolve(__dirname,'../..'),fault=code=>Object.assign(Error('Injected filesystem refusal'),{code});
 function modules(proxy,{platform='win32',fakeTime=true,env={...process.env,EO_WINDOWS_SAVE_RETRY_MS:'3000'}}={}){

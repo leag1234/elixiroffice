@@ -37,3 +37,12 @@ for(const displayBackend of ['wayland','unknown',''])test('Main does not infer q
  try{assert.equal((await e.invoke('window-options')).customTitleBarAvailable,false);assert.equal((await e.invoke('chrome-mode')).compact,false);}
  finally{await e.cleanup()}
 });
+
+test('Main sets the AppUserModelID on win32 to match build.appId (issue 122)',()=>{
+ const main=fs.readFileSync(path.join(__dirname,'../../desktop/main.cjs'),'utf8');
+ const pkg=JSON.parse(fs.readFileSync(path.join(__dirname,'../../desktop/package.json'),'utf8'));
+ const appId=pkg.build.appId;
+ assert.equal(appId,'org.elixiroffice.desktop');
+ assert(main.includes("app.setAppUserModelId?.('"+appId+"')"),'main.cjs calls setAppUserModelId with build.appId');
+ assert(main.includes("if (process.platform === 'win32')"),'call is guarded to win32');
+});
