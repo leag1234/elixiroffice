@@ -165,7 +165,7 @@ Feedback from real users, especially anyone who switched from Microsoft Office, 
 
 ## How it was made
 
-ElixirOffice was initiated and supervised by **Gaël Duval**, and developed with various large language models working as coding agents under his direction. Every change goes through automated test suites, reviews and measurements before it is integrated.
+ElixirOffice was initiated and supervised by **Gaël Duval**, and developed with various large language models working as coding agents under his direction. Since November 2026, ElixirOffice's AI development work is done mainly by **Atlas** workers. Atlas is a new open-source AI platform (AGPLv3) that runs open-weight models. AI inference, builds and testing run on servers in Europe, powered by low-carbon electricity. Every change is reviewed and goes through automated test suites before release.
 
 ## Corresponding source
 
