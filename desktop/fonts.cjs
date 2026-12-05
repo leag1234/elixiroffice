@@ -9,6 +9,7 @@ function roots() {
   if (process.platform === 'darwin') return ['/System/Library/Fonts','/Library/Fonts',path.join(os.homedir(),'Library/Fonts')];
   return ['/usr/share/fonts','/usr/local/share/fonts',path.join(os.homedir(),'.local/share/fonts'),path.join(os.homedir(),'.fonts')];
 }
+const WIDTH=/\b(?:(?:ultra|extra|semi)[ -]?)?(?:narrow|condensed|compressed|expanded|extended)\b/i;
 function names(bytes, offset) {
   const count = bytes.readUInt16BE(offset+4); let table;
   if (count > 256 || offset+12+count*16 > bytes.length) throw Error('Invalid font tables');
@@ -29,11 +30,19 @@ function names(bytes, offset) {
     if(!result[id] || lang===0x409)result[id]=text;
     if((id===1||id===16)&&(platform===0||platform===3)&&text)familyNames.add(text);
   }
-  const family=result[16]||result[1],style=result[17]||result[2]||'Regular';
+  let family=result[16]||result[1],style=result[17]||result[2]||'Regular',parent=null;
+  // #142: a width variant such as Arial Narrow (nameID 1 "Arial Narrow", 16 "Arial", 17 "Narrow") is its own
+  // family for Word and Windows. Indexing it as style "Narrow" of "Arial" let it replace Arial and made
+  // "Arial Narrow" resolve to the whole Arial family; keep the width in the family name instead.
+  const width=result[16]&&result[1]&&result[16]!==result[1]&&WIDTH.exec(result[17]||'');
+  if(width&&WIDTH.test(result[1])){
+    parent=result[16];family=result[16]+' '+width[0];
+    style=(result[17].slice(0,width.index)+result[17].slice(width.index+width[0].length)).replace(/\s+/g,' ').trim()||'Regular';
+  }
   if(!family)return null;
   const aliases=[];
   for(const name of familyNames){
-    if(name===family||aliases.length>=16||name.length>128)continue;
+    if(name===family||name===parent||aliases.length>=16||name.length>128)continue;
     aliases.push(name);
   }
   return {family,style,fullName:result[4]||family+' '+style,postscriptName:result[6]||family.replace(/\s/g,'')+'-'+style,aliases};

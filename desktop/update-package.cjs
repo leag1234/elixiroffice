@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path');
-const {captureAppImage}=require('./update-installers.cjs'),{same,stamp}=require('./update-store.cjs');
+const {captureAppImage}=require('./update-installers.cjs'),{same,stamp}=require('./update-store.cjs'),{isBackupBasename}=require('./appimage-backups.cjs');
 function runtimeTarget({platform=process.platform,arch=process.arch,electronVersion=process.versions.electron,packaged=false,windowsStore=false,appImage,snap,flatpak}={}){
  let packageType='unknown';
  if(packaged&&platform==='win32'&&!windowsStore)packageType='nsis';
@@ -15,6 +15,7 @@ function createEligibility(options={}){
    if(target.arch!=='x64')return false;
    if(target.packageType==='AppImage'){
     if(typeof options.appDir!=='string'||typeof options.execPath!=='string')return false;
+    if(isBackupBasename(path.basename(options.appImage)))return false;
     const mount=await fs.realpath(options.appDir),exe=await fs.realpath(options.execPath),relative=path.relative(mount,exe);
     if(!relative||relative.startsWith('..')||path.isAbsolute(relative)||path.basename(exe)!=='elixiroffice')return false;
     const startup=await captureAppImage({file:options.appImage,platform:'linux'});

@@ -205,3 +205,15 @@ test('release failure after ACK prevents automatic quit but preserves and report
  await e.c.offer(notice);assert.equal((await e.c.request(notice.version)).accepted,false);
  assert.equal(e.calls.install,1);assert.equal(e.calls.release,1);e.c.dispose();
 });
+
+test("an up-to-date qualified install reports automatic installation as available (#74, #122)",async()=>{
+ const {c,calls}=environment();
+ assert.equal(c.options().installationAvailable,false);
+ await c.offer(null);
+ assert.equal(c.options().installationAvailable,true);
+ assert.ok(calls.events.some(value=>value.installationAvailable===true));
+ assert.equal(calls.factory,0);
+ const refused=environment({eligible:async()=>false});
+ await refused.c.offer(null);
+ assert.equal(refused.c.options().installationAvailable,false);
+});

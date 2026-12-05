@@ -57,6 +57,28 @@ Excel references) before it is integrated.
 
 ## Security check before each release
 
+### 2026-12-05 (release 0.9.7)
+
+- Release with the fixes and changes listed in the changelog since 0.9.6 (DocumentServer pins: sdkjs and web-apps;
+  core and the conversion runtime `f77735e26e75-ebce3cfc1c14-st` unchanged).
+- Electron 44.12.0 -> 44.12.1, the latest 44.x on 2026-12-05: backported upstream fixes in ANGLE, Chromium, Dawn,
+  dxc, ICU, leveldb, libvpx, Skia and V8 (electron/electron#56149). The release notes list no CVE identifiers. The
+  signed update policy and the QA baseline were re-qualified for 44.12.1 in the same change.
+- Dependency scan (OSV) of 2026-12-05: no finding new since 2026-12-04. The eight findings new on 2026-12-04 are all
+  outside the production dependencies of released components: cross-spawn GHSA-m6qr-m48x-3xhh (Windows argument
+  injection) in server build scripts and development tooling, while FileConverter already ships cross-spawn 7.1.2 and
+  the server runs on Linux only; websocket-driver GHSA-j7r2-xppq-m353 in the SpellChecker (not in our server image)
+  and the AdminPanel client (built to static files). In the production set, the only high or critical finding left is
+  request-filtering-agent 1.0.5 in the server, still reviewed as not affected.
+- Vendored C/C++ check: unchanged (xpdf 4.03, dcraw 8.93, V8 8.9, ICU 74.2 and HarfBuzz stay on the plan).
+- npm audit of desktop/package-lock.json: production dependencies 0 findings. The 12 remaining findings (1 high,
+  11 moderate: tar, minimatch, glob and the electron-builder chain) are build tooling on the build machines only.
+- New code in this release: the docengine image (headless conversion and document builder, published separately for
+  automated use) refuses hostile packages before conversion: zip bombs (size and per-entry ratio), path traversal,
+  symlink, duplicate and overlapping entries, DTDs in XML parts and encrypted OLE files. It runs without network, as
+  a non-root user on a read-only root filesystem, and each document-builder job has a wall-clock timeout and a
+  resident-memory cap. The desktop application gets no new network access.
+
 ### 2026-12-02 (release 0.9.6)
 
 - Release with the fixes and changes listed in the changelog since 0.9.5 (DocumentServer pins: sdkjs, web-apps, core
@@ -74,8 +96,10 @@ Excel references) before it is integrated.
   development tooling, vendored test trees of web-apps, the AdminPanel client, the example application).
 - Vendored C/C++ check of 2026-12-02: unchanged (xpdf 4.03, dcraw 8.93, V8 8.9, ICU 74.2 and HarfBuzz stay on the
   plan).
-- Container image scan (Trivy): run on the 0.9.6 server images before they are published; this entry is updated
-  then.
+- Container image scan (Trivy), 2026-12-03: no critical or high finding in either 0.9.6 server image. The plain
+  image `elixiroffice/documentserver:v0.9.6` has 152 medium and 38 low findings, all in Ubuntu 24.04 base packages (no
+  finding in the bundled JavaScript or the converter). The Murena Office image `v0.9.6_murena.20261203`, built from the
+  same source archive by the e/infra/office CI, passed that project's image scan (no high or critical finding).
 - Electron 44.11.6 -> 44.12.0 (Chromium 152.0.7977.169 unchanged, embedded Node.js 24.22.3 -> 24.23.0, V8
   15.2.124.45). The release notes list no CVE identifiers. The signed update policy and the QA baseline were
   re-qualified for 44.12.0 in the same change.

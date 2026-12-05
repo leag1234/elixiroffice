@@ -16,7 +16,7 @@ test('real-main Save As info includes client PDF per family and preserves conver
  const env=await boot({document:true});
  try{
   const info=await env.invoke('save-as-info',env.selected.token);
-  assert.equal(info.nativeFormats,process.platform==='darwin'||process.platform==='win32');assert.equal(info.defaultFormat,'docx');
+  assert.equal(info.nativeFormats,false,'boot() mocks Linux, which keeps the format chooser');assert.equal(info.defaultFormat,'docx');
   assert.deepEqual(Array.from(info.formats,x=>x.value),['docx','odt','rtf','txt','md','pdf']);
   for(const format of ['xlsx','pptx']){
    await env.invoke('return-home');

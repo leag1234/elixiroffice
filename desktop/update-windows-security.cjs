@@ -6,10 +6,12 @@ const path=require('node:path'),cp=require('node:child_process');
 const VERIFY=("$ErrorActionPreference='Stop'; $p=$env:EO_UPDATE_SOURCE; "+
    "if (([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::ReparsePoint) -ne 0) {exit 1}; "+
    "$acl=if([IO.Directory]::Exists($p)){[IO.Directory]::GetAccessControl($p)}else{[IO.File]::GetAccessControl($p)}; $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; "+
-   "$allowed=@($sid,'S-1-5-18','S-1-5-32-544'); "+
+   "$allowed=@($sid,'S-1-5-18','S-1-5-32-544','S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'); "+
    "if ($allowed -notcontains $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value) {exit 1}; "+
-   "foreach($r in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) { "+
-   "if($r.AccessControlType -eq 'Allow' -and $allowed -notcontains $r.IdentityReference.Value) {exit 1} }; "+
+   "$write=0x500D0156; foreach($r in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) { "+
+   "if($r.AccessControlType -ne 'Allow' -or $allowed -contains $r.IdentityReference.Value) {continue}; "+
+   "if($r.IdentityReference.Value -eq 'S-1-3-0' -and $r.PropagationFlags.ToString().Contains('InheritOnly')) {continue}; "+
+   "if(([int]$r.FileSystemRights -band $write) -ne 0) {exit 1} }; "+
    "[Console]::Write('OK')");
 const MOVE="$ErrorActionPreference='Stop'; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class EOUpdateMove { [DllImport(\"kernel32.dll\", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool MoveFileEx(string a,string b,int flags); }'; "+
  "if(-not [EOUpdateMove]::MoveFileEx($env:EO_UPDATE_SOURCE,$env:EO_UPDATE_DEST,9)) {exit 1}; [Console]::Write('OK')";

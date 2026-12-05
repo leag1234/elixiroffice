@@ -74,7 +74,7 @@ function openAfterRun(print,printOptions,setting){
   frame:{Common:{localStorage:{getBool:(k,d)=>{assert.equal(k,'eo-pdf-open-after');return setting}}},EODesktopPdf:async()=>({bytes:new Uint8Array([1]),stats:{backend:'wasm'}})},
   eoDesktop:{pdf:async()=>({printed:false,name:'x.pdf',artifactId:'art-1'}),savedOpen:async id=>{log.opened.push(id)},cancelWrite:async()=>{}}});
  const slice=(a,b)=>{const i=renderer.indexOf(a),j=renderer.indexOf(b,i);return renderer.slice(i,j)};
- vm.runInContext(slice('function outputOutcome','async function exportOutput')+slice('async function pdf(','async function recoveryCopy')+'\nthis.pdf=pdf;',context);
+ vm.runInContext(slice('function outputOutcome','async function exportOutput')+slice('function selectedPrinterName(','async function recoveryCopy')+'\nthis.pdf=pdf;',context);
  return context.pdf(print,undefined,printOptions).then(async()=>{for(const f of timers)await f();await Promise.resolve();return log});
 }
 test('Save as PDF with "Open the PDF after export" opens the file through the open-file action and drops the message',async()=>{

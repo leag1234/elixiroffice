@@ -102,7 +102,7 @@ function pdfRun(print,printOptions){
   file:{format:'xlsx',token:'tok'},
   frame:{EODesktopPdf:async(api,format,options)=>{log.engine.push([format,options]);return {bytes:new Uint8Array([1]),stats:{backend:'wasm'}}}},
   eoDesktop:{pdf:async(...args)=>{log.pdfCalls.push(args);return {printed:true,name:'x.pdf'}},cancelWrite:async()=>{}}});
- vm.runInContext(slice('function outputOutcome','async function exportOutput')+slice('async function pdf(','async function recoveryCopy')+'\nthis.pdf=pdf;',context);
+ vm.runInContext(slice('function outputOutcome','async function exportOutput')+slice('function selectedPrinterName','async function pdf(')+slice('async function pdf(','async function recoveryCopy')+'\nthis.pdf=pdf;',context);
  return context.pdf(print,'ticket',printOptions).then(result=>({result,log,context}));
 }
 test('Save as PDF sends the panel options to the engine and writes through the save pipeline (print=false)',async()=>{
@@ -179,4 +179,21 @@ test('the entry point decides the panel mode: Print for Ctrl+P / File > Print, E
  context.openPrint(true);context.openPrint(false);
  same(log,[['set','eo-print-mode','print'],['trigger','file:print'],['set','eo-print-mode','pdf'],['trigger','file:print']]);
  assert.match(renderer,/'pdf-now':\(\)=>pdf\(false/);
+});
+
+// The print panel builds an Asc.asc_CDownloadOptions whose advanced options carry the native options set by asc_setNativeOptions({printer: <selected combo record name>}).
+function printOptionsWithPrinter(printerName){
+ return {advancedOptions:{asc_getNativeOptions:()=>({usesystemdialog:false,printer:printerName,pages:'all'})}};
+}
+test('#92: selecting the Save as PDF entry routes the print request to the PDF export path',()=>{
+ const context=vm.createContext({frame:{EOPdfPrinterName:'Save as PDF'}});
+ vm.runInContext(slice('function selectedPrinterName','async function pdf(')+'\nthis.isPdfPrinterSelected=isPdfPrinterSelected;',context);
+ assert.equal(context.isPdfPrinterSelected(printOptionsWithPrinter('Save as PDF')),true,'the Save as PDF entry switches to the PDF export path');
+ assert.equal(context.isPdfPrinterSelected(printOptionsWithPrinter('Office')),false,'a real printer keeps the print path');
+ assert.equal(context.isPdfPrinterSelected(printOptionsWithPrinter(null)),false,'no selected printer keeps the print path');
+});
+test('#92: the Save as PDF string exists in every desktop language',()=>{
+ const catalogs=require('../../tools/desktop/i18n-extra.json');
+ for(const [language,strings] of Object.entries(catalogs))assert.equal(typeof strings.saveAsPdfPrinter,'string',language+' saveAsPdfPrinter');
+ assert.equal(catalogs.en.saveAsPdfPrinter,'Save as PDF');assert.equal(catalogs.fr.saveAsPdfPrinter,'Enregistrer en PDF');
 });

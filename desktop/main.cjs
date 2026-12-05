@@ -41,6 +41,7 @@ registry.on('changed',windowId=>{
 const fonts = new Fonts({report:error=>{void safety.log('font-error');void safety.log(error?.code)}});
 const captureConsoleError=console.error.bind(console);
 const safety=require('./safety-log.cjs').create(()=>app.getPath('userData'));
+const appImageBackups=require('./appimage-backups.cjs');let backupCleanup=null;
 let saveDiagnostics,openDiagnostics,openTrace=0;
 safety.install(process,console,async()=>{
  updateController?.dispose();appClosing=true;
@@ -172,7 +173,7 @@ function installShellShortcuts(owner){
  installInterfaceZoom(owner.window.webContents);
  require('./shortcuts.cjs').install(owner.window.webContents,process.platform,()=>registry.active(owner.id)?.state.current?.format,name=>{
   const document=registry.active(owner.id);if(document)return dispatchDocumentAction(document,name);
- },()=>!captureOptions&&!!registry.active(owner.id));
+ },()=>!captureOptions&&!!registry.active(owner.id),()=>languageInfo?.language);
 }
 function createSession(windowId,{pending=[]}={}){
  const document=tabHost.addDocument(registry.window(windowId),{state:{current:null,dirty:false,busy:false,closing:false,ready:false,pending,closePending:false,finishClosePending:null,destinations:new saveAs.Destinations(),artifacts:new (require('./artifacts.cjs').Artifacts)(),closePromise:null,closeResolve:null,waitingSave:false,closeAttempt:null,initialSelection:null,destinationLease:null,aiJobs:new Map(),openTrace:++openTrace}});
@@ -184,7 +185,7 @@ function createSession(windowId,{pending=[]}={}){
   // The Presenter View window starts on about:blank and must still load its own page; every other navigation stays blocked.
   child.webContents.on('will-navigate',(event,url)=>{if(!external.reporter({url:event.url||url},resources.ORIGIN))event.preventDefault();});
  });
- require('./shortcuts.cjs').install(document.contents,process.platform,()=>document.state.current?.format,name=>{if(document.live)return dispatchDocumentAction(document,name);},()=>!captureOptions&&document.live);
+ require('./shortcuts.cjs').install(document.contents,process.platform,()=>document.state.current?.format,name=>{if(document.live)return dispatchDocumentAction(document,name);},()=>!captureOptions&&document.live,()=>languageInfo?.language);
  return document;
 }
 async function loadSession(document){
@@ -899,8 +900,10 @@ async function start() {
   const ses=session.fromPartition((captureOptions?'elixiroffice-capture-':'persist:elixiroffice-desktop-')+assetIdentity);
   ses.protocol.handle(resources.SCHEME,await resources.createHandler(assets,__dirname,resources.createFileFetch({net,session,capture:!!captureOptions,identity:assetIdentity})));
   ses.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*','ftp://*/*','file://*/*']},(_details,callback)=>callback({cancel:true}));
-  ses.setPermissionCheckHandler(()=>false);
-  ses.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
+  // Only HTML fullscreen (slideshow) is granted, and only to our own pages; every other permission stays denied (#140).
+  const ownFullscreen=(permission,url)=>{try{const u=new URL(String(url));return permission==='fullscreen'&&u.protocol+'//'+u.host===resources.ORIGIN;}catch{return false;}};
+  ses.setPermissionCheckHandler((_wc,permission,origin)=>ownFullscreen(permission,origin));
+  ses.setPermissionRequestHandler((_wc,permission,callback,details)=>callback(ownFullscreen(permission,details?.requestingUrl)));
   ses.on('will-download',(event,item)=>{
    const options=require('./picture-download.cjs').decide({url:item.getURL(),filename:item.getFilename(),size:item.getTotalBytes(),origin:resources.ORIGIN,picturesDir:app.getPath('pictures')});
    if(!options){event.preventDefault();return;}
@@ -936,7 +939,7 @@ async function start() {
   handle('chrome-mode',()=>({compact:registry.window(registry.context().windowId).frame?.effectiveFrame==='compact'}));
   handle('chrome-state',value=>{const state=require('./compact-state.cjs').normalize(value),document=registry.context();document.state.chromeState=state;registry.changed(document.windowId);return true;});
   handle('identity',()=>({documentId:registry.context().id,windowId:registry.context().windowId}));
-  handle('desktop-ready',()=>{const document=registry.context();registry.status(document.id,'ready');if(pendingLimitNotice)showTabLimit(document);return true;});
+  handle('desktop-ready',()=>{const document=registry.context();registry.status(document.id,'ready');if(pendingLimitNotice)showTabLimit(document);backupCleanup??=appImageBackups.createScheduler({platform:process.platform,packaged:app.isPackaged,appImage:process.env.APPIMAGE,snap:process.env.SNAP,flatpak:process.env.FLATPAK_ID,home:app.getPath('home'),env:process.env,log:code=>safety.log(code)});backupCleanup.arm();return true;});
   handle('open-performance',async event=>{await openDiagnostics.record({...event,trace:documentState().openTrace});if(event?.stage==='first-paint')scheduleFontDiscovery();if(['renderer-ready','first-paint'].includes(event?.stage))await openDiagnostics.flush();return true;});
   handle('move-menu',()=>showMoveMenu(registry.context()));
   handle('close-tab',()=>{if(captureOptions)throw Error('Capture mode unavailable');return closeDocument(registry.context());});
@@ -1370,7 +1373,7 @@ async function start() {
   };
   showHelpAction=help;showAboutAction=showAbout;
   const interfaceAction=name=>()=>Promise.resolve().then(()=>setInterfaceSize(name==='interface-zoom-reset'?100:interfaceSize.step(interfaceOptions().value,name==='interface-zoom-in'?1:-1))).catch(()=>dialog.showErrorBox(t('interfaceSize'),t('error')));
-  refreshInterfaceMenu=()=>Menu.setApplicationMenu(Menu.buildFromTemplate(require('./menu.cjs').template(process.platform,name=>name.startsWith('interface-zoom-')?interfaceAction(name):name==='quit'?()=>quitApplication('user'):()=>withActive(name==='about'?showAbout:action(name)),()=>withActive(()=>help().catch(()=>dialog.showErrorBox(t('help'),t('error')))),t,{interfaceSize:interfaceOptions().value,interfaceSizeEnabled:!captureOptions})));
+  refreshInterfaceMenu=()=>Menu.setApplicationMenu(Menu.buildFromTemplate(require('./menu.cjs').template(process.platform,name=>name.startsWith('interface-zoom-')?interfaceAction(name):name==='quit'?()=>quitApplication('user'):()=>withActive(name==='about'?showAbout:action(name)),()=>withActive(()=>help().catch(()=>dialog.showErrorBox(t('help'),t('error')))),t,{interfaceSize:interfaceOptions().value,interfaceSizeEnabled:!captureOptions,language:languageInfo?.language})));
   refreshInterfaceMenu();
   if(process.platform!=="darwin")win.setMenuBarVisibility(false);
 

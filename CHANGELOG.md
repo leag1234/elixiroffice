@@ -1,5 +1,31 @@
 # Changelog
 
+## Desktop 0.9.7 — published 2026-12-05
+
+- Security: Electron 44.12.1 (backported Chromium, V8, Skia, ANGLE and other fixes).
+- New: docengine, a headless conversion and document-builder image (`ghcr.io/leag1234/elixiroffice-docengine`) built from the same core as the server and published with each release. It converts DOCX, XLSX, PPTX, ODF and legacy DOC/XLS/PPT files to PDF and PNG pages, runs document-builder scripts in a locked-down container, and refuses hostile packages (zip bombs, path traversal, DTDs, encrypted files) with explicit error codes. Each image comes with a build record, an SPDX SBOM and an acceptance report.
+
+- Fix: Spreadsheets with a comma decimal separator (French, German...): a number typed without its leading zero in a formula, such as =,3*5, was refused as an incorrect operator; it is now read as 0,3, as in Excel (#143).
+- Fix: Dark themes: the style names under the Home > Styles gallery previews were drawn dark grey on the dark tiles and were almost invisible; they now use the theme text colour (#145).
+- Fix: Japanese, Chinese and Korean input: the input method candidate window opened to the right of the cursor, further away as the text being typed grew (the width of that text was counted twice); it now opens at the cursor, as in other applications (#102).
+- New: Spanish interface: keyboard shortcuts follow Microsoft Word in Spanish (Ctrl+N bold, Ctrl+K italic, Ctrl+S underline, Ctrl+T center, Ctrl+E select all, Ctrl+B find, Ctrl+L replace, Ctrl+G save, Ctrl+U new, Ctrl+A open, Ctrl+R close...); other languages are unchanged (#144).
+- Fix: macOS: the measurement unit now follows the region when the Mac keeps it as a region override of the language (for example English (US) with region Belgium gives centimeters), as macOS itself does (#119).
+- Fix: Printing with no printer configured (for example a Linux laptop where lpstat lists no destination): the print panel kept its preview and Print button disabled; it now offers "Save as PDF" as the destination, and Print saves a PDF (#92).
+- Fix: Linux AppImage: each in-app update left a hidden ~450 MB backup copy of the previous AppImage next to it forever, and AppImage integration tools added one more ElixirOffice entry to the application menu per update; stale backups and their menu entries are now removed after a successful start, and an update can no longer be installed in place from a backup file (#137).
+- Fix: Fonts: width variants such as Arial Narrow were indexed as a style of their parent family ("Arial", style "Narrow"): they could replace Arial, "Arial Narrow" text could resolve to regular Arial, and bold/italic Narrow were synthesized. They are now their own family with real bold and italic faces; the computer font index is rebuilt once after the update (#142).
+- Fix: Presentations: starting the slideshow showed "An error occurred while working with the document", did not go full screen, and left the whole ribbon greyed out until restart: the app refused the fullscreen permission to its own editor pages. Fullscreen is now allowed for the editors only (every other web permission stays denied), and a refused fullscreen request no longer switches the document to view mode (#140).
+- Fix: Settings said "Automatic installation is unavailable for this app" on every up-to-date install, because the installation check only ran when a newer version was offered; it now runs at start-up, so the option is available on installs that qualify (#74, #122).
+- Fix: Spanish interface: the Word ribbon showed two tabs named "Diseño"; the Layout tabs now read "Disposición" as in Microsoft Office (#141).
+- Fix: Galician interface: the Layout tab read "Deseño" and the Design tab was in English; they now read "Disposición" and "Deseño", in documents, presentations and spreadsheets (#141).
+- New: Word AutoCorrect dialog options for Correct TWo INitial CApitals, Border lines and Tables (on by default, as in Word).
+- Fix: Windows: "Install updates automatically" stayed unavailable when ElixirOffice was installed for all users in `C:\Program Files`: the update safety check refused the read-only access that Windows always gives to Users and system accounts there. Read-only access is now accepted; any access that allows another account to write, delete or change permissions is still refused (#122, #74).
+- Fix: server and desktop: a plugin started through editorConfig.plugins.autostart sometimes never started, depending on load timing; it now waits for the editor scripts. Contributed by Michel-Marie Maudet (Linagora) (#124).
+- Fix: server and desktop: a plugin shown in the right panel (panelRight) stayed hidden for new users, because the right panel starts closed; it now opens the right panel (#123).
+- Fix: a plugin button added to a ribbon tab joined the last built-in group and folded under its name on narrow windows; each plugin now has its own group, named after its button (#125).
+- New: Word AutoFormat as you type, like Microsoft Word: type three or more `-`, `_`, `=`, `*`, `~` or `#` and press Enter to draw a border line under the paragraph (thin, thick, double, dotted, wavy or triple line); type `+----+--------+` and press Enter to create a one-row table with columns sized like the dashes; "TWo INitial CApitals" are corrected (THe -> The; IDs, NASA and two-letter words are left alone); " -- " between words becomes an en dash and "--" only becomes an em dash after a letter or digit, so `---` stays as typed. Ctrl+Z undoes each correction.
+- New: Word tables: click just right of a row (on the end-of-row mark) and press Enter to insert an empty row below it; each further Enter adds another row, as in Word. Enter inside a cell still adds a line in the cell.
+- Fix: Word: the first letter of a sentence was no longer capitalized after ". ", "! " or "? " since the AutoCorrect typo list was added in 0.9.x.
+
 ## Desktop 0.9.6 — published 2026-12-03
 
 - Sorting a large spreadsheet no longer freezes the editor: on a 24 MB workbook of 456 columns by 5,577 rows the sort now takes about 20 seconds instead of never finishing (#133).

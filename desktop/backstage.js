@@ -122,6 +122,13 @@ window.EODesktopBackstage=async function(win,main,info,action){
   try{result=await Promise.race([parent.eoDesktop.printers(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),6000)})]);}catch{result=null}
   finally{clearTimeout(timer)}
   const printers=(Array.isArray(result?.printers)?result.printers:[]).filter(p=>p&&typeof p.name==='string'&&p.name).map(p=>({name:p.name,isDefault:p.isDefault===true,color_supported:true,duplex_supported:true}));
+  // #92: with no printer configured, offer the PDF export as the only destination so the panel keeps its preview and Print button.
+  // The combo uses the record's name as both value and display, so the injected entry's name is the localized label itself.
+  if(!printers.length){
+   const pdfPrinterName=t('saveAsPdfPrinter')||'Save as PDF';
+   win.EOPdfPrinterName=pdfPrinterName;
+   printers.push({name:pdfPrinterName,isDefault:true,color_supported:true,duplex_supported:true});
+  }
   const current=(printers.find(p=>p.isDefault)||printers[0]||{}).name||null;
   const known=controller._state;if(known)known.printersList=[];
   controller.setPrintersInfo(current,printers,false);

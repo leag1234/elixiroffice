@@ -40,7 +40,7 @@ async function fixture(preview=false,options={}){
  Common:{UI:{MenuItem:class{constructor(options){this.options=options;this.$el=options.el;}on(){}hide(){this.$el.hide()}show(){this.$el.show()}}}}};
  vm.runInNewContext(fs.readFileSync(process.env.EO_BACKSTAGE_SOURCE||path.join(__dirname,'../../desktop/backstage.js'),'utf8'),{window,setTimeout:fastTimeout,clearTimeout});
  await window.EODesktopBackstage(win,main,{strings:{pdf:'PDF',home:'Accueil',save:'Enregistrer',saveAs:'Enregistrer sous',info:'Informations',tabMoveOtherWindow:'Move to another window'},language:'fr'},action=>commands.push(action));
- return {fm,bs,commands,nodes,printerCalls,printController,visible:()=>order.filter(id=>id.startsWith('fm-btn-')&&nodes.get(id)[0].visible),order};
+ return {fm,bs,commands,nodes,printerCalls,printController,win,visible:()=>order.filter(id=>id.startsWith('fm-btn-')&&nodes.get(id)[0].visible),order};
 }
 for(const preview of [false,true]){
  test('desktop Office rail order, no separate Rename/tab move, '+(preview?'preview':'direct')+' Print',async()=>{
@@ -84,9 +84,31 @@ test('#69: Slides on a platform without preview printing keeps the direct Print 
 
 // #92: the print panel waits for the host's printer list; every outcome must end the wait.
 const settle=()=>new Promise(resolve=>setTimeout(resolve,40));
-test('#92: an empty printer list ends the wait (no printer found)',async()=>{
+test('#92: an empty printer list ends the wait and offers Save as PDF',async()=>{
  const f=await fixture(true,{printers:async()=>({status:'ok',printers:[]})});await settle();
- assert.equal(JSON.stringify(f.printerCalls),JSON.stringify([{current:null,list:[],waiting:false}]));
+ assert.equal(f.printerCalls.length,1);
+ assert.equal(f.printerCalls[0].waiting,false);
+ assert.equal(f.printerCalls[0].current,'Save as PDF');
+ assert.equal(f.printerCalls[0].list.length,1);
+ assert.equal(f.printerCalls[0].list[0].name,'Save as PDF');
+ assert.equal(f.win.EOPdfPrinterName,'Save as PDF','the injected entry name is remembered on the page');
+});
+test('#92: a failing host call ends the wait and offers Save as PDF',async()=>{
+ const f=await fixture(true,{printers:async()=>{throw Error('ipc')}});await settle();
+ assert.equal(f.printerCalls.length,1);
+ assert.equal(f.printerCalls[0].current,'Save as PDF');
+ assert.equal(f.printerCalls[0].list[0].name,'Save as PDF');
+});
+test('#92: a host that never answers ends the wait and offers Save as PDF',async()=>{
+ const f=await fixture(true,{printers:()=>new Promise(()=>{})});await settle();
+ assert.equal(f.printerCalls.length,1);
+ assert.equal(f.printerCalls[0].current,'Save as PDF');
+ assert.equal(f.printerCalls[0].list[0].name,'Save as PDF');
+});
+test('#92: a real printer list never gets the PDF entry and remembers no PDF printer name',async()=>{
+ const f=await fixture(true,{printers:async()=>({status:'ok',printers:[{name:'Office',isDefault:true}]})});await settle();
+ assert.equal(f.printerCalls[0].list.map(p=>p.name).join(),'Office');
+ assert.equal(f.win.EOPdfPrinterName,undefined);
 });
 test('#92: printers are listed, the default one is current',async()=>{
  const f=await fixture(true,{printers:async()=>({status:'ok',printers:[{name:'Office',isDefault:false},{name:'Lab',isDefault:true},{displayName:'no name'}]})});await settle();
@@ -95,13 +117,13 @@ test('#92: printers are listed, the default one is current',async()=>{
  assert.equal(f.printerCalls[0].list.map(p=>p.name).join(),'Office,Lab');
  assert.equal(JSON.stringify(f.printController._state.printersList),'[]','a printer that went away is not kept from the previous list');
 });
-test('#92: a failing host call ends the wait with an empty list',async()=>{
+test('#92: a failing host call ends the wait and offers Save as PDF',async()=>{
  const f=await fixture(true,{printers:async()=>{throw Error('ipc')}});await settle();
- assert.equal(JSON.stringify(f.printerCalls),JSON.stringify([{current:null,list:[],waiting:false}]));
+ assert.equal(f.printerCalls.length,1);assert.equal(f.printerCalls[0].current,'Save as PDF');assert.equal(f.printerCalls[0].list[0].name,'Save as PDF');
 });
-test('#92: a host that never answers ends the wait with an empty list',async()=>{
+test('#92: a host that never answers ends the wait and offers Save as PDF',async()=>{
  const f=await fixture(true,{printers:()=>new Promise(()=>{})});await settle();
- assert.equal(JSON.stringify(f.printerCalls),JSON.stringify([{current:null,list:[],waiting:false}]));
+ assert.equal(f.printerCalls.length,1);assert.equal(f.printerCalls[0].current,'Save as PDF');assert.equal(f.printerCalls[0].list[0].name,'Save as PDF');
 });
 test('#92: the spreadsheet print panel has no printer combo box and is not fed',async()=>{
  const f=await fixture(false,{spreadsheet:true});await settle();

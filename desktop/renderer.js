@@ -401,7 +401,18 @@ function openPrint(print=false){
   frame.Common.Utils?.InternalSettings?.set('eo-print-mode',print?'print':'pdf');
   frame.Common.NotificationCenter.trigger('file:print');
 }
+// The print panel passes the selected printer through the native options of the print request (asc_setNativeOptions), not as a top-level field.
+function selectedPrinterName(printOptions){
+  const nativeOptions=printOptions?.advancedOptions?.asc_getNativeOptions?.();
+  // A plain object: web-apps sets it with asc_setNativeOptions({printer,...}) and sdkjs reads nativeOptions["pages"].
+  const printer=nativeOptions?.["printer"];
+  return typeof printer==='string'&&printer?printer:null;
+}
+function isPdfPrinterSelected(printOptions){
+  return selectedPrinterName(printOptions)===frame?.EOPdfPrinterName&&!!frame?.EOPdfPrinterName;
+}
 async function pdf(print=false,ticket,printOptions){
+  const pdfPrinter=isPdfPrinterSelected(printOptions);
   if(!controller||operationBusy)return;window.EOLocalFailure=null;buttons(true);abort=new AbortController();
   let operation,openAfter=null;
   try {
@@ -422,7 +433,7 @@ async function pdf(print=false,ticket,printOptions){
     if(!['wasm','drawingfile','original-append'].includes(result.stats.backend))throw Error('Native local PDF export unavailable');
     if(abort.signal.aborted)throw Object.assign(Error('PDF export cancelled'),{name:'AbortError',code:'aborted'});
     operation.phase('awaiting-output');
-    const saved=await nativeWrite(()=>eoDesktop.pdf(file.token,result.bytes,print,plainCopy,operation.id,ticket),file.token,operation.id);operation.finish(outputOutcome(saved,print));window.EOLastPdf={...saved,stats:result.stats};
+    const saved=await nativeWrite(()=>eoDesktop.pdf(file.token,result.bytes,print&&!pdfPrinter,plainCopy,operation.id,ticket),file.token,operation.id);operation.finish(outputOutcome(saved,print&&!pdfPrinter));window.EOLastPdf={...saved,stats:result.stats};
     // Print panel "Open the PDF after export" (remembered, default off): open it instead of showing the status message.
     if(!print&&printOptions&&saved?.artifactId&&frame?.Common?.localStorage?.getBool('eo-pdf-open-after',false))openAfter=saved.artifactId;
     return !!saved;

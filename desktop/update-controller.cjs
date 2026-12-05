@@ -87,7 +87,9 @@ function createController({version,runtime,policy=production,eligible=async()=>f
  async function offer(value){
   if(disposed||acknowledgedInstall)return state();let next=candidate(value);
   if(next&&compareVersions(next.version,version)<=0)next=null;
-  if(next?.version===current?.version&&next?.url===current?.url)return state();
+  // Check eligibility even when no newer version is offered, so the settings page does not report
+  // "automatic installation is unavailable" on an up-to-date install that qualifies (#74, #122).
+  if(next?.version===current?.version&&next?.url===current?.url){const was=physical;await available();if(!disposed&&physical!==was)notify();return state();}
   current=next;invalidate();await available();
   if(disposed)return state();notify();background();return state();
  }

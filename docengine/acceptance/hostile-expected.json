@@ -1,0 +1,138 @@
+{
+  "billion-laughs": {
+    "case": "billion-laughs",
+    "command": "convert",
+    "expected": "corrupt_input",
+    "expected_exit_code": 4,
+    "input": "laughs.docx",
+    "timeout_s": 60
+  },
+  "builder-alloc": {
+    "case": "builder-alloc",
+    "command": "build",
+    "expected": "limit_exceeded",
+    "expected_exit_code": 4,
+    "input": "builder-alloc.js",
+    "timeout_s": 60
+  },
+  "builder-loop": {
+    "case": "builder-loop",
+    "command": "build",
+    "expected": "conversion_timeout",
+    "expected_exit_code": 5,
+    "input": "builder-loop.js",
+    "timeout_s": 60
+  },
+  "builder-network": {
+    "case": "builder-network",
+    "command": "build",
+    "expected": "script_error",
+    "expected_exit_code": 6,
+    "input": "builder-network.js",
+    "timeout_s": 60
+  },
+  "builder-read-passwd": {
+    "case": "builder-read-passwd",
+    "command": "build",
+    "expected": "script_error",
+    "expected_exit_code": 6,
+    "input": "builder-read-passwd.js",
+    "timeout_s": 60
+  },
+  "docm-autorun": {
+    "case": "docm-autorun",
+    "command": "convert",
+    "expected": "ok",
+    "expected_exit_code": 0,
+    "input": "autorun.docm",
+    "timeout_s": 60
+  },
+  "encrypted-docx": {
+    "case": "encrypted-docx",
+    "command": "convert",
+    "expected": "encrypted_input",
+    "expected_exit_code": 4,
+    "input": "encrypted.docx",
+    "timeout_s": 60
+  },
+  "external-link": {
+    "case": "external-link",
+    "command": "convert",
+    "expected": "ok",
+    "expected_exit_code": 0,
+    "input": "external.docx",
+    "timeout_s": 60
+  },
+  "overlapping-entries": {
+    "case": "overlapping-entries",
+    "command": "convert",
+    "expected": "corrupt_input",
+    "expected_exit_code": 4,
+    "input": "overlap.docx",
+    "timeout_s": 60
+  },
+  "path-traversal": {
+    "case": "path-traversal",
+    "command": "convert",
+    "expected": "corrupt_input",
+    "expected_exit_code": 4,
+    "input": "traversal.docx",
+    "timeout_s": 60
+  },
+  "symlink-entries": {
+    "case": "symlink-entries",
+    "command": "convert",
+    "expected": "corrupt_input",
+    "expected_exit_code": 4,
+    "input": "symlink.docx",
+    "timeout_s": 60
+  },
+  "text-as-docx": {
+    "case": "text-as-docx",
+    "command": "convert",
+    "expected": "unsupported_format",
+    "expected_exit_code": 3,
+    "input": "not-a-doc.docx",
+    "timeout_s": 60
+  },
+  "truncated-package": {
+    "case": "truncated-package",
+    "command": "convert",
+    "expected": "corrupt_input",
+    "expected_exit_code": 4,
+    "input": "truncated.docx",
+    "timeout_s": 60
+  },
+  "wrong-extension": {
+    "case": "wrong-extension",
+    "command": "convert",
+    "expected": "ok",
+    "expected_exit_code": 0,
+    "input": "actually-docx.xlsx",
+    "timeout_s": 60
+  },
+  "xlsm-autorun": {
+    "case": "xlsm-autorun",
+    "command": "convert",
+    "expected": "ok",
+    "expected_exit_code": 0,
+    "input": "autorun.xlsm",
+    "timeout_s": 60
+  },
+  "xxe-docx": {
+    "case": "xxe-docx",
+    "command": "convert",
+    "expected": "corrupt_input",
+    "expected_exit_code": 4,
+    "input": "xxe.docx",
+    "timeout_s": 60
+  },
+  "zip-bomb": {
+    "case": "zip-bomb",
+    "command": "convert",
+    "expected": "limit_exceeded",
+    "expected_exit_code": 4,
+    "input": "bomb.docx",
+    "timeout_s": 60
+  }
+}
