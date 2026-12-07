@@ -40,6 +40,11 @@ RUN printf '%s\n' "$REVISIONS" > /opt/docengine/revisions.json
 ENV DOCENGINE_VERSION=${VERSION} DOCENGINE_SOURCE_URL=${SOURCE_URL}
 ENV PYTHONPATH=/opt/docengine     DOCENGINE_X2T=/opt/docengine/server/FileConverter/bin/x2t     DOCENGINE_WORK_ROOT=/work
 
+# The font index (AllFonts.js, font_selection.bin) copied from the server image records the
+# server paths of core-fonts; without this link x2t finds none of them and falls back to
+# Liberation Sans for every family (Calibri, Cambria...).
+RUN mkdir -p /var/www/elixiroffice/documentserver \
+    && ln -s /opt/docengine/fonts /var/www/elixiroffice/documentserver/core-fonts
 RUN useradd -u 10001 -m -d /home/docengine docengine     && mkdir -p /work     && chown 10001:10001 /work
 USER 10001
 WORKDIR /work
