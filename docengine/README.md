@@ -9,9 +9,20 @@ Python 3 standard library only.
     docker build -t eo-docengine:dev docengine/
 
 The build is multi-stage: the engine binaries, sdkjs and fonts are copied
-from the pinned published server image
-`ghcr.io/leag1234/elixiroffice-server@sha256:25e9266c...`; the final stage is
-pinned `ubuntu:24.04` with only python3 and the runtime shared libraries.
+from the published ElixirOffice server image of the same release, pinned by
+digest; the final stage is pinned `ubuntu:24.04` with only python3 and the
+runtime shared libraries.
+
+## Published image
+
+Each ElixirOffice release publishes a public image. Pull it by digest; there is no `latest` tag.
+
+| Release | Image | Core revision |
+|---|---|---|
+| 0.9.7 | `ghcr.io/leag1234/elixiroffice-docengine@sha256:01998ce2328bbf97005dc05eb95494b820a5253293f292b0415717dc7ee9670e` (tags `0.9.7`, `0.9.7-f77735e26e75`) | `f77735e26e75` |
+
+The build record, SBOM, acceptance report and checksums are attached to the
+[GitHub release](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.7) as `docengine-*` files.
 
 ## Run
 
@@ -29,7 +40,10 @@ Hardened runtime flags used for tests:
 - `docengine build <request.json> [--job-dir <dir>]` (module 2)
 - `docengine serve` (HTTP API, default command)
 
-Exit codes: 0 ok, 2 bad request, 3 engine failure, 4 timeout, 70 internal.
+Exit codes: 0 ok, 2 bad request, 3 unsupported format, 4 input refused
+(`corrupt_input`, `encrypted_input`, `limit_exceeded`, `file_too_large`),
+5 timeout, 6 script error, 10 internal error. The JSON result carries the
+error `code`.
 
 ## HTTP API
 
