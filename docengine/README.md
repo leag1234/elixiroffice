@@ -28,7 +28,7 @@ The build record, SBOM, acceptance report and checksums are attached to the
 
     docker run --rm -p 8080:8080 eo-docengine:dev            # HTTP API on :8080
     docker run --rm -v $PWD/in:/work/in:ro -v $PWD/out:/work/out \
-        eo-docengine:dev convert /work/in/sample.docx --out /work/out --target pdf
+        eo-docengine:dev convert --input /work/in/sample.docx --output-dir /work/out/job1 --targets pdf
 
 Hardened runtime flags used for tests:
 `--network none --read-only --tmpfs /tmp --user 10001:10001 --cap-drop ALL
@@ -36,7 +36,8 @@ Hardened runtime flags used for tests:
 
 ## CLI
 
-- `docengine convert <input> --out <dir> [--target pdf|docx|xlsx|pptx|png] [--options '{"timeout_s":60}']`
+- `docengine convert --input <path> --output-dir <dir> [--targets pdf,png,docx,xlsx,pptx] [--pages 1-3] [--dpi 96] [--timeout-s 60] [--options '<json>']`
+  (`docengine convert -h` lists every option)
 - `docengine build <request.json> [--job-dir <dir>]` (module 2)
 - `docengine serve` (HTTP API, default command)
 
@@ -49,8 +50,9 @@ error `code`.
 
 - `GET /healthz`
 - `GET /v1/info`
-- `POST /v1/convert` — JSON `{"path": ..., "out_dir": ..., "target": ...}` (path mode)
-  or raw body `application/octet-stream` (upload mode)
+- `POST /v1/convert` — path mode: JSON `{"input": "/work/in/a.docx", "output_dir": "/work/out/job1", "targets": ["pdf"]}`
+  (other keys are the convert options); upload mode: the raw file as `application/octet-stream`,
+  the engine then uses its own temporary output directory
 - `POST /v1/build` — JSON path-mode request, or `multipart/form-data` upload mode
   (fields `script`, `options`, input files; response `application/zip` with
   `manifest.json` + outputs)
@@ -63,8 +65,9 @@ error `code`.
 `DOCENGINE_MAX_PAGES` (500), `DOCENGINE_MAX_CONCURRENT_JOBS` (2),
 `DOCENGINE_TOKEN`, `DOCENGINE_TMP`.
 
-Paths must resolve under the work root after symlink resolution; a non-empty
-output directory is refused.
+Paths must resolve under the work root after symlink resolution. A non-empty
+output directory is refused: use one new output directory per job (for example
+`/work/out/<job id>`).
 
 ## Builder sandbox
 
