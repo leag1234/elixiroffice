@@ -19,10 +19,11 @@ Each ElixirOffice release publishes a public image. Pull it by digest; there is 
 
 | Release | Image | Core revision |
 |---|---|---|
-| 0.9.7 | `ghcr.io/leag1234/elixiroffice-docengine@sha256:01998ce2328bbf97005dc05eb95494b820a5253293f292b0415717dc7ee9670e` (tags `0.9.7`, `0.9.7-f77735e26e75`) | `f77735e26e75` |
+| 0.9.7-1 | `ghcr.io/leag1234/elixiroffice-docengine@sha256:412fdf10aed7cca1d827b4f12e38bf4d2abfb4949933a5d9fc182a8d78130372` (tags `0.9.7-1`, `0.9.7-1-f77735e26e75`) | `f77735e26e75` |
+| 0.9.7 (do not use: every font family was set in Liberation Sans) | `ghcr.io/leag1234/elixiroffice-docengine@sha256:01998ce2328bbf97005dc05eb95494b820a5253293f292b0415717dc7ee9670e` | `f77735e26e75` |
 
 The build record, SBOM, acceptance report and checksums are attached to the
-[GitHub release](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.7) as `docengine-*` files.
+[GitHub release](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.7) as `docengine-0.9.7-1-*` files.
 
 ## Run
 
