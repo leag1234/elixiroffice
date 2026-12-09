@@ -53,7 +53,22 @@ test('stale lock decision',()=>{
  // owner file alone, or unparsable lock, is locked with unknown user
  result=locks.decide({office:[{file:'/d/~$a.docx',owner:null}],libre:null},me,dead);assert.equal(result.locked,true);assert.equal(result.user,null);
  assert.equal(locks.decide({office:[],libre:{file:'/d/l',lock:null}},me,dead).locked,true);
+ assert.equal(locks.decide({office:[],libre:{file:'/d/l',lock:null,unreadable:true}},me,dead).locked,true);
+ assert.equal(locks.decide({office:[],libre:{file:'/d/l',lock:null,unreadable:true}},me,dead,true).locked,false);
+ assert.equal(locks.decide({office:[],libre:{file:'/d/l',lock:null}},me,dead,true).locked,false);
+ assert.equal(locks.decide({office:[],libre:{file:'/d/l',lock:locks.parseLibreLock('unreadable')}},me,dead,true).locked,false);
  assert.equal(locks.decide({office:[],libre:null},me,dead).locked,false);
+});
+test('GVfs path detection',()=>{
+ const env={XDG_RUNTIME_DIR:'/run/user/1000',HOME:'/home/user'};
+ assert.equal(locks.isGvfsPath('/run/user/1000/gvfs/dav:host=x/a.docx',env,1000,'linux'),true);
+ assert.equal(locks.isGvfsPath('/run/user/1000/other/a.docx',env,1000,'linux'),false);
+ assert.equal(locks.isGvfsPath('/home/user/.gvfs/smb:share/Report.docx',env,1000,'linux'),true);
+ assert.equal(locks.isGvfsPath('/mnt/usb/Report.docx',env,1000,'linux'),false);
+ assert.equal(locks.isGvfsPath('/srv/share/a.docx',{XDG_RUNTIME_DIR:'',HOME:''},1000,'linux'),false);
+ assert.equal(locks.isGvfsPath('C:\\share\\a.docx',env,1000,'win32'),false);
+ assert.equal(locks.isGvfsPath('\\\\server\\share\\a.docx',env,1000,'win32'),false);
+ assert.equal(locks.isGvfsPath('/Users/gael/a.docx',env,1000,'darwin'),false);
 });
 async function folder(t){const dir=await fs.mkdtemp(path.join(os.tmpdir(),'eo-locks-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));return dir;}
 test('inspect, acquire and release on disk',async t=>{
@@ -71,6 +86,48 @@ test('inspect, acquire and release on disk',async t=>{
  // another process alive: locked; this process holding nothing: stale and replaced
  found=await locks.inspect(file,me,()=>true);assert.equal(found.locked,false);assert.equal(found.stale.length,2);
  await locks.release(handle);assert.deepEqual(await fs.readdir(dir),['Report.docx']);
+});
+test('takes over a same-user stale lock on reopen',async t=>{
+ const dir=await folder(t),file=path.join(dir,'Report.docx');await fs.writeFile(file,'x');
+ const lock=path.join(dir,'.~lock.Report.docx#');await fs.writeFile(lock,own(999999),{flag:'wx'});
+ const found=await locks.inspect(file,me,()=>false);assert.equal(found.locked,false);
+ const handle=await locks.acquire(file,me,{stale:found.stale,platform:'linux'});
+ assert.equal(handle.held.length,1);assert.equal(locks.parseLibreLock(await fs.readFile(lock,'utf8')).pid,process.pid);
+ await locks.release(handle);assert.deepEqual(await fs.readdir(dir),['Report.docx']);
+});
+test('takes over an unreadable lock on GVfs that still returns EEXIST',async t=>{
+ const dir=await folder(t),file=path.join(dir,'Report.docx');await fs.writeFile(file,'x');
+ const lock=path.join(dir,'.~lock.Report.docx#');await fs.writeFile(lock,'unreadable',{flag:'wx'});
+ const found=locks.decide({office:[],libre:{file:lock,lock:null,unreadable:true}},me,()=>false,true);
+ assert.equal(found.locked,false);assert.deepEqual(found.stale,[lock]);
+ const handle=await locks.acquire(file,me,{stale:found.stale,platform:'linux',retries:1,backoff:1});
+ assert.equal(handle.held.length,1);assert.equal(locks.parseLibreLock(await fs.readFile(lock,'utf8')).pid,process.pid);
+ await locks.release(handle);assert.deepEqual(await fs.readdir(dir),['Report.docx']);
+});
+test('keeps an unreadable lock outside GVfs warned and untouched',async t=>{
+ const dir=await folder(t),file=path.join(dir,'Report.docx');await fs.writeFile(file,'x');
+ const lock=path.join(dir,'.~lock.Report.docx#');await fs.mkdir(lock);
+ const found=locks.decide({office:[],libre:{file:lock,lock:null,unreadable:true}},me,()=>false,false);
+ assert.equal(found.locked,true);assert.equal(found.user,null);assert.deepEqual(found.stale,[]);
+ const handle=await locks.acquire(file,me,{platform:'linux',retries:1,backoff:1});
+ assert.equal(handle.held.length,0);assert.equal((await fs.stat(lock)).isDirectory(),true);
+});
+test('keeps a readable foreign lock warned on GVfs',async t=>{
+ const dir=await folder(t),file=path.join(dir,'Report.docx');await fs.writeFile(file,'x');
+ const lock=path.join(dir,'.~lock.Report.docx#'),theirs='Other,other,pc,01.01.2026 10:00,file:///p;';
+ await fs.writeFile(lock,theirs,{flag:'wx'});
+ const found=locks.decide({office:[],libre:{file:lock,lock:locks.parseLibreLock(theirs)}},me,()=>false,true);
+ assert.equal(found.locked,true);assert.equal(found.user,'Other');assert.deepEqual(found.stale,[]);
+ const handle=await locks.acquire(file,me,{platform:'linux',retries:1,backoff:1});
+ assert.equal(handle.held.length,0);assert.equal(await fs.readFile(lock,'utf8'),theirs);
+});
+test('keeps a real foreign lock warned',async t=>{
+ const dir=await folder(t),file=path.join(dir,'Report.docx');await fs.writeFile(file,'x');
+ const lock=path.join(dir,'.~lock.Report.docx#'),theirs='Other,other,pc,01.01.2026 10:00,file:///p;';
+ await fs.writeFile(lock,theirs,{flag:'wx'});
+ const found=await locks.inspect(file,me);assert.equal(found.locked,true);assert.equal(found.user,'Other');
+ const handle=await locks.acquire(file,me,{platform:'linux',retries:1,backoff:1});
+ assert.equal(handle.held.length,0);assert.equal(await fs.readFile(lock,'utf8'),theirs);
 });
 test('never overwrite or delete someone else lock files',async t=>{
  const dir=await folder(t),file=path.join(dir,'a.xlsx');await fs.writeFile(file,'x');

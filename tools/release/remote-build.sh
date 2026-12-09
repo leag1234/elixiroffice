@@ -38,6 +38,7 @@ else
   exit 1
 fi
 EXPECTED_TEST_UPSTREAM_SHA="${4:?Supply test_upstream.manifest_sha256 from BUILD-INFO.json}"
+SECURITY_GATE_RECORD="${5:-}"
 cd "$TASK_ROOT"
 mkdir -p results profiles tmp test-tools
 export TMPDIR="$TASK_ROOT/tmp"
@@ -65,6 +66,12 @@ for name,expected in manifest['files'].items():
     assert not file.is_symlink() and file.stat().st_size==expected['bytes']
     assert hashlib.sha256(file.read_bytes()).hexdigest()==expected['sha256']
 PY
+if [ -n "$SECURITY_GATE_RECORD" ]; then
+  python3 "$TASK_ROOT/tools/release/security_gate.py" check S1 \
+    --record "$TASK_ROOT/security/gates/$SECURITY_GATE_RECORD" \
+    --version "$(python3 -c 'import json;print(json.load(open("desktop/build-info.json"))["version"])')" \
+    --commit "$(python3 -c 'import json;print(json.load(open("desktop/build-info.json"))["product_revision"])')"
+fi
 if [ "$MODE" = mac ]; then
   echo "Mac build architecture: $(uname -m)"
   python3 - "$TASK_ROOT" <<'PY'

@@ -89,7 +89,7 @@ async function guardedBoot(document=false,injected='',enabled=true){
  const moduleScope={exports:{}};
  try{
   vm.runInNewContext(fs.readFileSync(helper,'utf8')+'\nmodule.exports={boot};',{
-   require:name=>name==='node:test'?()=>{}:name==='node:vm'?wrappedVM:load(name),module:moduleScope,__dirname,process,console,Buffer,Uint8Array,URL,setTimeout,clearTimeout,setImmediate
+   require:name=>name==='node:test'?()=>{}:name==='node:vm'?wrappedVM:load(name),module:moduleScope,__dirname,process,console,Buffer,Uint8Array,URL,setTimeout,clearTimeout,setImmediate,performance
   });
   const env=await moduleScope.exports.boot({document,fontSettings:{releaseNotice:{enabled}}});
   assert.equal(env.releaseRequests.length,enabled?1:0,'Only the default-on mocked metadata check is allowed');

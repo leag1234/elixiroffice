@@ -63,7 +63,7 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
  function bounds(owner){
   if(owner.window.isDestroyed())return;
   const [width,height]=owner.window.getContentSize();
-  const top=contentTop(owner);
+  const top=owner.window.isFullScreen?.()===true?0:contentTop(owner);
   if(owner.frame?.effectiveFrame==='compact'&&overlayHeights.get(owner.window)!==top&&typeof owner.window.setTitleBarOverlay==='function'){
    try{owner.window.setTitleBarOverlay({height:top});overlayHeights.set(owner.window,top);}
    catch{void recoverNative(owner).catch(()=>reportFrameFailure(owner));}
@@ -184,13 +184,13 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
   })().then(resolve,reject);
   return promise;
  }
- function createWindow(){
+ function createWindow({hidden=false}={}){
   const started=performance.now(),placement=geometry.restore?.(registry.windows().length);
   let frame=policy({platform,...chrome(),...(compactDisabled?{customTitleBar:false}:{})}),window;
-  try{window=construct(frame,placement);}
+  try{window=construct(frame,placement,hidden);}
   catch(error){
    if(frame.effectiveFrame!=='compact')throw error;
-   disableCompact();frame=policy({platform,customTitleBar:false});window=construct(frame,placement);
+   disableCompact();frame=policy({platform,customTitleBar:false});window=construct(frame,placement,hidden);
   }
   const owner=registry.registerWindow(window);owner.openInTabs=navigation().openInTabs===true;owner.frame=frame;
   diagnostics({stage:'window-create',durationMs:performance.now()-started,outcome:'ok'});

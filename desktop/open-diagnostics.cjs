@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const fs=require('node:fs/promises'),{constants}=require('node:fs'),path=require('node:path');
-const stages=new Set(['window-create','view-create','renderer-ready','sdk-load','wasm-fetch','wasm-compile','wasm-instantiate','font-discovery','font-install','document-convert','first-paint']);
+const stages=new Set(['window-create','view-create','renderer-ready','sdk-load','wasm-fetch','wasm-compile','wasm-instantiate','font-discovery','font-install','document-convert','document-ready','first-paint']);
 const outcomes=new Set(['ok','failed','skipped']);
 const version=value=>typeof value==='string'&&/^[0-9][0-9a-zA-Z.+-]{0,63}$/.test(value)?value:'unknown';
 const ms=value=>Number.isFinite(value)?Math.round(Math.max(0,Math.min(360000,value))*100)/100:0;

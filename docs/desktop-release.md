@@ -1,6 +1,7 @@
 # Desktop beta release pipeline
 
 Run on development host using explicit integrated product and DocumentServer revisions. The pipeline builds isolated review outputs; it never integrates, pushes or publishes.
+Final builds enforce the [release security gate](release-security-gate.md); test and preview builds are not blocked.
 
 For the local Mac builder workflow used by session A:
 

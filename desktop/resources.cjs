@@ -31,10 +31,21 @@ function byteRange(value,length){
  if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first>=length||last<first||(!match[1]&&Number(match[2])===0))return false;
  return {start:first,end:last};
 }
-async function response(request,assets,shell,transport){
+async function response(request,assets,shell,transport,mediaFiles){
  const url=new URL(request.url);
  // Node's URL.origin is null for custom schemes; compare the complete authority.
  if(url.protocol!==SCHEME+':'||url.host!==HOST||url.username||url.password||!['GET','HEAD'].includes(request.method))return new Response('Blocked',{status:403});
+ if(url.pathname.startsWith('/media/')){
+  const token=decodeURIComponent(url.pathname.slice('/media/'.length));
+  const filename=mediaFiles?.get(token);
+  if(!filename)return new Response('Missing',{status:404});
+  try{
+   const stat=await fs.stat(filename);
+   if(!stat.isFile())return new Response('Missing',{status:404});
+   const body=request.method==='GET'?Readable.toWeb(createReadStream(filename)):null;
+   return new Response(body,{headers:{'Content-Type':MIME[path.extname(filename)]||'application/octet-stream','Content-Length':String(stat.size),'Accept-Ranges':'bytes','Cache-Control':'no-store'}});
+  }catch(error){return new Response('Missing',{status:error.code==='ENOENT'?404:500})}
+ }
  const item=resolve(url,assets,shell);if(item.status)return new Response('Missing',{status:item.status});
  const {root,relative,filename}=item;
  try{
@@ -84,9 +95,9 @@ function createFileFetch({net,session,capture=false,identity}){
   return isolated.fetch(url);
  };
 }
-async function createHandler(assets,shell,fetch){
+async function createHandler(assets,shell,fetch,mediaFiles){
  const manifest=JSON.parse(await fs.readFile(path.join(assets,'desktop-manifest.json'),'utf8'));
  const transport={files:manifest.files,html:new Map(),fetch};
- return request=>response(request,assets,shell,transport);
+ return request=>response(request,assets,shell,transport,mediaFiles);
 }
 module.exports={SCHEME,ORIGIN,response,policy,createHandler,createFileFetch,byteRange};

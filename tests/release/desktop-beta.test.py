@@ -182,8 +182,11 @@ class ReleaseInputs(unittest.TestCase):
             (build.product / "desktop/build-info.json").write_text(json.dumps(build.plan["build_identity"]))
             dependency = root / "configured-tools/playwright-core/package.json"
             dependency.write_text('{"name":"playwright-core","fixture":"explicit dependency"}')
-            for name in ("packaged-smoke.cjs", "remote-build.sh"):
+            for name in ("packaged-smoke.cjs", "remote-build.sh", "security_gate.py"):
                 (build.driver / name).write_text("public archive fixture")
+            build.plan["security_gate_record"] = root / "security/gates/0.2.1-rc.42-S1.json"
+            build.plan["security_gate_record"].parent.mkdir(parents=True)
+            build.plan["security_gate_record"].write_text("{}")
             shutil.copyfile(source.parent / "desktop-test-inputs.json", build.driver / "desktop-test-inputs.json")
             core = build.test_upstream / "web-apps/apps/common/main/lib/elixir-ai/Core.js"
             core.parent.mkdir(parents=True)
@@ -693,6 +696,7 @@ class HostPreflight(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             driver = object.__new__(release.Build)
             driver.plan, driver.env = self.plan(), {}
+            driver.args = SimpleNamespace(build_only=True)
             driver.out = Path(folder) / "not-created"
             driver.info = {}
             with patch.object(release, "host_preflight", side_effect=ValueError("missing pip")), \

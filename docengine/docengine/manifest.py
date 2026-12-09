@@ -15,7 +15,7 @@ def sha256_file(path):
 
 
 def build(input_path, input_format, outputs, document, recalc_info, timings,
-          started, finished, job_id=None, engine=None):
+          started, finished, job_id=None, engine=None, fonts=None, peak_rss_mb=None):
     """Assemble the spec 3.3 manifest dict."""
     return {
         "job_id": job_id or "",
@@ -29,8 +29,8 @@ def build(input_path, input_format, outputs, document, recalc_info, timings,
         "document": document,
         "outputs": outputs,
         "recalc": recalc_info,
-        "fonts": {"requested": [], "substituted": {}, "missing_glyph_runs": 0},
+        "fonts": fonts or {"requested": [], "substituted": {}, "missing_glyph_runs": 0, "source": "unavailable"},
         "warnings": [],
         "timings_ms": timings,
-        "peak_rss_mb": None,
+        "peak_rss_mb": peak_rss_mb,
     }

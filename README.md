@@ -68,17 +68,17 @@ In your language (here French, German and Japanese):
 | For | organisations, Murena Workspace / Nextcloud, shared documents | individuals, offline use |
 | How | your own server (Docker), in the browser | Windows, macOS (Apple Silicon), Linux |
 | Documents | real-time co-editing, cloud storage; optional "convert locally" mode | 100 % local, no document server |
-| Available | 0.1.1 beta 1.1 | 0.9.7 |
+| Available | 0.1.1 beta 1.1 | 0.9.8 |
 | Install | [docs/install-server.md](docs/install-server.md) | [docs/desktop.md](docs/desktop.md) |
 
 ## Get ElixirOffice
 
 | Version | For whom | Why choose it | Get it |
 |---|---|---|---|
-| **Desktop app** 0.9.7 | Anyone, on their own computer | Local document editing: no server, no account, documents never leave your computer | [Windows](https://github.com/leag1234/elixiroffice/releases/download/v0.9.7/ElixirOffice-0.9.7-win-x64.exe)<br>[macOS (Apple Silicon)](https://github.com/leag1234/elixiroffice/releases/download/v0.9.7/ElixirOffice-0.9.7-mac-arm64.dmg)<br>[Linux AppImage](https://github.com/leag1234/elixiroffice/releases/download/v0.9.7/ElixirOffice-0.9.7-x86_64.AppImage)<br>[Debian/Ubuntu .deb](https://github.com/leag1234/elixiroffice/releases/download/v0.9.7/ElixirOffice-0.9.7-linux-amd64.deb) |
+| **Desktop app** 0.9.8 | Anyone, on their own computer | Local document editing: no server, no account, documents never leave your computer | [Windows](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-win-x64.exe)<br>[macOS (Apple Silicon)](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-mac-arm64.dmg)<br>[Linux AppImage](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-x86_64.AppImage)<br>[Debian/Ubuntu .deb](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-linux-amd64.deb) |
 | **Server version** 0.1.1 (beta 1.1) | Teams, schools, organisations, self-hosters | Editing in the browser, real-time co-editing, Murena Workspace and Nextcloud accounts | [Install guide and files](https://github.com/leag1234/elixiroffice/releases/tag/v0.1.1) · Docker image `ghcr.io/leag1234/elixiroffice-server:beta1.1` |
 
-Release notes, checksums and source archives: [desktop 0.9.7](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.7), [server 0.1.1](https://github.com/leag1234/elixiroffice/releases/tag/v0.1.1), [all releases](https://github.com/leag1234/elixiroffice/releases). The installers are not publisher-signed yet: see the first-launch tips in [Try it](#try-it).
+Release notes, checksums and source archives: [desktop 0.9.8](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.8), [server 0.1.1](https://github.com/leag1234/elixiroffice/releases/tag/v0.1.1), [all releases](https://github.com/leag1234/elixiroffice/releases). The installers are not publisher-signed yet: see the first-launch tips in [Try it](#try-it).
 
 **Updates.** Once a day at most, the desktop app checks GitHub for a new release (GitHub sees a normal HTTPS connection, including your IP address; no documents, file names or identity are sent). On Windows (installer) and Linux (AppImage), it can then download the update, verify its signature and install it when you choose **Install**; other packages open the release page. Turn checks off in File > Options > Updates.
 
@@ -86,9 +86,9 @@ Release notes, checksums and source archives: [desktop 0.9.7](https://github.com
 
 **Desktop app (offline, nothing to install on a server)**
 
-- **Windows**: download the [installer](https://github.com/leag1234/elixiroffice/releases/download/v0.9.7/ElixirOffice-0.9.7-win-x64.exe) and run it. It is not signed yet, so Windows SmartScreen shows a warning: click **More info**, then **Run anyway**.
-- **macOS** (Apple Silicon): download the [disk image](https://github.com/leag1234/elixiroffice/releases/download/v0.9.7/ElixirOffice-0.9.7-mac-arm64.dmg), open it and drag ElixirOffice to Applications. It is not notarized yet: if macOS blocks it, open **System Settings > Privacy & Security** and click **Open Anyway**.
-- **Linux**: download the [AppImage](https://github.com/leag1234/elixiroffice/releases/download/v0.9.7/ElixirOffice-0.9.7-x86_64.AppImage), make it executable (`chmod +x ElixirOffice-*.AppImage`) and run it; or install the [.deb](https://github.com/leag1234/elixiroffice/releases/download/v0.9.7/ElixirOffice-0.9.7-linux-amd64.deb) with `sudo apt install ./ElixirOffice-*.deb`.
+- **Windows**: download the [installer](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-win-x64.exe) and run it. It is not signed yet, so Windows SmartScreen shows a warning: click **More info**, then **Run anyway**.
+- **macOS** (Apple Silicon): download the [disk image](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-mac-arm64.dmg), open it and drag ElixirOffice to Applications. It is not notarized yet: if macOS blocks it, open **System Settings > Privacy & Security** and click **Open Anyway**.
+- **Linux**: download the [AppImage](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-x86_64.AppImage), make it executable (`chmod +x ElixirOffice-*.AppImage`) and run it; or install the [.deb](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-linux-amd64.deb) with `sudo apt install ./ElixirOffice-*.deb`.
 
 Then create a document or open a .docx, .xlsx, .pptx, .odt, .ods or .odp file, edit it and save: the file stays on your computer.
 
@@ -104,6 +104,7 @@ Feature by feature, compared with LibreOffice and ONLYOFFICE: [docs/differences.
 
 | Version | Date | What it is |
 |---|---|---|
+| [Desktop 0.9.8](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.8) | 2026-12-09 | ElixirOffice 0.9.8 release. |
 | [Desktop 0.9.7](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.7) | 2026-12-05 | ElixirOffice 0.9.7 release. |
 | [Desktop 0.9.6](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.6) | 2026-12-03 | ElixirOffice 0.9.6 release. |
 | [Desktop 0.9.5](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.5) | 2026-11-26 | ElixirOffice 0.9.5 release. |
@@ -174,6 +175,7 @@ Each release ships `elixiroffice-desktop-source.tar.gz` with its complete corres
 
 | Release | Public tag | Original product revision | Original DocumentServer revision |
 |---|---|---|---|
+| 0.9.8 (build 107) | [v0.9.8](https://github.com/leag1234/elixiroffice/tree/v0.9.8) | `664f588c5eb6583a0495ddfd83531bd4eaeb6f28` | `44f2e95b01f1807603b1b757f507d2530dec2ca4` |
 | 0.9.7 (build 103) | [v0.9.7](https://github.com/leag1234/elixiroffice/tree/v0.9.7) | `3d81eb69b12028db4b40bd25f6478629ac0b6290` | `53216a7d47e737a4aaaa30643072725d03c51e0a` |
 | 0.9.6 (build 99) | [v0.9.6](https://github.com/leag1234/elixiroffice/tree/v0.9.6) | `9ae46147cdb1b569e1b092f5025c2cc280431ac9` | `39bdfbf44fa5d6a0aa3d8923b407900237f4fbeb` |
 | 0.9.5 (build 97) | [v0.9.5](https://github.com/leag1234/elixiroffice/tree/v0.9.5) | `718a0d581fec6d0a5a7ef44e172195513e3e72eb` | `50f601b1634ea036c6907f31c84730d6f7374c43` |

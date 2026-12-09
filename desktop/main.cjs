@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
-const {app, screen, BrowserWindow, WebContentsView, ipcMain, dialog:nativeDialog, Menu, session, protocol, net, shell, clipboard, powerMonitor, systemPreferences} = require('electron');
+const {app, screen, BrowserWindow, WebContentsView, ipcMain, dialog:nativeDialog, Menu, session, protocol, net, shell, clipboard, powerMonitor, systemPreferences, Tray} = require('electron');
 const fs = require('node:fs/promises'), path = require('node:path'), crypto = require('node:crypto');
+
 // Match electron-builder's build.appId (desktop/package.json) so Windows groups
 // the pinned taskbar shortcut with the running windows (issue 122).
 if (process.platform === 'win32') app.setAppUserModelId?.('org.elixiroffice.desktop');
@@ -26,7 +27,7 @@ if(process.platform==='linux'&&require('./speech.cjs').daemonAvailable()){app.co
 protocol.registerSchemesAsPrivileged([{scheme:resources.SCHEME,privileges:{standard:true,secure:true,supportFetchAPI:true,codeCache:true,corsEnabled:true}}]);
 const assets = app.isPackaged ? path.join(process.resourcesPath,'assets') : path.join(__dirname,'assets');
 let conversionRuntime;
-let win, settings={recents:[],fontConsent:false},tabHost,appClosing=false,documentHandlersReady=false,updateController,systemExiting=false,updateExitSafe=true;
+let win, settings={recents:[],fontConsent:false},tabHost,appClosing=false,documentHandlersReady=false,updateController,systemExiting=false,updateExitSafe=true,residentTray=null,warmEditorManager=null;
 const {DocumentRegistry,MAX_DOCUMENTS}=require('./document-registry.cjs');
 const registry=new DocumentRegistry({documentURL:resources.ORIGIN+'/index.html',shellURL:resources.ORIGIN+'/tabs.html',report:()=>safety.log('tab-notification-failure')});
 const documentState=()=>registry.context().state;
@@ -87,6 +88,7 @@ function localizedStrings(){
  return strings;
 }
 const t=key=>{const value=languageInfo?.strings[key];return typeof value==='string'&&value.trim()?value:tabEnglish[key]||fatalFallback[key]||key;};
+
 // Invalid capture requests fail before startup, without Electron's uncaught-error dialog.
 try{
  captureOptions=capture.parse(process.argv.slice(app.isPackaged?1:2));
@@ -100,16 +102,21 @@ try{
 
 // Bind print cleanup only after capture has selected its private profile.
 const printer=require('./printing.cjs').create({BrowserWindow,session,root:path.join(app.getPath('userData'),'print-jobs'),log:code=>safety.log(code),allowOffscreenRetry:process.env.EO_PRINT_OFFSCREEN_RETRY==='1'});
+const mediaFiles=new Map();
 
+const perfTrace=require('./perf-trace.cjs');
+perfTrace.init('main');
 const {documentPath}=require('./document-path.cjs');
 const {documentPaths}=require('./launch-paths.cjs');
 const initialPaths = captureOptions||captureStartupError?[]:documentPaths(process.argv.slice(app.isPackaged?1:2),documentPath); for(const initial of initialPaths)pendingPaths.push(initial);
+const perfBootStart=Date.now();
 if(captureStartupError){try{captureConsoleError('ElixirOffice capture startup failed:\n'+captureStartupError.stack);}catch{void safety.log('console-error');}app.exit(1);}
 else if(!app.requestSingleInstanceLock()){if(captureOptions)cleanupCapture().catch(()=>safety.log('capture-cleanup-failure')).then(()=>app.exit(1)).catch(()=>{void safety.log('capture-cleanup-failure');app.exit(1)});else app.quit();}
 else {
+
 app.on('second-instance',(_event,argv)=>{if(captureOptions)return;for(const file of documentPaths(argv.slice(1),documentPath))enqueueFile(file);win?.show();win?.focus();});
 app.on('open-file',(event,file)=>{event.preventDefault();if(captureOptions)return;const selected=documentPath(file);if(selected)enqueueFile(selected);});
-app.whenReady().then(start).catch(async error=>{
+app.whenReady().then(async()=>{perfTrace.mark('startup','app-ready',{ms:Date.now()-perfBootStart});await perfTrace.span('startup','start-function',()=>start());perfTrace.mark('startup','first-window-shown');}).catch(async error=>{
  if(captureOptions){console.error(error.message);appClosing=true;if(win&&!win.isDestroyed())win.destroy();try{await cleanupCapture()}catch{await safety.log('capture-cleanup-failure')}finally{app.exit(1)}}
  else {dialog.showErrorBox('ElixirOffice',t('error'));app.quit();}
 }).catch(()=>{void safety.log('startup-failure');app.exit(1)});
@@ -175,8 +182,8 @@ function installShellShortcuts(owner){
   const document=registry.active(owner.id);if(document)return dispatchDocumentAction(document,name);
  },()=>!captureOptions&&!!registry.active(owner.id),()=>languageInfo?.language);
 }
-function createSession(windowId,{pending=[]}={}){
- const document=tabHost.addDocument(registry.window(windowId),{state:{current:null,dirty:false,busy:false,closing:false,ready:false,pending,closePending:false,finishClosePending:null,destinations:new saveAs.Destinations(),artifacts:new (require('./artifacts.cjs').Artifacts)(),closePromise:null,closeResolve:null,waitingSave:false,closeAttempt:null,initialSelection:null,destinationLease:null,aiJobs:new Map(),openTrace:++openTrace}});
+function createSession(windowId,{pending=[],warm=false}={}){
+ const document=tabHost.addDocument(registry.window(windowId),{state:{current:null,dirty:false,busy:false,closing:false,ready:false,pending,closePending:false,finishClosePending:null,destinations:new saveAs.Destinations(),artifacts:new (require('./artifacts.cjs').Artifacts)(),closePromise:null,closeResolve:null,waitingSave:false,closeAttempt:null,initialSelection:null,destinationLease:null,aiJobs:new Map(),openTrace:++openTrace,warm}});
  installInterfaceZoom(document.contents);
  const external=require('./external.cjs'),openExternal=external.handler(url=>shell.openExternal(url),()=>{if(document.live)document.contents.send('eo:action','external-error');},url=>openLocalLink(document,url));
  document.contents.setWindowOpenHandler(details=>external.reporter(details,resources.ORIGIN)||openExternal(details));
@@ -190,7 +197,7 @@ function createSession(windowId,{pending=[]}={}){
 }
 async function loadSession(document){
  await registry.run(document,()=>tabHost.loadDocument(document));
- if(document.live)registry.activate(document.id);
+ if(document.live)registry.activate(document.id,{focus:false});
  return document;
 }
 async function moveSession(document,target,{point}={}){
@@ -275,13 +282,53 @@ function showTabLimit(document){
  }
  return false;
 }
+function residentEnabled(){return settings.keepReadyInBackground===true||settings.warmEditorInBackground===true;}
+function visibleWindows(){return registry.windows().filter(owner=>!owner.window.isDestroyed()&&owner.window.isVisible());}
+function createWarmEditor(){
+ if(!warmEditorManager)return;
+ warmEditorManager.ensure();
+}
+function takeWarmEditor(){
+ const warm=warmEditorManager?.take();
+ if(!warm)return null;
+ win=warm.owner.window;
+ return warm;
+}
+function disposeWarmEditor(){warmEditorManager?.dispose();}
+function scheduleWarmEditor(){
+ if(!tabHost||!documentHandlersReady||!residentEnabled())return;
+ warmEditorManager?.cancel();
+ setTimeout(createWarmEditor,5000);
+}
+function showOwner(owner){
+ win=owner.window;owner.window.show();owner.window.focus();
+ const document=registry.active(owner.id)||createSession(owner.id);
+ if(document.status==='opening')return loadSession(document);
+ return Promise.resolve(document);
+}
+function refreshResidentTray(){
+ if(process.platform==='darwin'||captureOptions)return;
+ if(!residentEnabled()){residentTray?.destroy();residentTray=null;return;}
+ if(residentTray)return;
+ const icon=require('./tray-icon.cjs').create(path.join(__dirname,'icon.png'));
+ residentTray=new Tray(icon);
+ residentTray.setToolTip('ElixirOffice');
+ residentTray.setContextMenu(Menu.buildFromTemplate([
+  {label:t('newDocument'),click:()=>{const owner=takeWarmEditor()?.owner||registry.windows().find(item=>!item.window.isDestroyed()&&item.window.isVisible())||tabHost.createWindow();void showOwner(owner).then(document=>{if(document?.live)document.contents.send('eo:action','new');}).catch(()=>safety.log('startup-failure'));}},
+  {label:t('open'),click:()=>{const owner=takeWarmEditor()?.owner||registry.windows().find(item=>!item.window.isDestroyed()&&item.window.isVisible())||tabHost.createWindow();void showOwner(owner).then(document=>{if(document?.live)document.contents.send('eo:action','open');}).catch(()=>safety.log('startup-failure'));}},
+  {type:'separator'},
+  {label:t('quit'),click:()=>void quitApplication('user')}
+ ]));
+}
 function enqueueFile(filename){
+ perfTrace.mark('open','open-requested',{name:path.basename(filename)});
+ warmEditorManager?.cancel();
  if(!tabHost||!documentHandlersReady){
   const result=pendingPaths.push(filename);
   if(result==='limit')return showTabLimit();
   return true;
  }
- let owner,source;
+ let owner,source,warm=takeWarmEditor();
  const refused=error=>{
   if(error?.code==='DOCUMENT_LIMIT')return showTabLimit(source);
   void safety.log('file-error');
@@ -289,14 +336,15 @@ function enqueueFile(filename){
   return false;
  };
  try{
-  owner=registry.windows()[0]||tabHost.createWindow();win=owner.window;
-  source=registry.active(owner.id)||createSession(owner.id);
+  owner=warm?.owner||registry.windows()[0]||tabHost.createWindow();win=owner.window;
+  source=warm?.session||registry.active(owner.id)||createSession(owner.id);
  }catch(error){return refused(error);}
  const ready=source.status==='opening'?loadSession(source):Promise.resolve();
  return ready.then(()=>registry.run(source,()=>openFile(filename,{reuse:!source.state.busy}))).then(selection=>{
   if(selection&&source.live){source.state.initialSelection=selection;source.contents.send('eo:action','pending');}
+  scheduleWarmEditor();
   return true;
- }).catch(refused);
+ }).catch(error=>{scheduleWarmEditor();return refused(error);});
 }
 // Lock files next to open documents (see file-locks.cjs). Never allowed to fail an open or save.
 const fileLocks=require('./file-locks.cjs'),lockHandles=new Map(),lockLog=code=>{void safety.log(code);};
@@ -424,7 +472,7 @@ async function openFile(filename,{reuse=true}={}){
  result=await documentFiles.open(filename,async file=>{
   if(!reuse||source.state.current)registry.assertCapacity(t('tabLimit'));
   let opened;
-  try{opened=await files.read(file.target);}
+  try{opened=await perfTrace.span('open','file-read',()=>files.read(file.target),{name:path.basename(file.target)});}
   catch(error){await safety.log('file-error');await safety.log(error?.code);throw Error(require('./errors.js').openMessage(error,languageInfo?.strings,process.platform));}
   validate();
   const after=await require('./document-files.cjs').identity(file.target,{platform:process.platform});
@@ -446,7 +494,7 @@ async function openFile(filename,{reuse=true}={}){
   }
   const document=reuse&&!source.state.current?source:await routedSession(source);
   try{
-   const selection=await registry.run(document,()=>select(file.target,opened,{readOnly}));validate();
+   const selection=await registry.run(document,()=>perfTrace.span('open','select-prepare',()=>select(file.target,opened,{readOnly}),{name:path.basename(file.target)}));validate();
    if(!readOnly&&registry.run(document,()=>documentState().current?.target))await lockFor(document,file.target,stale);
    if(document!==source){document.state.initialSelection=selection;await loadSession(document);}
    return {documentId:document.id,selection};
@@ -588,6 +636,7 @@ function quitApplication(reason='unknown',{restart=false}={}){
  quitPending=(async()=>{
   const barrier=async({installing=false}={})=>{
    updateExitSafe=true;
+   disposeWarmEditor();
    for(const owner of registry.windows())if(!await closeWindow(owner))return false;
    if(registry.windows().some(owner=>!owner.window.isDestroyed()))return false;
    if(installing||restart){
@@ -602,7 +651,7 @@ function quitApplication(reason='unknown',{restart=false}={}){
   };
   const quit=()=>{
    if(restart){if(systemExiting)throw Error('System exit pending');app.relaunch({args:require('./display-language.cjs').restartArguments(process.argv.slice(1))});}
-   appClosing=true;app.quit();
+   disposeWarmEditor();residentTray?.destroy();residentTray=null;appClosing=true;app.quit();
   };
   if(updateController)return updateController.exit({reason:systemExiting?'shutdown':reason,barrier,quit,restore:restoreAfterExitFailure});
   if(!await barrier())return false;quit();return true;
@@ -790,8 +839,9 @@ function discoverFontsInBackground(){
  const generation=fonts.generation||0;
  if(homeFontDiscovery&&homeFontGeneration===generation)return;
  homeFontGeneration=generation;
- const started=Date.now();homeFontDiscovery=fonts.index();
+ const started=Date.now();perfTrace?.mark('fonts','font-scan-start');homeFontDiscovery=fonts.index();
  homeFontDiscovery.then(()=>{
+  perfTrace?.record('fonts','font-scan',Date.now()-started);
   if(typeof openDiagnostics!=='undefined')void openDiagnostics.record({trace:0,stage:'font-discovery',durationMs:Date.now()-started,outcome:'ok'});
   if(!captureOptions&&settings.fontConsent===true&&generation===(fonts.generation||0)&&win&&!win.isDestroyed())
    for(const owner of registry.windows())for(const document of registry.documents(owner.id))document.contents.send('eo:action','font-index-ready');
@@ -828,13 +878,13 @@ async function takeDestination(ticket,format,route){
   catch(error){if(error.code==='SAVE_AS_SELECTION')throw Error(t('saveDestinationChanged'));throw error;}
 }
 function handle(name,run){
- ipcMain.handle('eo:'+name,(event,...args)=>{
+ ipcMain.handle('eo:'+name,perfTrace.wrapIpc('main','eo:'+name,(event,...args)=>{
   const document=authorize(event);
   return registry.run(document,async()=>{
    try{return await run(...args);}
    catch(error){if(/^(?:E[A-Z0-9_]+|UNKNOWN)$/.test(error?.code||'')){await safety.log('file-error');await safety.log(error.code);}throw error;}
   },name);
- });
+ }));
 }
 async function start() {
   saveDiagnostics=require('./save-diagnostics.cjs').create(()=>app.getPath('userData'),{version:app.getVersion(),electron:process.versions?.electron,node:process.versions?.node,platform:process.platform,windowsBuild:require('node:os').release()});
@@ -850,7 +900,7 @@ async function start() {
   // Display preferences never rewrite document content or default proofing language.
   defaultDocumentLanguage=locale.choose(preferred,languageInfo.supported);
   let buildIdentity;
-  try{buildIdentity=require('./build-identity.cjs').validate(JSON.parse(await fs.readFile(path.join(__dirname,'build-info.json'),'utf8')));}
+  try{const buildInfoPath=path.join(__dirname,'build-info.json');if(require('node:fs').existsSync(buildInfoPath))buildIdentity=require('./build-identity.cjs').validate(JSON.parse(require('node:fs').readFileSync(buildInfoPath,'utf8')));}
   catch(error){if(app.isPackaged||error.code!=='ENOENT')throw error;}
   const aboutText=buildIdentity?require('./build-identity.cjs').label(buildIdentity):'Development';
   app.setAboutPanelOptions(buildIdentity?require('./build-identity.cjs').aboutOptions(buildIdentity):{applicationName:'ElixirOffice',applicationVersion:aboutText});
@@ -859,6 +909,7 @@ async function start() {
   if(captureOptions&&captureOptions.locales.some(value=>!languageInfo.supported.includes(value)))throw Error('Unsupported capture locale');
 
   settings=require('./font-preferences.cjs').migrate(settings,{capture:!!captureOptions});
+  settings.keepReadyInBackground=settings.keepReadyInBackground===true||settings.warmEditorInBackground===true;
   releaseNotice=require('./release-notice.cjs').create({
    version:app.getVersion(),state:settings.releaseNotice,
    save:value=>{settings.releaseNotice=value;return persist();},
@@ -876,7 +927,7 @@ async function start() {
   });
   // Capture the packaged startup destination before discovery, but never probe
   // files/registry or load the library while production qualification is closed.
-  const eligible=!captureOptions&&policy.capability(eligibility.target).enabled?eligibility.check():Promise.resolve(false);
+  const eligible=!captureOptions&&policy.capability(eligibility.target).enabled?perfTrace.span('startup','updater-eligibility-check',()=>eligibility.check()):Promise.resolve(false);
   require('./update-lock.cjs').registerProfileAuthority(app.getPath('userData'),()=>app.hasSingleInstanceLock?.()===true);
   updateController=require('./update-controller.cjs').createController({
    version:app.getVersion(),runtime:eligibility.target,policy,eligible:()=>eligible,
@@ -890,7 +941,7 @@ async function start() {
    createSession:context=>require('./update-runtime.cjs').createRuntimeSession({...context,app,version:app.getVersion(),eligibility,cacheRoot:path.join(app.getPath('userData'),'signed-updates-v1')})
   });
   if(!captureOptions)void updateController.offer(releaseNotice.notice()).catch(()=>safety.log('update-state-failure'));
-  if(!captureOptions)await persist();
+  if(!captureOptions){await persist();}
   const manifestBytes=await fs.readFile(path.join(assets,'desktop-manifest.json'));
   const manifest=JSON.parse(manifestBytes);
   if(!/^[a-zA-Z0-9-]+$/.test(manifest.conversion.artifact_version))throw Error('Invalid bundled conversion runtime');
@@ -898,7 +949,7 @@ async function start() {
   const assetIdentity=crypto.createHash('sha256').update(manifestBytes).digest('hex').slice(0,16);
   fonts.configure({cacheDir:path.join(app.getPath('userData'),'font-index'),bundled:assets,bundleIdentity:assetIdentity});
   const ses=session.fromPartition((captureOptions?'elixiroffice-capture-':'persist:elixiroffice-desktop-')+assetIdentity);
-  ses.protocol.handle(resources.SCHEME,await resources.createHandler(assets,__dirname,resources.createFileFetch({net,session,capture:!!captureOptions,identity:assetIdentity})));
+  ses.protocol.handle(resources.SCHEME,await resources.createHandler(assets,__dirname,resources.createFileFetch({net,session,capture:!!captureOptions,identity:assetIdentity}),mediaFiles));
   ses.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*','ftp://*/*','file://*/*']},(_details,callback)=>callback({cancel:true}));
   // Only HTML fullscreen (slideshow) is granted, and only to our own pages; every other permission stays denied (#140).
   const ownFullscreen=(permission,url)=>{try{const u=new URL(String(url));return permission==='fullscreen'&&u.protocol+'//'+u.host===resources.ORIGIN;}catch{return false;}};
@@ -933,14 +984,19 @@ async function start() {
     close:closeDocument,closeWindow,destroyed:document=>{releaseSession(document);settleClose(document,false);},failure:()=>safety.log('window-close-failure')
    },diagnostics:event=>openDiagnostics.record({trace:0,...event})
   });
+  warmEditorManager=require('./warm-editor.cjs').create({enabled:residentEnabled,createWindow:options=>tabHost.createWindow(options),createSession,loadSession,onReady:()=>perfTrace.mark('warm-editor','warm-editor-ready'),log:code=>void safety.log(code),delayMs:1000});
   const owner=tabHost.createWindow();win=owner.window;await owner.ready;
   const initialDocument=createSession(owner.id,{pending:pendingPaths.drain()});
-  await registry.run(initialDocument,async()=>{
+
   handle('chrome-mode',()=>({compact:registry.window(registry.context().windowId).frame?.effectiveFrame==='compact'}));
   handle('chrome-state',value=>{const state=require('./compact-state.cjs').normalize(value),document=registry.context();document.state.chromeState=state;registry.changed(document.windowId);return true;});
   handle('identity',()=>({documentId:registry.context().id,windowId:registry.context().windowId}));
-  handle('desktop-ready',()=>{const document=registry.context();registry.status(document.id,'ready');if(pendingLimitNotice)showTabLimit(document);backupCleanup??=appImageBackups.createScheduler({platform:process.platform,packaged:app.isPackaged,appImage:process.env.APPIMAGE,snap:process.env.SNAP,flatpak:process.env.FLATPAK_ID,home:app.getPath('home'),env:process.env,log:code=>safety.log(code)});backupCleanup.arm();return true;});
-  handle('open-performance',async event=>{await openDiagnostics.record({...event,trace:documentState().openTrace});if(event?.stage==='first-paint')scheduleFontDiscovery();if(['renderer-ready','first-paint'].includes(event?.stage))await openDiagnostics.flush();return true;});
+  handle('desktop-ready',()=>{perfTrace.mark('startup','home-ready',{ms:Date.now()-perfBootStart});const document=registry.context();registry.status(document.id,'ready');if(pendingLimitNotice)showTabLimit(document);backupCleanup??=appImageBackups.createScheduler({platform:process.platform,packaged:app.isPackaged,appImage:process.env.APPIMAGE,snap:process.env.SNAP,flatpak:process.env.FLATPAK_ID,home:app.getPath('home'),env:process.env,log:code=>safety.log(code)});backupCleanup.arm();const warmSession=warmEditorManager?.status().session;if(warmSession&&warmSession.id===document.id){perfTrace.mark('warm-editor','requested');document.contents.send('eo:warm-editor');}return true;});
+  handle('warm-editor',async()=>{const document=registry.context();const status=warmEditorManager?.status();if(!status?.session||status.session.id!==document.id)return false;document.contents.send('eo:warm-editor');return true;});
+  handle('warm-ready',()=>{warmEditorManager?.ready(registry.context().id);return true;});
+  handle('warm-runtime',()=>conversionRuntime||null);
+  handle('perf-trace',event=>{if(event&&typeof event==='object')perfTrace.record(event.phase||'renderer',String(event.name||'event').slice(0,120),Number(event.ms)||0,event.meta);return true;});
+  handle('open-performance',async event=>{await openDiagnostics.record({...event,trace:documentState().openTrace});if(event?.stage==='document-ready')scheduleWarmEditor();if(event?.stage==='first-paint')scheduleFontDiscovery();if(['renderer-ready','first-paint'].includes(event?.stage))await openDiagnostics.flush();return true;});
   handle('move-menu',()=>showMoveMenu(registry.context()));
   handle('close-tab',()=>{if(captureOptions)throw Error('Capture mode unavailable');return closeDocument(registry.context());});
   handle('close-cancelled',attemptId=>matchesCloseAttempt(attemptId)?settleClose(registry.context(),false):false);
@@ -963,7 +1019,7 @@ async function start() {
   handle('restart',()=>{if(captureOptions||quitPending||systemExiting)return false;return quitApplication('restart',{restart:true});});
   // Authorized top-frame action, with no renderer-supplied clipboard text.
   handle('copy-save-diagnostics',async()=>{await Promise.all([saveDiagnostics.flush(),openDiagnostics.flush()]);clipboard.writeText(saveDiagnostics.text()+'\n'+openDiagnostics.text());return true;});
-  handle('locale',async()=>({...languageInfo,documentLanguage:documentLanguage(),strings:localizedStrings(),capture:!!captureOptions,region:captureOptions?undefined:locale.region(app.getSystemLocale?.()||app.getPreferredSystemLanguages?.()?.[0]),measurementUnit:(()=>{try{return measurementUnits.systemMeasurementUnit(process.platform,(key,type)=>systemPreferences.getUserDefault(key,type))}catch{return null}})()}));
+  handle('locale',async()=>{const document=registry.context();return {...languageInfo,documentLanguage:documentLanguage(),strings:localizedStrings(),capture:!!captureOptions,region:captureOptions?undefined:locale.region(app.getSystemLocale?.()||app.getPreferredSystemLanguages?.()?.[0]),measurementUnit:(()=>{try{return measurementUnits.systemMeasurementUnit(process.platform,(key,type)=>systemPreferences.getUserDefault(key,type))}catch{return null}})(),warm:document.state.warm===true};});
   handle('capture-locale',async language=>{
     if(!captureOptions||!captureOptions.locales.includes(language))throw Error('Capture locale unavailable');
     languageInfo=await locale.load(assets,[language]);return {...languageInfo,documentLanguage:documentLanguage(),strings:localizedStrings(),capture:true};
@@ -993,6 +1049,20 @@ async function start() {
     if(captureOptions)throw Error('Capture mode uses generated documents only');
     const result=await dialog.showOpenDialog(documentWindow(),{title:t('open'),properties:['openFile'],filters:[{name:t('file'),extensions:files.formats}]});
     return result.canceled?null:openFile(result.filePaths[0]);
+  }));
+  handle('media-choose',kind=>operation(async()=>{
+    if(captureOptions)throw Error('Capture mode uses generated documents only');
+    const media={video:{title:'Select video',extensions:['mp4','webm','ogv','mov','mkv']},audio:{title:'Select audio',extensions:['mp3','wav','ogg','m4a','flac']}}[kind];
+    if(!media)throw Error('Unsupported media type');
+    const result=await dialog.showOpenDialog(documentWindow(),{title:media.title,properties:['openFile'],filters:[{name:media.title,extensions:media.extensions}]});
+    if(result.canceled)return null;
+    const filename=result.filePaths[0],token=crypto.randomUUID();
+    mediaFiles.set(token,filename);
+    return {filename,token};
+  }));
+  handle('media-url',token=>operation(async()=>{
+    if(typeof token!=='string'||!mediaFiles.has(token))throw Error('Choose a media file');
+    return resources.ORIGIN+'/media/'+encodeURIComponent(token);
   }));
   handle('mail-merge-recipients',token=>operation(async()=>{
     active(token);
@@ -1082,7 +1152,7 @@ async function start() {
     if(documentState().current.readOnly&&await fileLocks.isOriginal(documentState().current,target))throw Error(t('readOnlySave'));
     const wasReadOnly=documentState().current.readOnly===true;
     operationStage(token,operationId,'writing');
-    const saved=await withDestination(target,{adopt:true},()=>password.write(files,target,bytes,selected&&!copy?selected.state||{absent:true}:!as&&!copy&&documentState().current.target?documentState().current:undefined,writeOptions));
+    const saved=await withDestination(target,{adopt:true},()=>perfTrace.span('save','atomic-write',()=>password.write(files,target,bytes,selected&&!copy?selected.state||{absent:true}:!as&&!copy&&documentState().current.target?documentState().current:undefined,writeOptions),{target:path.basename(target)}));
     documentState().current={...documentState().current,...saved,sourceTarget:target,sourceFormat:documentState().current.format,readOnly:false,protected:password.encrypted(bytes,documentState().current.format),name:path.basename(target),temporary:false,embeddedObjects:['odt','ods','odp'].includes(documentState().current.format)?packageGuard.embeddedObjects(bytes):0};const preferencesSaved=await remember(target);title();await lockFor(registry.context(),documentState().current.target||target);
     documentState().current.recoveryVersion=(documentState().current.recoveryVersion||0)+1;
     return {reopen:wasReadOnly,artifactId:documentState().artifacts.register(saved,documentState().current.token),name:documentState().current.name,bytes:saved.bytes,recoveryVersion:documentState().current.recoveryVersion,preferencesSaved,durabilityUnconfirmed:saved.durabilityUnconfirmed===true,backupName:saved.backupName||null};
@@ -1225,16 +1295,17 @@ async function start() {
     showQuickAccess:settings.showQuickAccess!==false,
     rememberWindowPlacement:settings.rememberWindowPlacement!==false,
     openInTabs:settings.openInTabs===true,showHomeTab:settings.showHomeTab===true,
+    keepReadyInBackground:settings.keepReadyInBackground===true||settings.warmEditorInBackground===true,
     hardwareAcceleration:settings.hardwareAcceleration!==false,hardwareAccelerationActive:!graphicsState.disabled,
     customTitleBarAvailable:tabHost.compactAvailable(),
     effectiveFrame:registry.window(registry.context().windowId).frame?.effectiveFrame||'native'
   }));
   handle('window-settings',async value=>{
     if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid window settings');
-    for(const key of ['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','hardwareAcceleration'])if(key in value&&typeof value[key]!=='boolean')throw Error('Invalid window settings');
-    if(!['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','hardwareAcceleration'].some(key=>key in value))throw Error('Invalid window settings');
+    for(const key of ['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration'])if(key in value&&typeof value[key]!=='boolean')throw Error('Invalid window settings');
+    if(!['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration'].some(key=>key in value))throw Error('Invalid window settings');
     if(value.customTitleBar&&settings.customTitleBar!==true&&!tabHost.compactAvailable())throw Error(t('nativeTitleBarUnavailable'));
-    for(const key of ['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','hardwareAcceleration'])if(key in value)settings[key]=value[key];
+    for(const key of ['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration'])if(key in value)settings[key]=value[key];
     if('rememberWindowPlacement' in value){
       clearTimeout(geometryTimer);geometryTimer=null;
       if(!value.rememberWindowPlacement)delete settings.windowState;
@@ -1243,7 +1314,7 @@ async function start() {
         if(placement)settings.windowState=placement;
       }
     }
-    await persist();for(const owner of registry.windows())registry.changed(owner.id);if('showQuickAccess' in value)broadcastQuickAccess();return true;
+    await persist();for(const owner of registry.windows())registry.changed(owner.id);if('showQuickAccess' in value)broadcastQuickAccess();if('keepReadyInBackground' in value){refreshResidentTray();if(!value.keepReadyInBackground)disposeWarmEditor();else if(!visibleWindows().length)scheduleWarmEditor();}return true;
   });
   handle('recovery-options',()=>({enabled:settings.recoveryEnabled!==false,seconds:[15,30,60,120,300].includes(settings.recoverySeconds)?settings.recoverySeconds:60}));
   handle('recovery-settings',async(value)=>{
@@ -1381,6 +1452,7 @@ async function start() {
   initialDocument.state.pending.push(...pendingPaths.drain());
   await tabHost.loadDocument(initialDocument);registry.activate(initialDocument.id);
   if(!captureOptions)void releaseNotice.check();
+  if(!pendingPaths.length)scheduleWarmEditor();
   if(captureOptions){
     (async()=>{
       for(let i=0;i<600;i++){if(await docContents().executeJavaScript('!!window.EODesktopCapture'))break;await new Promise(resolve=>setTimeout(resolve,200));if(i===599)throw Error('Capture shell did not become ready')}
@@ -1394,13 +1466,12 @@ async function start() {
     }).catch(()=>{void safety.log('capture-cleanup-failure');app.exit(1)});
   }
 
-  });
-}
-app.on('window-all-closed',()=>{if(!quitPending&&!captureOptions&&process.platform!=='darwin')app.quit();});
+  }
+app.on('window-all-closed',()=>{if(quitPending||captureOptions)return;if(residentEnabled()){scheduleWarmEditor();return;}app.quit();});
 app.on('before-quit',event=>{if(appClosing||captureOptions)return;event.preventDefault();void updateController?.cancel();void quitApplication('unknown');});
 powerMonitor?.on('shutdown',markSystemExit);
 app.on('browser-window-created',(_event,window)=>{window.on('query-session-end',markSystemExit);window.on('session-end',markSystemExit);});
 app.on('render-process-gone',(_event,_contents,details)=>{if(details?.reason==='clean-exit')return;updateExitSafe=false;void updateController?.cancel();});
-app.on('activate',()=>{if(tabHost&&!registry.windows().length){const owner=tabHost.createWindow();win=owner.window;owner.ready.then(()=>loadSession(createSession(owner.id))).catch(()=>safety.log('startup-failure'));}});
+app.on('activate',()=>{if(!tabHost)return;const warm=takeWarmEditor();if(warm){warm.owner.window.show();warm.owner.window.focus();return;}if(!registry.windows().length){const owner=tabHost.createWindow();win=owner.window;owner.ready.then(()=>loadSession(createSession(owner.id))).catch(()=>safety.log('startup-failure'));}});
 
 app.on('will-quit',()=>{releaseLocks();updateController?.dispose();releaseNotice?.dispose();});

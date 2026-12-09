@@ -29,10 +29,10 @@ button.tile{border:0;background:transparent;padding:0}
 .desktop-preferences .desktop-ai-settings{margin:12px 0 0;padding:0 14px}
 .desktop-preferences p{margin:8px 0 0;color:var(--text-2);font-size:13px;line-height:1.5}
 .desktop-preferences .desktop-privacy{font-size:12px;margin-block-start:20px}
-.desktop-preferences .desktop-dialog-actions{display:flex;justify-content:flex-end;gap:8px;position:sticky;inset-block-end:0;background:var(--surface);padding-block-start:16px;margin-block-start:16px;border-block-start:1px solid var(--border)}
+.desktop-preferences .desktop-dialog-actions{display:flex;justify-content:flex-end;gap:8px;position:sticky;inset-block-end:-24px;background:var(--surface);padding-block:16px 24px;margin-block:16px -24px;border-block-start:1px solid var(--border);z-index:1}
 .desktop-preferences .desktop-dialog-actions .btn{min-width:88px;margin:0;padding:0 16px}
 .desktop-preferences :is(input,select,button):focus-visible{outline:2px solid var(--accent-border);outline-offset:2px}
-@media(max-width:520px){.desktop-preferences{width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:20px}.desktop-preferences .desktop-recovery-row{grid-template-columns:1fr;gap:8px}.desktop-preferences .desktop-recovery-row select{width:88px;margin-inline-start:24px}}
+@media(max-width:520px){.desktop-preferences{width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:20px}.desktop-preferences .desktop-recovery-row{grid-template-columns:1fr;gap:8px}.desktop-preferences .desktop-recovery-row select{width:88px;margin-inline-start:24px}.desktop-preferences .desktop-dialog-actions{inset-block-end:-20px;padding-block-end:20px;margin-block-end:-20px}}
 
 /* Rename keeps one named field and a deliberate primary form action. */
 .desktop-rename{width:min(440px,calc(100vw - 48px));max-width:none;max-height:calc(100dvh - 48px);overflow:auto;line-height:1.45}

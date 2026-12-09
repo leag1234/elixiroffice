@@ -1,5 +1,7 @@
 # Desktop release host preflight
 
+Before a final desktop build, complete the mandatory [release security gate](release-security-gate.md).
+
 Planning and execution both check host prerequisites before creating release outputs or reserving a build number. Execution repeats the check because host state may change after planning. The selected source, build identity, published-version guard and reviewed runtime/image pins remain authoritative.
 
 The Python check uses the same python3 and clean environment as assembly. The pip module must be callable and support its --python option, which assembly uses to install into the private environment. A successful import alone is insufficient. An absent module or older pip stops with an actionable error; the preflight never installs anything or changes system Python.

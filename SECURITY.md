@@ -57,6 +57,20 @@ Excel references) before it is integrated.
 
 ## Security check before each release
 
+Every release follows the two mandatory checks in [docs/release-security-gate.md](docs/release-security-gate.md):
+a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 hours).
+
+### 2026-12-09 (release 0.9.8)
+
+- Pre-build security check (S1) ran on the release commit.
+- Converter: 13 memory-safety fixes from Euro-Office, all bounding reads of untrusted file data: XLS marker and series colour indexes and hyperlink strings, DOC formatted disk pages, PPT embedded object buffers, RTF text runs, the OLE compound file reader, EMF+ bitmaps and DOCX renderer dash arrays, plus the PDF writer without installed fonts and argument checks in the document builder. New conversion runtime `5106a3007560-67f346050612-st`; a 300-file Office round trip gives the same documents as before.
+- Editors: 39 crash and security fixes from ONLYOFFICE and 46 bug fixes from Euro-Office, each read before integration. Security-relevant: text shown in macro, PDF form, spreadsheet warning and plugin dialogs is escaped, and on servers the co-editor avatars and the version history are escaped.
+- Electron stays on 44.12.1: 44.12.2 (2026-12-08) contains no security fix.
+- Node.js security releases of 2026-12-09 (22.24.0, 24.24.0, 26.15.0): no Electron release ships Node.js 24.24.0 yet, and the base binary used to package the server is not yet available for it. The server runs behind its reverse proxy, which terminates TLS, and does not use HTTP/2; desktop updates are verified with their own signature, independently of TLS. Deferred to a follow-up release as soon as both are available.
+- Dependency scan (OSV): no new finding. In the production dependencies of released components, the only high or critical finding left is request-filtering-agent 1.0.5 in the server, still reviewed as not affected. npm audit of the desktop production dependencies: 0 findings.
+- Container images: the published 0.9.7 server image has no critical or high finding. The 0.9.7 Murena Office image has high findings in two Ubuntu 24.04 base packages (dbus CVE-2026-143951, glibc CVE-2026-136270); fixed packages are available and the 0.9.8 images install them when they are built.
+- Vendored C/C++ check: unchanged (xpdf 4.03, dcraw 8.93, V8 8.9, ICU 74.2 and HarfBuzz stay on the plan).
+
 ### 2026-12-05 (release 0.9.7)
 
 - Release with the fixes and changes listed in the changelog since 0.9.6 (DocumentServer pins: sdkjs and web-apps;

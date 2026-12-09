@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const {contextBridge, ipcRenderer, webUtils} = require('electron');
+const perfTraceFile=globalThis.process?.env?.EO_PERF_TRACE;
+if(perfTraceFile)contextBridge.exposeInMainWorld('EOPerfTraceFile',perfTraceFile);
 contextBridge.exposeInMainWorld('eoDesktop', Object.freeze({
+  perfTrace: record => ipcRenderer.invoke('eo:perf-trace', record),
   aiSettings: () => ipcRenderer.invoke('eo:ai-settings'),
   aiConfigure: value => ipcRenderer.invoke('eo:ai-configure', value),
   aiRequest: (id, body) => ipcRenderer.invoke('eo:ai-request', id, body),
@@ -22,6 +25,9 @@ contextBridge.exposeInMainWorld('eoDesktop', Object.freeze({
   locale: () => ipcRenderer.invoke('eo:locale'),
   identity: () => ipcRenderer.invoke('eo:identity'),
   desktopReady: () => ipcRenderer.invoke('eo:desktop-ready'),
+  warmEditor: () => ipcRenderer.invoke('eo:warm-editor'),
+  warmRuntime: () => ipcRenderer.invoke('eo:warm-runtime'),
+  warmReady: () => ipcRenderer.invoke('eo:warm-ready'),
   closeCancelled: attemptId => ipcRenderer.invoke('eo:close-cancelled', attemptId),
   captureLocale: language => ipcRenderer.invoke('eo:capture-locale', language),
   passwordLock: token => ipcRenderer.invoke('eo:password-lock', token),
@@ -50,6 +56,8 @@ contextBridge.exposeInMainWorld('eoDesktop', Object.freeze({
   closeSaved: attemptId => ipcRenderer.invoke('eo:closed-saved', attemptId),
   initial: () => ipcRenderer.invoke('eo:initial'),
   choose: () => ipcRenderer.invoke('eo:open'),
+  mediaChoose: kind => ipcRenderer.invoke('eo:media-choose', kind),
+  mediaUrl: token => ipcRenderer.invoke('eo:media-url', token),
   mailMergeRecipients: token => ipcRenderer.invoke('eo:mail-merge-recipients', token),
   recent: id => ipcRenderer.invoke('eo:recent', id),
   recents: () => ipcRenderer.invoke('eo:recents'),
@@ -76,6 +84,7 @@ contextBridge.exposeInMainWorld('eoDesktop', Object.freeze({
   chromeMode:()=>ipcRenderer.invoke('eo:chrome-mode'),
   chromeState:value=>ipcRenderer.invoke('eo:chrome-state',value),
   onChromeMode:callback=>{const listener=(_event,value)=>callback(value);ipcRenderer.on('eo:chrome-mode',listener);return ()=>ipcRenderer.removeListener('eo:chrome-mode',listener);},
+  onWarmEditor:callback=>{const listener=async(_event,value)=>callback(value);ipcRenderer.on('eo:warm-editor',listener);return ()=>ipcRenderer.removeListener('eo:warm-editor',listener);},
   state: (token, dirty) => ipcRenderer.invoke('eo:state', token, !!dirty),
   fontChoice: () => ipcRenderer.invoke('eo:font-choice'),
   fontDismiss: () => ipcRenderer.invoke('eo:font-dismiss'),

@@ -1,8 +1,11 @@
 """HTTP API: ThreadingHTTPServer on 0.0.0.0:8080 (spec section 3)."""
 
+import base64
 import json
 import os
+import shutil
 import tempfile
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import __version__, limits
@@ -21,6 +24,16 @@ def _revisions():
     except (OSError, ValueError):
         return {}
     return value if isinstance(value, dict) else {}
+
+def _content_type(name):
+    return {
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    }.get(os.path.splitext(name)[1].lower(), "application/octet-stream")
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "docengine/" + __version__
@@ -64,10 +77,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._auth_ok():
             return self._send(401, {"error": {"code": "unauthorized", "message": "missing or wrong bearer token", "retryable": False}})
+        path = urllib.parse.urlsplit(self.path).path
         try:
-            if self.path == "/v1/convert":
+            if path == "/v1/convert":
                 return self._convert()
-            if self.path == "/v1/build":
+            if path == "/v1/build":
                 return self._build()
             return self._send(404, {"error": {"code": "bad_request", "message": "not found"}})
         except EngineError as err:
@@ -79,14 +93,23 @@ class Handler(BaseHTTPRequestHandler):
         from . import convert as conv
         length = int(self.headers.get("Content-Length") or 0)
         ctype = self.headers.get("Content-Type", "")
-        options = {}
+        query_options = {
+            key: values[-1]
+            for key, values in urllib.parse.parse_qs(
+                urllib.parse.urlsplit(self.path).query, keep_blank_values=True
+            ).items()
+        }
         if "application/json" in ctype:
             body = self.rfile.read(length) if length else b"{}"
             req = json.loads(body or b"{}")
-            options = req.get("options", {})
+            body_options = {key: value for key, value in req.items()
+                            if key not in ("input", "output_dir", "options", "data")}
+            options = {**query_options, **body_options, **req.get("options", {})}
+            if "targets" in req.get("options", {}):
+                options["targets"] = req["options"]["targets"]
             if "input" in req:
                 out_dir = limits.resolve_under_work(req.get("output_dir", "/work/out"))
-                man = conv.convert(req["input"], out_dir, req)
+                man = conv.convert(req["input"], out_dir, options)
                 return self._send(200, man)
             data = req.get("data")
             if not data:
@@ -105,10 +128,11 @@ class Handler(BaseHTTPRequestHandler):
         tmp_in.close()
         out_dir = tempfile.mkdtemp(prefix="de-out-", dir=os.environ.get("DOCENGINE_TMP", "/tmp"))
         try:
-            man = conv.convert(tmp_in.name, out_dir, options, trusted_input=True, trusted_output=True)
-            return self._send(200, man)
+            man = conv.convert(tmp_in.name, out_dir, query_options, trusted_input=True, trusted_output=True)
+            return self._send_convert_upload(man, out_dir)
         finally:
             os.unlink(tmp_in.name)
+            shutil.rmtree(out_dir, ignore_errors=True)
 
     def _build(self):
         try:
@@ -127,7 +151,7 @@ class Handler(BaseHTTPRequestHandler):
         job_dir = tempfile.mkdtemp(prefix="de-build-", dir=os.environ.get("DOCENGINE_TMP", "/tmp"))
         result = builder.run_build(req, job_dir)
         if "multipart/form-data" in ctype:
-            return self._send_zip(result)
+            return self._send_zip(result, result.get("_output_dir"))
         return self._send(200, result)
 
     def _build_multipart(self, body, ctype):
@@ -175,19 +199,43 @@ class Handler(BaseHTTPRequestHandler):
             req["input_dir"] = in_dir
         return req
 
-    def _send_zip(self, result):
-        """Upload mode response: application/zip with manifest.json + outputs."""
+    def _send_convert_upload(self, manifest, out_dir):
+        """Upload mode response: one file, or a zip with manifest and outputs."""
+        outputs = manifest.get("outputs", [])
+        if len(outputs) == 1:
+            output = outputs[0]
+            with open(os.path.join(out_dir, output["path"]), "rb") as fh:
+                data = fh.read()
+            self.send_response(200)
+            self.send_header("Content-Type", _content_type(output["path"]))
+            self.send_header("Content-Length", str(len(data)))
+            compact_manifest = json.dumps(manifest, separators=(",", ":"))
+            encoded_manifest = base64.b64encode(compact_manifest.encode("utf-8")).decode("ascii")
+            self.send_header("X-Docengine-Manifest", encoded_manifest)
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        return self._send_zip(manifest, out_dir)
+
+    def _send_zip(self, result, out_dir=None):
+        """Upload mode response: application/zip with manifest.json and outputs."""
         import io
         import zipfile
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
             zf.writestr("manifest.json", json.dumps(result, indent=2))
-            out_dir = result.get("_output_dir")
             if out_dir and os.path.isdir(out_dir):
-                for name in result.get("outputs", []):
-                    p = os.path.join(out_dir, name)
-                    if os.path.isfile(p):
-                        zf.write(p, name)
+                for output in result.get("outputs", []):
+                    name = (output.get("path") or output.get("name")) if isinstance(output, dict) else output
+                    if not name:
+                        continue
+                    path = os.path.join(out_dir, name)
+                    if os.path.isfile(path):
+                        zf.write(path, name)
+                    else:
+                        path = os.path.join(out_dir, os.path.basename(name))
+                        if os.path.isfile(path):
+                            zf.write(path, name)
         data = buf.getvalue()
         self.send_response(200)
         self.send_header("Content-Type", "application/zip")

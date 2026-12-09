@@ -41,7 +41,7 @@ test('actual main Home uses English immediately, shares discovery, refreshes lat
   let calls=0,finish,ready=null;const events=[],timers=[],settings={fontConsent:false},index={bundled:[],system:[]},document={status:'ready',state:{busy:false,moving:false},contents:{send:(...args)=>events.push(args)}};
   const fonts={generation:0,peek:()=>ready,index(){calls++;return failing?Promise.reject(Error('public fixture discovery failure')):new Promise(resolve=>{finish=()=>{ready=index;resolve(index);};});}};
   const registry={windows:()=>[{id:'window'}],documents:()=>[document]};
-  const context=vm.createContext({registry,settings,captureOptions:null,fonts,setTimeout:fn=>{timers.push(fn);return timers.length},win:{isDestroyed:()=>false,webContents:{send:(...args)=>events.push(args)}}});
+  const context=vm.createContext({registry,settings,captureOptions:null,fonts,perfTrace:null,setTimeout:fn=>{timers.push(fn);return timers.length},win:{isDestroyed:()=>false,webContents:{send:(...args)=>events.push(args)}}});
   vm.runInContext(code,context);return {context,settings,fonts,index,events,timers,document,calls:()=>calls,finish:()=>finish()};
  }
  const h=harness(),c=h.context;
@@ -70,7 +70,7 @@ test('registered main font IPC returns pending immediately, validates requests a
  const path=require('node:path'),{createRequire}=require('node:module');
  const helper=path.join(__dirname,'close-recovery.test.cjs'),load=createRequire(helper),moduleScope={exports:{}};
  const helperCode=fs.readFileSync(helper,'utf8');
- vm.runInNewContext(helperCode+'\nmodule.exports={boot};',{require:name=>name==='node:test'?()=>{}:load(name),module:moduleScope,__dirname,process,console,Buffer,Uint8Array,URL,setTimeout,clearTimeout,setImmediate});
+ vm.runInNewContext(helperCode+'\nmodule.exports={boot};',{require:name=>name==='node:test'?()=>{}:load(name),module:moduleScope,__dirname,process,console,Buffer,Uint8Array,URL,performance,setTimeout,clearTimeout,setImmediate});
  let ready=null,complete,calls=0;
  const fonts={generation:0,configure(){},peek:()=>ready,index(){calls++;return new Promise(resolve=>{complete=()=>{ready={id:'ready',bundled:[],system:[]};resolve(ready);};});},clear(){this.generation++;ready=null;}};
  const env=await moduleScope.exports.boot({fontService:fonts,fontSettings:{fontConsent:true,fontChoice:'granted'}});

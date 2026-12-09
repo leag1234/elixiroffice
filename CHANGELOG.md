@@ -1,5 +1,28 @@
 # Changelog
 
+## Desktop 0.9.8 — published 2026-12-09
+
+- New: Presentations: Presenter View works in the desktop app, with the current slide, the speaker notes, the next slide and a timer; the slideshow covers the whole screen (#140).
+- New: Presentations: Insert > Video and Insert > Audio add a video or sound file from the computer to a slide (#150).
+- New: Word: Review > All Markup can show deleted text in balloons in the right margin, level with its line, with Accept and Reject buttons, as in Word. The Balloons menu offers Word's three choices: show revisions in balloons, show only comments and formatting in balloons, show all revisions inline. Display only: the saved document is unchanged (#151).
+- New: Word: the left margin is a selection bar, as in Word: the pointer becomes the selection arrow; click selects the line, double-click the paragraph, triple-click or Ctrl+click the whole document, dragging extends line by line and Shift+click extends the selection (#136).
+- New: Options: "Keep ElixirOffice ready in the background after the last window closes" (off by default): the next document then opens faster.
+- Fix: Spreadsheets: formulas that read the result of a dynamic array (UNIQUE, FILTER, SORT...) are recalculated when that result grows or shrinks; MATCH and VLOOKUP over a growing UNIQUE list returned stale results (#152).
+- Fix: Spanish interface: Ctrl+N, Ctrl+S and Ctrl+K did nothing and Ctrl+B applied bold, because the Spanish Word shortcuts were reset to the English ones when the editor loaded the shortcut settings; Ctrl+N bold, Ctrl+S underline, Ctrl+K italic and Ctrl+B find now work as in Word in Spanish (#153).
+- Fix: AI: with Gemini 3 models, actions that use tools (for example "add page numbers") failed with HTTP 400 "missing thought_signature"; the signature Gemini attaches to each tool call is now sent back as received (#154).
+- Fix: Japanese, Chinese and Korean input: the candidate window no longer covers the underline of the text being converted; it opens just below it (#102).
+- Fix: Brazilian Portuguese interface: the ribbon tabs read Início, Exibir and Revisão, as in Microsoft Office (#116).
+- Fix: OpenDocument spreadsheets: charts keep their data on save and reopen: bubble sizes, category labels of line charts, the date format of a date axis and the data ranges of scatter charts were lost or mixed up (#17).
+- Fix: PowerPoint files whose charts keep their data in an embedded legacy Excel workbook were refused at open; they now open.
+- Fix: Linux: a document on a GVfs mount (such as OneDrive) was sometimes reported as locked by another user (#114).
+- Fix: 87 bug fixes reviewed one by one from ONLYOFFICE and Euro-Office, among them: Excel workbooks with rich values (cached values of linked data types) failed to open; a paragraph border spread to the empty lines around it; Table > Split cell moved the other columns; converting some rows of a table to text showed an error; line breaks inside imported CSV cells were lost; Autofit row height applied only to the first selected row; COUNTIF over several sheets crashed; and about forty crashes (watermark deletion, drag and drop of text with an equation, document versions, slide thumbnails, charts, PDF forms and annotations). Security: text shown in macro, PDF form, spreadsheet warning and plugin dialogs, and the co-editor avatars and version history on servers, is now escaped.
+- Fix: Japanese interface: margins, text wrapping distances and text box insets read 上 instead of トップ, as in Office (Word Margins dialog, shape and table settings, spreadsheet Print panel); the Top 10 AutoFilter reads 上位 / 下位 as in Excel (#135, #149).
+- Fix: Spreadsheet Margins dialog: "Center on page" lists Horizontally before Vertically, as in Excel (#149).
+- Fix: Word File > Print: the Pages and Copies labels no longer wrap one character per line in Japanese; the copies label reads 部数 as in Word (#135).
+- Fix: Word Paragraph dialog: the preview is no longer cut by the OK/Cancel buttons; Tabs dialog: space above the OK/Cancel buttons (#135).
+- Fix: Options: content no longer shows below the Save/Cancel buttons when the dialog scrolls (the hardware acceleration checkbox appeared under them); "Show the Mini Toolbar on right-click" is translated in Japanese (#135).
+- Fix: server and desktop: plugin buttons were dropped from the side menus when the editor rebuilt them, so a panelRight plugin opened early in the spreadsheet editor stayed hidden. Backport of ONLYOFFICE/web-apps aed5b1aa; reported by Michel-Marie Maudet (Linagora) (#148).
+
 ## Desktop 0.9.7 — published 2026-12-05
 
 - Security: Electron 44.12.1 (backported Chromium, V8, Skia, ANGLE and other fixes).

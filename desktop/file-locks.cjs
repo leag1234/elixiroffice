@@ -69,11 +69,21 @@ function buildLibreLock({name,user,host,pid=process.pid,now=new Date()}){
  return [clean(name)||clean(user),clean(user),clean(host),stamp(now),MARK+pid].map(escapeField).join(',')+';\n';
 }
 const processAlive=pid=>{try{process.kill(pid,0);return true;}catch(error){return error?.code==='EPERM';}};
-// locks: {office:[{file,owner}], libre:{file,lock|null}|null}. Returns the owner to show
-// (null when unknown) and the stale lock files of this same user that may be replaced.
-function decide(locks,me,alive=processAlive){
+function isGvfsPath(filename,env=process.env,uid=process.getuid?.()??null,platform=process.platform){
+ if(platform!=='linux')return false;
+ const file=path.resolve(String(filename||'')),runtime=String(env.XDG_RUNTIME_DIR||''),home=String(env.HOME||'');
+ const under=base=>!!base&&path.isAbsolute(base)&&file.startsWith(path.resolve(base)+path.sep);
+ return under(path.join(runtime,'gvfs'))||under(path.join(home,'.gvfs'))||(Number.isInteger(uid)&&under(`/run/user/${uid}/gvfs`));
+}
+// locks: {office:[{file,owner}], libre:{file,lock|null,unreadable?}|null}. Returns the
+// owner to show (null when unknown) and stale lock files that may be replaced.
+// On GVfs, an unreadable, unlisted or unparseable LibreOffice lock is treated as stale:
+// GVfs can report EEXIST for a file it cannot list or read while its earlier unlink is
+// settling. Elsewhere such a lock may belong to a colleague and remains foreign.
+function decide(locks,me,alive=processAlive,gvfs=isGvfsPath(locks.file)){
  const libre=locks.libre?.lock||null;
- const staleLibre=!!libre&&libre.ours&&libre.user===me.user&&sameHost(libre.host,me.host)&&!(libre.pid!==process.pid&&alive(libre.pid)||libre.pid===process.pid&&me.held?.(locks.libre.file));
+ const unknownLibre=!!locks.libre&&(!!locks.libre.unreadable||!libre);
+ const staleLibre=(gvfs&&unknownLibre)||!!libre&&libre.ours&&libre.user===me.user&&sameHost(libre.host,me.host)&&!(libre.pid!==process.pid&&alive(libre.pid)||libre.pid===process.pid&&me.held?.(locks.libre.file));
  const stale=[],active=[];
  if(locks.libre)(staleLibre?stale:active).push({file:locks.libre.file,name:libre?.name||null});
  for(const item of locks.office)(staleLibre&&(!item.owner||item.owner.toLowerCase()===String(me.name).toLowerCase())?stale:active).push({file:item.file,name:item.owner});
@@ -89,15 +99,19 @@ async function readSmall(file){
  catch{return {unreadable:true};}
  finally{await handle?.close().catch(()=>{});}
 }
+async function exists(file){
+ try{await fs.lstat(file);return true;}catch{return false;}
+}
 async function inspect(filename,me,alive){
- const dir=path.dirname(filename),locks={office:[],libre:null};
+ const dir=path.dirname(filename),locks={office:[],libre:null,file:filename};
  for(const name of officeOwnerNames(filename)){
   const file=path.join(dir,name),data=await readSmall(file);
   if(data)locks.office.push({file,owner:Buffer.isBuffer(data)?parseOwnerFile(data):null});
  }
  const file=path.join(dir,libreLockName(filename)),data=await readSmall(file);
- if(data)locks.libre={file,lock:Buffer.isBuffer(data)?parseLibreLock(data.toString('utf8')):null};
- return decide(locks,me,alive);
+ if(data)locks.libre={file,lock:Buffer.isBuffer(data)?parseLibreLock(data.toString('utf8')):null,...(Buffer.isBuffer(data)?{}:{unreadable:true})};
+ else if(await exists(file))locks.libre={file,lock:null,unreadable:true};
+ return decide(locks,me,alive,isGvfsPath(filename));
 }
 async function writable(filename){
  try{await fs.access(filename,sync.constants.W_OK);return true;}catch{return false;}
@@ -107,17 +121,34 @@ async function hide(file,platform=process.platform){
  try{await new Promise(resolve=>require('node:child_process').execFile(path.join(process.env.SystemRoot||'C:\\Windows','System32','attrib.exe'),['+H',file],{windowsHide:true,timeout:5000},()=>resolve()));}catch{}
 }
 // Writes our lock files next to the document. Files that already exist are never
-// touched (except stale ones of ours, removed first). Failures are reported, never thrown.
+// touched (except stale ones of ours, removed first). A GVfs mount can return EEXIST
+// for a lock it cannot list or read while its earlier unlink is still settling; retry,
+// then take it over only when it still cannot be attributed to a live or foreign owner.
 // Like LibreOffice, the Office "~$" owner file is written only where Microsoft Office runs (Windows, macOS);
 // elsewhere it would only clutter shared folders. Detection always checks it.
-async function acquire(filename,me,{stale=[],log=()=>{},now=new Date(),platform=process.platform}={}){
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function acquire(filename,me,{stale=[],log=()=>{},now=new Date(),platform=process.platform,retries=4,backoff=100,inspect:inspectLock=inspect}={}){
  const held=[];
  for(const file of stale)try{await fs.unlink(file);}catch(error){if(error?.code!=='ENOENT')log('lock-stale-remove');}
  const dir=path.dirname(filename);
  const files=[[path.join(dir,libreLockName(filename)),Buffer.from(buildLibreLock({name:me.name,user:me.user,host:me.host,now}),'utf8')],...(['win32','darwin'].includes(platform)?[[path.join(dir,officeOwnerName(filename)),buildOwnerFile(me.name)]]:[])];
  for(const [file,content] of files){
-  try{await fs.writeFile(file,content,{flag:'wx',mode:0o644});held.push({file,content});await hide(file,platform);}
-  catch(error){log(error?.code==='EEXIST'?'lock-exists':'lock-write');}
+  let created=false;
+  for(let attempt=0;attempt<=retries;attempt++){
+   try{await fs.writeFile(file,content,{flag:'wx',mode:0o644});held.push({file,content});await hide(file,platform);created=true;break;}
+   catch(error){
+    if(error?.code!=='EEXIST'){log('lock-write');break;}
+    const found=await inspectLock(filename,me);
+    if(found.locked){log('lock-exists');break;}
+    if(found.stale.length){
+     await Promise.all(found.stale.map(item=>fs.unlink(item).catch(()=>{})));
+     log('lock-stale-remove');
+    }
+    if(attempt<retries)await delay(backoff*(2**attempt));
+    else await fs.unlink(file).catch(()=>{});
+   }
+  }
+  if(!created&&files.length===1)log('lock-exists');
  }
  return {filename,held};
 }
@@ -145,4 +176,4 @@ async function isOriginal(current,target){
  if(path.resolve(original)===path.resolve(target))return true;
  try{const [a,b]=await Promise.all([fs.stat(original),fs.stat(target)]);return a.ino!==0&&a.ino===b.ino&&a.dev===b.dev;}catch{return false;}
 }
-module.exports={officeOwnerNames,officeOwnerName,libreLockName,parseOwnerFile,buildOwnerFile,parseLibreLock,buildLibreLock,decide,inspect,writable,acquire,release,releaseSync,identity,isOriginal,processAlive,MARK};
+module.exports={officeOwnerNames,officeOwnerName,libreLockName,parseOwnerFile,buildOwnerFile,parseLibreLock,buildLibreLock,decide,inspect,writable,acquire,release,releaseSync,identity,isOriginal,processAlive,isGvfsPath,MARK};

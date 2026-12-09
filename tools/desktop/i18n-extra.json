@@ -197,7 +197,8 @@
     "opHideDetails": "Hide details",
     "opClose": "Close",
     "openDamaged": "ElixirOffice can't open this file because its contents are damaged or it is not a real document file.",
-    "saveAsPdfPrinter": "Save as PDF"
+    "saveAsPdfPrinter": "Save as PDF",
+    "keepReadyInBackground": "Keep ElixirOffice ready in the background after the last window is closed"
   },
   "fr": {
     "privacy": "Les documents restent sur cet ordinateur",
@@ -396,7 +397,8 @@
     "opHideDetails": "Masquer les détails",
     "opClose": "Fermer",
     "openDamaged": "ElixirOffice ne peut pas ouvrir ce fichier car son contenu est endommagé ou il ne s'agit pas d'un véritable fichier de document.",
-    "saveAsPdfPrinter": "Enregistrer en PDF"
+    "saveAsPdfPrinter": "Enregistrer en PDF",
+    "keepReadyInBackground": "Garder ElixirOffice prêt en arrière-plan après la fermeture de la dernière fenêtre"
   },
   "de": {
     "privacy": "Dokumente bleiben auf diesem Computer",
@@ -591,7 +593,8 @@
     "opHideDetails": "Details ausblenden",
     "opClose": "Schließen",
     "openDamaged": "ElixirOffice kann diese Datei nicht öffnen, da ihr Inhalt beschädigt ist oder es keine echte Dokumentdatei ist.",
-    "saveAsPdfPrinter": "Als PDF speichern"
+    "saveAsPdfPrinter": "Als PDF speichern",
+    "keepReadyInBackground": "ElixirOffice nach dem Schließen des letzten Fensters im Hintergrund bereithalten"
   },
   "es": {
     "privacy": "Los documentos permanecen en este equipo",
@@ -786,7 +789,8 @@
     "opHideDetails": "Ocultar detalles",
     "opClose": "Cerrar",
     "openDamaged": "ElixirOffice no puede abrir este archivo porque su contenido está dañado o no es un archivo de documento real.",
-    "saveAsPdfPrinter": "Guardar como PDF"
+    "saveAsPdfPrinter": "Guardar como PDF",
+    "keepReadyInBackground": "Mantener ElixirOffice listo en segundo plano tras cerrar la última ventana"
   },
   "it": {
     "privacy": "I documenti restano su questo computer",
@@ -981,7 +985,8 @@
     "opHideDetails": "Nascondi dettagli",
     "opClose": "Chiudi",
     "openDamaged": "ElixirOffice non può aprire questo file perché il suo contenuto è danneggiato o non è un vero file di documento.",
-    "saveAsPdfPrinter": "Salva come PDF"
+    "saveAsPdfPrinter": "Salva come PDF",
+    "keepReadyInBackground": "Mantieni ElixirOffice pronto in background dopo la chiusura dell'ultima finestra"
   },
   "pt": {
     "privacy": "Os documentos ficam neste computador",
@@ -1176,7 +1181,8 @@
     "opHideDetails": "Ocultar detalhes",
     "opClose": "Fechar",
     "openDamaged": "O ElixirOffice não pode abrir este ficheiro porque o seu conteúdo está danificado ou não é um verdadeiro ficheiro de documento.",
-    "saveAsPdfPrinter": "Guardar como PDF"
+    "saveAsPdfPrinter": "Guardar como PDF",
+    "keepReadyInBackground": "Manter o ElixirOffice pronto em segundo plano após fechar a última janela"
   },
   "pt-pt": {
     "privacy": "Os documentos ficam neste computador",
@@ -1371,7 +1377,8 @@
     "opHideDetails": "Ocultar detalhes",
     "opClose": "Fechar",
     "openDamaged": "O ElixirOffice não pode abrir este ficheiro porque o seu conteúdo está danificado ou não é um verdadeiro ficheiro de documento.",
-    "saveAsPdfPrinter": "Guardar como PDF"
+    "saveAsPdfPrinter": "Guardar como PDF",
+    "keepReadyInBackground": "Manter o ElixirOffice pronto em segundo plano após fechar a última janela"
   },
   "nl": {
     "privacy": "Documenten blijven op deze computer",
@@ -1566,7 +1573,8 @@
     "opHideDetails": "Details verbergen",
     "opClose": "Sluiten",
     "openDamaged": "ElixirOffice kan dit bestand niet openen omdat de inhoud beschadigd is of het geen echt documentbestand is.",
-    "saveAsPdfPrinter": "Opslaan als PDF"
+    "saveAsPdfPrinter": "Opslaan als PDF",
+    "keepReadyInBackground": "ElixirOffice op de achtergrond gereedhouden na het sluiten van het laatste venster"
   },
   "pl": {
     "privacy": "Dokumenty pozostają na tym komputerze",
@@ -1761,7 +1769,8 @@
     "opHideDetails": "Ukryj szczegóły",
     "opClose": "Zamknij",
     "openDamaged": "ElixirOffice nie może otworzyć tego pliku, ponieważ jego zawartość jest uszkodzona lub nie jest to prawdziwy plik dokumentu.",
-    "saveAsPdfPrinter": "Zapisz jako PDF"
+    "saveAsPdfPrinter": "Zapisz jako PDF",
+    "keepReadyInBackground": "Utrzymuj ElixirOffice gotowe w tle po zamknięciu ostatniego okna"
   },
   "ru": {
     "privacy": "Документы остаются на этом компьютере",
@@ -1956,7 +1965,8 @@
     "opHideDetails": "Скрыть подробности",
     "opClose": "Закрыть",
     "openDamaged": "ElixirOffice не может открыть этот файл: его содержимое повреждено или это не настоящий файл документа.",
-    "saveAsPdfPrinter": "Сохранить как PDF"
+    "saveAsPdfPrinter": "Сохранить как PDF",
+    "keepReadyInBackground": "Держать ElixirOffice наготове в фоне после закрытия последнего окна"
   },
   "ja": {
     "privacy": "文書はこのコンピューターに保存されます",
@@ -2129,7 +2139,7 @@
     "exportTitle": "Export a copy",
     "exportButton": "Export",
     "exportNote": "The document stays open on its original file.",
-    "miniToolbarContext": "Show the Mini Toolbar on right-click",
+    "miniToolbarContext": "右クリック時にミニ ツール バーを表示する",
     "opExported": "Exported: {name}",
     "linkMissing": "ファイルが存在しないか、アクセスできません。",
     "linkDenied": "リンクからプログラム、スクリプト、インストーラーを開くことはできません。",
@@ -2151,7 +2161,8 @@
     "opHideDetails": "詳細を非表示",
     "opClose": "閉じる",
     "openDamaged": "このファイルは内容が破損しているか、実際のドキュメントファイルではないため、ElixirOffice で開くことができません。",
-    "saveAsPdfPrinter": "PDFとして保存"
+    "saveAsPdfPrinter": "PDFとして保存",
+    "keepReadyInBackground": "最後のウィンドウを閉じた後も ElixirOffice をバックグラウンドで待機させる"
   },
   "zh": {
     "privacy": "文档保留在此计算机上",
@@ -2346,7 +2357,8 @@
     "opHideDetails": "隐藏详细信息",
     "opClose": "关闭",
     "openDamaged": "ElixirOffice 无法打开此文件，因为其内容已损坏或它不是真正的文档文件。",
-    "saveAsPdfPrinter": "另存为 PDF"
+    "saveAsPdfPrinter": "另存为 PDF",
+    "keepReadyInBackground": "关闭最后一个窗口后在后台保持 ElixirOffice 就绪"
   },
   "zh-tw": {
     "privacy": "文件保留在此電腦上",
@@ -2544,7 +2556,8 @@
     "opHideDetails": "隱藏詳細資訊",
     "opClose": "關閉",
     "openDamaged": "ElixirOffice 無法開啟此檔案，因為其內容已損毀，或它不是真正的文件檔案。",
-    "saveAsPdfPrinter": "另存為 PDF"
+    "saveAsPdfPrinter": "另存為 PDF",
+    "keepReadyInBackground": "關閉最後一個視窗後在背景保持 ElixirOffice 就緒"
   },
   "ar": {
     "privacy": "تبقى المستندات على هذا الكمبيوتر",
@@ -2742,7 +2755,8 @@
     "opHideDetails": "إخفاء التفاصيل",
     "opClose": "إغلاق",
     "openDamaged": "لا يمكن لـ ElixirOffice فتح هذا الملف لأن محتواه تالف أو لأنه ليس ملف مستند حقيقيًا.",
-    "saveAsPdfPrinter": "حفظ بتنسيق PDF"
+    "saveAsPdfPrinter": "حفظ بتنسيق PDF",
+    "keepReadyInBackground": "إبقاء ElixirOffice جاهزًا في الخلفية بعد إغلاق النافذة الأخيرة"
   },
   "az": {
     "privacy": "Sənədlər bu kompüterdə qalır",
@@ -2940,7 +2954,8 @@
     "opHideDetails": "Detalları gizlə",
     "opClose": "Bağla",
     "openDamaged": "ElixirOffice bu faylı aça bilmir, çünki onun məzmunu zədələnib və ya bu, əsl sənəd faylı deyil.",
-    "saveAsPdfPrinter": "PDF kimi saxla"
+    "saveAsPdfPrinter": "PDF kimi saxla",
+    "keepReadyInBackground": "Son pəncərə bağlandıqdan sonra ElixirOffice-i arxa planda hazır saxla"
   },
   "be": {
     "privacy": "Дакументы застаюцца на гэтым камп’ютары",
@@ -3138,7 +3153,8 @@
     "opHideDetails": "Схаваць падрабязнасці",
     "opClose": "Закрыць",
     "openDamaged": "ElixirOffice не можа адкрыць гэты файл, бо яго змесціва пашкоджана або гэта не сапраўдны файл дакумента.",
-    "saveAsPdfPrinter": "Захаваць як PDF"
+    "saveAsPdfPrinter": "Захаваць як PDF",
+    "keepReadyInBackground": "Трымаць ElixirOffice напагатове ў фоне пасля закрыцця апошняга акна"
   },
   "bg": {
     "privacy": "Документите остават на този компютър",
@@ -3339,7 +3355,8 @@
     "opHideDetails": "Скрий подробности",
     "opClose": "Затвори",
     "openDamaged": "ElixirOffice не може да отвори този файл, защото съдържанието му е повредено или защото той не е истински файл за документи.",
-    "saveAsPdfPrinter": "Запазване като PDF"
+    "saveAsPdfPrinter": "Запазване като PDF",
+    "keepReadyInBackground": "Поддържане на ElixirOffice готовност на заден план след затваряне на последния прозорец"
   },
   "ca": {
     "privacy": "Els documents romanen en aquest ordinador",
@@ -3537,7 +3554,8 @@
     "opHideDetails": "Amaga els detalls",
     "opClose": "Tanca",
     "openDamaged": "ElixirOffice no pot obrir aquest fitxer perquè el seu contingut està malmès o no és un fitxer de document real.",
-    "saveAsPdfPrinter": "Desa com a PDF"
+    "saveAsPdfPrinter": "Desa com a PDF",
+    "keepReadyInBackground": "Mantén ElixirOffice a punt en segon pla després de tancar l'última finestra"
   },
   "cs": {
     "privacy": "Dokumenty zůstávají v tomto počítači",
@@ -3735,7 +3753,8 @@
     "opHideDetails": "Skrýt podrobnosti",
     "opClose": "Zavřít",
     "openDamaged": "ElixirOffice nemůže tento soubor otevřít, protože jeho obsah je poškozený nebo nejde o skutečný soubor dokumentu.",
-    "saveAsPdfPrinter": "Uložit jako PDF"
+    "saveAsPdfPrinter": "Uložit jako PDF",
+    "keepReadyInBackground": "Ponechat ElixirOffice připravené na pozadí po zavření posledního okna"
   },
   "da": {
     "privacy": "Dokumenter bliver på denne computer",
@@ -3933,7 +3952,8 @@
     "opHideDetails": "Skjul detaljer",
     "opClose": "Luk",
     "openDamaged": "ElixirOffice kan ikke åbne denne fil, fordi dens indhold er beskadiget, eller fordi den ikke er en ægte dokumentfil.",
-    "saveAsPdfPrinter": "Gem som PDF"
+    "saveAsPdfPrinter": "Gem som PDF",
+    "keepReadyInBackground": "Hold ElixirOffice klar i baggrunden efter det sidste vindue lukkes"
   },
   "el": {
     "privacy": "Τα έγγραφα παραμένουν σε αυτόν τον υπολογιστή",
@@ -4131,7 +4151,8 @@
     "opHideDetails": "Απόκρυψη λεπτομερειών",
     "opClose": "Κλείσιμο",
     "openDamaged": "Το ElixirOffice δεν μπορεί να ανοίξει αυτό το αρχείο επειδή το περιεχόμενό του είναι κατεστραμμένο ή δεν είναι πραγματικό αρχείο εγγράφου.",
-    "saveAsPdfPrinter": "Αποθήκευση ως PDF"
+    "saveAsPdfPrinter": "Αποθήκευση ως PDF",
+    "keepReadyInBackground": "Διατήρηση του ElixirOffice έτοιμου στο παρασκήνιο μετά το κλείσιμο του τελευταίου παραθύρου"
   },
   "eu": {
     "privacy": "Dokumentuak ordenagailu honetan geratzen dira",
@@ -4329,7 +4350,8 @@
     "opHideDetails": "Ezkutatu xehetasunak",
     "opClose": "Itxi",
     "openDamaged": "ElixirOffice-k ezin du fitxategi hau ireki, bere edukia hondatuta dagoelako edo benetako dokumentu-fitxategi bat ez delako.",
-    "saveAsPdfPrinter": "Gorde PDF gisa"
+    "saveAsPdfPrinter": "Gorde PDF gisa",
+    "keepReadyInBackground": "Mantendu ElixirOffice prestu bigarren planoan azken leihoa itxi ondoren"
   },
   "fi": {
     "privacy": "Asiakirjat pysyvät tällä tietokoneella",
@@ -4529,7 +4551,8 @@
     "opHideDetails": "Piilota tiedot",
     "opClose": "Sulje",
     "openDamaged": "ElixirOffice ei voi avata tätä tiedostoa, koska sen sisältö on vaurioitunut tai se ei ole aito dokumenttitiedosto.",
-    "saveAsPdfPrinter": "Tallenna PDF-muodossa"
+    "saveAsPdfPrinter": "Tallenna PDF-muodossa",
+    "keepReadyInBackground": "Pidä ElixirOffice valmiina taustalla viimeisen ikkunan sulkemisen jälkeen"
   },
   "gl": {
     "privacy": "Os documentos quedan neste ordenador",
@@ -4727,7 +4750,8 @@
     "opHideDetails": "Ocultar detalles",
     "opClose": "Pechar",
     "openDamaged": "ElixirOffice non pode abrir este ficheiro porque o seu contido está danificado ou non é un ficheiro de documento real.",
-    "saveAsPdfPrinter": "Gardar como PDF"
+    "saveAsPdfPrinter": "Gardar como PDF",
+    "keepReadyInBackground": "Manter ElixirOffice preparado en segundo plano despois de pechar a última xanela"
   },
   "he": {
     "privacy": "המסמכים נשארים במחשב זה",
@@ -4925,7 +4949,8 @@
     "opHideDetails": "הסתר פרטים",
     "opClose": "סגור",
     "openDamaged": "ElixirOffice אינו יכול לפתוח קובץ זה מכיוון שתוכנו פגום או שאינו קובץ מסמך אמיתי.",
-    "saveAsPdfPrinter": "שמירה כ-PDF"
+    "saveAsPdfPrinter": "שמירה כ-PDF",
+    "keepReadyInBackground": "השאר את ElixirOffice מוכן ברקע לאחר סגירת החלון האחרון"
   },
   "hu": {
     "privacy": "A dokumentumok ezen a számítógépen maradnak",
@@ -5123,7 +5148,8 @@
     "opHideDetails": "Részletek elrejtése",
     "opClose": "Bezárás",
     "openDamaged": "Az ElixirOffice nem tudja megnyitni ezt a fájlt, mert a tartalma sérült, vagy mert nem valódi dokumentumfájl.",
-    "saveAsPdfPrinter": "Mentés PDF-ként"
+    "saveAsPdfPrinter": "Mentés PDF-ként",
+    "keepReadyInBackground": "ElixirOffice tartsa készen a háttérben az utolsó ablak bezárása után"
   },
   "hy": {
     "privacy": "Փաստաթղթերը մնում են այս համակարգչում",
@@ -5321,7 +5347,8 @@
     "opHideDetails": "Թաքցնել подробности",
     "opClose": "Փակել",
     "openDamaged": "ElixirOffice-ը չի կարող բացել այս ֆայլը, քանի որ դրա բովանդակությունը վնասված է կամ այն իսկական փաստաթղթի ֆայլ չէ։",
-    "saveAsPdfPrinter": "Պահպանել որպես PDF"
+    "saveAsPdfPrinter": "Պահպանել որպես PDF",
+    "keepReadyInBackground": "Պահել ElixirOffice-ը պատրաստ հետին պլանում վերջին պատուհանի փակվելուց հետո"
   },
   "id": {
     "privacy": "Dokumen tetap berada di komputer ini",
@@ -5519,7 +5546,8 @@
     "opHideDetails": "Sembunyikan detail",
     "opClose": "Tutup",
     "openDamaged": "ElixirOffice tidak dapat membuka berkas ini karena isinya rusak atau bukan berkas dokumen yang sebenarnya.",
-    "saveAsPdfPrinter": "Simpan sebagai PDF"
+    "saveAsPdfPrinter": "Simpan sebagai PDF",
+    "keepReadyInBackground": "Siapkan ElixirOffice di latar belakang setelah jendela terakhir ditutup"
   },
   "ko": {
     "privacy": "문서는 이 컴퓨터에 보관됩니다",
@@ -5717,7 +5745,8 @@
     "opHideDetails": "세부 정보 숨기기",
     "opClose": "닫기",
     "openDamaged": "ElixirOffice에서는 내용이 손상되었거나 실제 문서 파일이 아니기 때문에 이 파일을 열 수 없습니다.",
-    "saveAsPdfPrinter": "PDF로 저장"
+    "saveAsPdfPrinter": "PDF로 저장",
+    "keepReadyInBackground": "마지막 창을 닫은 후에도 ElixirOffice를 백그라운드에서 대기 상태로 유지"
   },
   "lo": {
     "privacy": "ເອກະສານຢູ່ໃນຄອມພິວເຕີນີ້",
@@ -5915,7 +5944,8 @@
     "opHideDetails": "ซ่อนรายละเอียด",
     "opClose": "ປິດ",
     "openDamaged": "ElixirOffice ບໍ່ສາມາດເປີດໄຟລ໌ນີ້ໄດ້ ເພາະວ່າເນື້ອຫາຂອງມັນເສຍຫາຍ ຫຼື ບໍ່ແມ່ນໄຟລ໌ເອກະສານທີ່ແທ້ຈິງ.",
-    "saveAsPdfPrinter": "ບັນทึกเป็น PDF"
+    "saveAsPdfPrinter": "ບັນทึกเป็น PDF",
+    "keepReadyInBackground": "ຮັກສາ ElixirOffice ໃຫ້ພ້ອມໃນພື້ນຫຼັງຫຼັງປິດປ່ອງຢ້ຽວສຸດທ້າຍ"
   },
   "lv": {
     "privacy": "Dokumenti paliek šajā datorā",
@@ -6113,7 +6143,8 @@
     "opHideDetails": "Slēpt detalizētu informāciju",
     "opClose": "Aizvērt",
     "openDamaged": "ElixirOffice nevar atvērt šo failu, jo tā saturs ir bojāts vai tas nav īsts dokumenta fails.",
-    "saveAsPdfPrinter": "Saglabāt kā PDF"
+    "saveAsPdfPrinter": "Saglabāt kā PDF",
+    "keepReadyInBackground": "Pēc pēdējā loga aizvēršanas turēt ElixirOffice fonā gatavu"
   },
   "ms": {
     "privacy": "Dokumen kekal pada komputer ini",
@@ -6311,7 +6342,8 @@
     "opHideDetails": "Sembunyikan butiran",
     "opClose": "Tutup",
     "openDamaged": "ElixirOffice tidak boleh membuka fail ini kerana kandungannya rosak atau ia bukan fail dokumen sebenar.",
-    "saveAsPdfPrinter": "Simpan sebagai PDF"
+    "saveAsPdfPrinter": "Simpan sebagai PDF",
+    "keepReadyInBackground": "Kekalkan ElixirOffice sedia di latar belakang selepas tetingkap terakhir ditutup"
   },
   "no": {
     "privacy": "Dokumenter blir på denne datamaskinen",
@@ -6520,7 +6552,8 @@
     "opHideDetails": "Skjul detaljer",
     "opClose": "Lukk",
     "openDamaged": "ElixirOffice kan ikke åpne denne filen fordi innholdet er skadet, eller fordi den ikke er en ekte dokumentfil.",
-    "saveAsPdfPrinter": "Lagre som PDF"
+    "saveAsPdfPrinter": "Lagre som PDF",
+    "keepReadyInBackground": "Behold ElixirOffice klar i bakgrunnen etter at det siste vinduet er lukket"
   },
   "ro": {
     "privacy": "Documentele rămân pe acest computer",
@@ -6718,7 +6751,8 @@
     "opHideDetails": "Ascunde detalii",
     "opClose": "Închide",
     "openDamaged": "ElixirOffice nu poate deschide acest fișier deoarece conținutul său este deteriorat sau nu este un fișier de document real.",
-    "saveAsPdfPrinter": "Salvează ca PDF"
+    "saveAsPdfPrinter": "Salvează ca PDF",
+    "keepReadyInBackground": "Păstrează ElixirOffice pregătit în fundal după închiderea ultimei ferestre"
   },
   "si": {
     "privacy": "ලේඛන මෙම පරිගණකයේ රැඳේ",
@@ -6916,7 +6950,8 @@
     "opHideDetails": "details cooperative",
     "opClose": "වසන්න",
     "openDamaged": "ElixirOffice මෙම ගොනුව විවෘත කළ නොහැක්කේ එහි අන්තර්ගතය හානි වී ඇති බැවින් හෝ එය සැබෑ ලේඛන ගොනුවක් නොවන බැවිනි.",
-    "saveAsPdfPrinter": "PDFとして保存"
+    "saveAsPdfPrinter": "PDFとして保存",
+    "keepReadyInBackground": "අවසාන කවුළුව වසූ පසු ElixirOffice පසුබිමේ සූදානම්ව තබා ගන්න"
   },
   "sk": {
     "privacy": "Dokumenty zostávajú v tomto počítači",
@@ -7114,7 +7149,8 @@
     "opHideDetails": "Skryť podrobnosti",
     "opClose": "Zavrieť",
     "openDamaged": "ElixirOffice nemôže otvoriť tento súbor, pretože jeho obsah je poškodený alebo nejde o skutočný súbor dokumentu.",
-    "saveAsPdfPrinter": "Uložiť ako PDF"
+    "saveAsPdfPrinter": "Uložiť ako PDF",
+    "keepReadyInBackground": "Po zatvorení posledného okna nechajte ElixirOffice pripravené na pozadí"
   },
   "sl": {
     "privacy": "Dokumenti ostanejo v tem računalniku",
@@ -7316,7 +7352,8 @@
     "opHideDetails": "Skrij podrobnosti",
     "opClose": "Zapri",
     "openDamaged": "ElixirOffice ne more odpreti te datoteke, ker je njena vsebina poškodovana ali ker ni prava datoteka dokumenta.",
-    "saveAsPdfPrinter": "Shrani kot PDF"
+    "saveAsPdfPrinter": "Shrani kot PDF",
+    "keepReadyInBackground": "Po zaprtju zadnjega okna naj ElixirOffice ostane pripravljen v ozadju"
   },
   "sq": {
     "privacy": "Dokumentet mbeten në këtë kompjuter",
@@ -7514,7 +7551,8 @@
     "opHideDetails": "Fshih detajet",
     "opClose": "Mbyll",
     "openDamaged": "ElixirOffice nuk mund ta hapë këtë skedar sepse përmbajtja e tij është e dëmtuar ose nuk është skedar i vërtetë dokumenti.",
-    "saveAsPdfPrinter": "Ruaj si PDF"
+    "saveAsPdfPrinter": "Ruaj si PDF",
+    "keepReadyInBackground": "Mbaj ElixirOffice gati në sfond pas mbylljes së dritares së fundit"
   },
   "sr": {
     "privacy": "Dokumenti ostaju na ovom računaru",
@@ -7712,7 +7750,8 @@
     "opHideDetails": "Sakrij detalje",
     "opClose": "Zatvori",
     "openDamaged": "ElixirOffice не може да отвори ову датотеку јер је њен садржај оштећен или није права датотека документа.",
-    "saveAsPdfPrinter": "Sačuvaj kao PDF"
+    "saveAsPdfPrinter": "Sačuvaj kao PDF",
+    "keepReadyInBackground": "Задржите ElixirOffice спреман у позадини након затварања последњег прозора"
   },
   "sr-cyrl": {
     "privacy": "Документи остају на овом рачунару",
@@ -7910,7 +7949,8 @@
     "opHideDetails": "Сакриј детаље",
     "opClose": "Затвори",
     "openDamaged": "ElixirOffice не може да отвори ову датотеку јер је њен садржај оштећен или није права датотека документа.",
-    "saveAsPdfPrinter": "Сачувај као PDF"
+    "saveAsPdfPrinter": "Сачувај као PDF",
+    "keepReadyInBackground": "Задржите ElixirOffice спреман у позадини након затварања последњег прозора"
   },
   "sv": {
     "privacy": "Dokument stannar på den här datorn",
@@ -8108,7 +8148,8 @@
     "opHideDetails": "Dölj detaljer",
     "opClose": "Stäng",
     "openDamaged": "ElixirOffice kan inte öppna den här filen eftersom innehållet är skadat eller eftersom den inte är en äkta dokumentfil.",
-    "saveAsPdfPrinter": "Spara som PDF"
+    "saveAsPdfPrinter": "Spara som PDF",
+    "keepReadyInBackground": "Håll ElixirOffice redo i bakgrunden efter att det sista fönstret har stängts"
   },
   "tr": {
     "privacy": "Belgeler bu bilgisayarda kalır",
@@ -8306,7 +8347,8 @@
     "opHideDetails": "Ayrıntıları gizle",
     "opClose": "Kapat",
     "openDamaged": "ElixirOffice bu dosyayı açamıyor çünkü içeriği bozuk ya da gerçek bir belge dosyası değil.",
-    "saveAsPdfPrinter": "PDF olarak kaydet"
+    "saveAsPdfPrinter": "PDF olarak kaydet",
+    "keepReadyInBackground": "Son pencere kapatıldıktan sonra ElixirOffice'i arka planda hazır tut"
   },
   "uk": {
     "privacy": "Документи залишаються на цьому комп’ютері",
@@ -8504,7 +8546,8 @@
     "opHideDetails": "Приховати подробиці",
     "opClose": "Закрити",
     "openDamaged": "ElixirOffice не може відкрити цей файл, оскільки його вміст пошкоджений або це не справжній файл документа.",
-    "saveAsPdfPrinter": "Зберегти як PDF"
+    "saveAsPdfPrinter": "Зберегти як PDF",
+    "keepReadyInBackground": "Тримайте ElixirOffice наготові у фонові після закриття останнього вікна"
   },
   "ur": {
     "privacy": "دستاویزات اس کمپیوٹر پر رہتی ہیں",
@@ -8702,7 +8745,8 @@
     "opHideDetails": "تفصیلات چھپائیں",
     "opClose": "بند کریں",
     "openDamaged": "ElixirOffice اس فائل کو نہیں کھول سکتا کیونکہ اس کا مواد خراب ہے یا یہ کوئی حقیقی دستاویز فائل نہیں ہے۔",
-    "saveAsPdfPrinter": "PDF کے طور پر محفوظ کریں"
+    "saveAsPdfPrinter": "PDF کے طور پر محفوظ کریں",
+    "keepReadyInBackground": "آخری ونڈو بند ہونے کے بعد ElixirOffice کو پس منظر میں تیار رکھیں"
   },
   "vi": {
     "privacy": "Tài liệu ở lại trên máy tính này",
@@ -8905,6 +8949,7 @@
     "opHideDetails": "Ẩn chi tiết",
     "opClose": "Đóng",
     "openDamaged": "ElixirOffice không thể mở tệp này vì nội dung của tệp bị hỏng hoặc tệp không phải là tệp tài liệu thực sự.",
-    "saveAsPdfPrinter": "Lưu dưới dạng PDF"
+    "saveAsPdfPrinter": "Lưu dưới dạng PDF",
+    "keepReadyInBackground": "Giữ ElixirOffice sẵn sàng ở nền sau khi đóng cửa sổ cuối cùng"
   }
 }

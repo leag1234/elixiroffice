@@ -2,7 +2,6 @@
 
 import os
 import re
-import resource
 import shutil
 import signal
 import subprocess
@@ -11,7 +10,7 @@ import time
 import uuid
 import xml.sax.saxutils as sx
 
-from . import limits, manifest, preflight
+from . import fonts, limits, manifest, preflight
 from .errors import EngineError
 
 X2T = os.environ.get("DOCENGINE_X2T", "/opt/docengine/server/FileConverter/bin/x2t")
@@ -105,29 +104,37 @@ def _preexec(memory_mb):
     return apply
 
 
-def _run_x2t(input_path, output_path, fmt_from_code, fmt_to_code, timeout_s, memory_mb, extra=None):
+def _run_x2t(input_path, output_path, fmt_from_code, fmt_to_code, timeout_s, memory_mb, extra=None, return_usage=False):
     job_dir = tempfile.mkdtemp(prefix="docengine-job-", dir=os.environ.get("DOCENGINE_TMP") or None)
     try:
         task = os.path.join(job_dir, "task.xml")
         with open(task, "w", encoding="utf-8") as fh:
             fh.write(_task_xml(input_path, output_path, fmt_from_code, fmt_to_code, job_dir, extra))
-        proc = subprocess.Popen(
-            [X2T, task],
-            cwd=job_dir,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            preexec_fn=_preexec(memory_mb),
-        )
-        try:
-            out, _ = proc.communicate(timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            proc.wait()
-            raise EngineError("conversion_timeout", "x2t exceeded %ds" % timeout_s,
-                              x2t_code=-2, retryable=False)
-        rc = proc.returncode
+        output_log = os.path.join(job_dir, "x2t.log")
+        with open(output_log, "wb") as output_file:
+            proc = subprocess.Popen(
+                [X2T, task],
+                cwd=job_dir,
+                stdout=output_file, stderr=subprocess.STDOUT,
+                preexec_fn=_preexec(memory_mb),
+            )
+            deadline = time.monotonic() + timeout_s
+            while True:
+                waited, status, usage = os.wait4(proc.pid, os.WNOHANG)
+                if waited == proc.pid:
+                    break
+                if time.monotonic() >= deadline:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    _, _, usage = os.wait4(proc.pid, 0)
+                    raise EngineError("conversion_timeout", "x2t exceeded %ds" % timeout_s,
+                                      x2t_code=-2, retryable=False)
+                time.sleep(0.02)
+            with open(output_log, "rb") as output_file:
+                out = output_file.read()
+        rc = os.waitstatus_to_exitcode(status)
         if rc != 0 or not os.path.isfile(output_path):
             if rc == -9:
                 raise EngineError("limit_exceeded", "x2t killed (memory limit)",
@@ -140,6 +147,8 @@ def _run_x2t(input_path, output_path, fmt_from_code, fmt_to_code, timeout_s, mem
                                   x2t_code=rc, retryable=False)
             raise EngineError("internal_error", "x2t failed (rc=%d): %s" % (rc, out.decode("utf-8", "replace")[-400:]),
                               x2t_code=rc, retryable=(rc < 0))
+        if return_usage:
+            return rc, usage
         return rc
     finally:
         shutil.rmtree(job_dir, ignore_errors=True)
@@ -179,8 +188,14 @@ def _validate_options(options):
         if t not in TARGETS:
             raise EngineError("bad_request", "unknown target: %s" % t)
     opts["targets"] = targets
-    opts["dpi"] = dpi
-    opts["width_px"] = width_px
+    for key in ("dpi", "width_px"):
+        if opts.get(key) is not None and not isinstance(opts[key], (int, float)):
+            try:
+                opts[key] = int(opts[key])
+            except (TypeError, ValueError):
+                raise EngineError("bad_request", "%s must be an integer" % key)
+    dpi = opts.get("dpi")
+    width_px = opts.get("width_px")
     recalc_mode = opts.get("recalc")
     if recalc_mode is not None and recalc_mode not in ("full", "auto", "none"):
         raise EngineError("bad_request", "recalc must be full, auto or none")
@@ -286,22 +301,32 @@ def convert(input_path, output_dir, options=None, trusted_input=False, trusted_o
     work_out = tempfile.mkdtemp(prefix="docengine-out-", dir=os.environ.get("DOCENGINE_TMP") or None)
     outputs = []
     pdf_path = None
+    font_report = fonts.report(input_path, src_fmt, None)
+    peak_rss_mb = 0.0
     try:
         # PDF (or native normalization target) via x2t
         if "pdf" in targets or "png" in targets:
             t0 = time.time()
             pdf_tmp = os.path.join(work_out, base + ".pdf")
-            rc = _run_x2t(input_path, pdf_tmp, src_fmt_code, PDF_FORMAT, timeout_s, lim["job_memory_mb"], extra)
+            _, usage = _run_x2t(input_path, pdf_tmp, src_fmt_code, PDF_FORMAT,
+                                timeout_s, lim["job_memory_mb"], extra, return_usage=True)
+            peak_rss_mb = max(peak_rss_mb, usage.ru_maxrss / 1024.0)
             timings["pdf"] = int((time.time() - t0) * 1000)
-            pdf_path = os.path.join(output_dir, base + ".pdf")
-            shutil.copyfile(pdf_tmp, pdf_path)
-            outputs.append({"kind": "pdf", "path": os.path.basename(pdf_path),
-                            "bytes": os.path.getsize(pdf_path),
-                            "sha256": manifest.sha256_file(pdf_path)})
+            if "pdf" in targets:
+                pdf_path = os.path.join(output_dir, base + ".pdf")
+                shutil.copyfile(pdf_tmp, pdf_path)
+                font_report = fonts.report(input_path, src_fmt, pdf_path)
+                outputs.append({"kind": "pdf", "path": os.path.basename(pdf_path),
+                                "bytes": os.path.getsize(pdf_path),
+                                "sha256": manifest.sha256_file(pdf_path)})
+            else:
+                pdf_path = pdf_tmp
         if "xlsx" in targets and src_fmt in SPREADSHEET_FORMATS:
             t0 = time.time()
             xlsx_tmp = os.path.join(work_out, base + ".xlsx")
-            rc = _run_x2t(input_path, xlsx_tmp, src_fmt_code, FORMATS["xlsx"], timeout_s, lim["job_memory_mb"], extra)
+            _, usage = _run_x2t(input_path, xlsx_tmp, src_fmt_code, FORMATS["xlsx"],
+                                timeout_s, lim["job_memory_mb"], extra, return_usage=True)
+            peak_rss_mb = max(peak_rss_mb, usage.ru_maxrss / 1024.0)
             timings["layout"] = int((time.time() - t0) * 1000)
             xlsx_out = os.path.join(output_dir, base + ".xlsx")
             shutil.copyfile(xlsx_tmp, xlsx_out)
@@ -315,7 +340,9 @@ def convert(input_path, output_dir, options=None, trusted_input=False, trusted_o
             if t in ("docx", "pptx") and t != src_fmt:
                 t0 = time.time()
                 tmp = os.path.join(work_out, base + "." + t)
-                _run_x2t(input_path, tmp, src_fmt_code, FORMATS[t], timeout_s, lim["job_memory_mb"], extra)
+                _, usage = _run_x2t(input_path, tmp, src_fmt_code, FORMATS[t],
+                                    timeout_s, lim["job_memory_mb"], extra, return_usage=True)
+                peak_rss_mb = max(peak_rss_mb, usage.ru_maxrss / 1024.0)
                 timings["layout"] += int((time.time() - t0) * 1000)
                 out = os.path.join(output_dir, base + "." + t)
                 shutil.copyfile(tmp, out)
@@ -349,6 +376,7 @@ def convert(input_path, output_dir, options=None, trusted_input=False, trusted_o
             for p in pngs:
                 outputs.append({"kind": "png", "page": p["page"],
                                 "path": os.path.relpath(p["path"], output_dir),
+                                "bytes": os.path.getsize(p["path"]),
                                 "width_px": p["width_px"], "height_px": p["height_px"],
                                 "sha256": p["sha256"]})
     finally:
@@ -357,7 +385,8 @@ def convert(input_path, output_dir, options=None, trusted_input=False, trusted_o
     finished = time.time()
     timings["total"] = int((finished - started) * 1000)
     man = manifest.build(input_path, src_fmt, outputs, document, recalc_info,
-                         timings, started, finished, job_id=uuid.uuid4().hex[:12])
+                         timings, started, finished, job_id=uuid.uuid4().hex[:12],
+                         fonts=font_report, peak_rss_mb=peak_rss_mb)
     man_path = os.path.join(output_dir, "manifest.json")
     with open(man_path, "w", encoding="utf-8") as fh:
         import json

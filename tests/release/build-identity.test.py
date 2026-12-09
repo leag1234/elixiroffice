@@ -111,6 +111,9 @@ class Identity(unittest.TestCase):
             node=os.environ.get("EO_RELEASE_NODE","node")
             v=json.loads(subprocess.check_output([node,ROOT/"desktop/build-identity.cjs","create",json.dumps(["0.2.1","rc",42,"a"*40,"b"*40])],text=True))
             info=root/"BUILD-INFO.json";info.write_text(json.dumps({"state":"partial-unverified","build_identity":v}))
+            gate=root/"security/gates"/(v["version"]+"-S2.json");gate.parent.mkdir(parents=True)
+            stamp=datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00","Z")
+            gate.write_text(json.dumps({"schema":1,"gate":"S2","purpose":"pre-publish","timestamp_utc":stamp,"version":v["version"],"commit":"a"*40,"archive_sha256":"","build_id":"","scanners":[{"scanner":name,"result":"pass","counts":{}} for name in ("electron_chromium_security_releases","node_security_releases","cisa_kev","github_advisories_shipped_dependencies","osv_delta")],"findings":[],"sources_checked":[],"operator":"test"}))
             command=["python3",ROOT/"tools/release/check-publication.py","--build-info",info,"--published-versions",inventory,"--node",node]
             result=subprocess.run(command,capture_output=True,text=True);self.assertEqual(result.returncode,0,result.stderr)
             self.fixture(root,versions=[v["version"]])

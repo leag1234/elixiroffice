@@ -33,6 +33,10 @@ _update_spec = importlib.util.spec_from_file_location("appimage_update", HERE / 
 appimage_update = importlib.util.module_from_spec(_update_spec)
 _update_spec.loader.exec_module(appimage_update)
 
+_security_spec = importlib.util.spec_from_file_location("security_gate", HERE / "security_gate.py")
+security_gate = importlib.util.module_from_spec(_security_spec)
+_security_spec.loader.exec_module(security_gate)
+
 
 def public_source_module():
     spec = importlib.util.spec_from_file_location("public_source", HERE / "public_source.py")
@@ -185,7 +189,7 @@ def output_path(date, label):
     datetime.date.fromisoformat(date)
     if label and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,40}", label):
         raise ValueError("Invalid run label")
-    return Path("/srv/elixiroffice/release") / ("desktop-0.2.0-" + date + ("-" + label if label else ""))
+    return Path("(os.environ.get("EO_RELEASE_DIR") or "release")") / ("desktop-0.2.0-" + date + ("-" + label if label else ""))
 
 def endpoint(host, root):
     if not host or host.startswith("-") or not re.fullmatch(r"[A-Za-z0-9_.@:-]+", host):
@@ -323,11 +327,11 @@ def clean_environment(node, cache):
 def appimage_tool_cache(root):
     """Manifest-addressed raw inputs live outside disposable release/task caches."""
     root = Path(root).absolute()
-    protected = Path("/srv/elixiroffice/cache/release-tools")
+    protected = Path("(os.environ.get("EO_RELEASE_TOOLS_CACHE") or "cache/release-tools")")
     if (".." in root.parts or not root.is_relative_to(protected)
             or any(p.is_symlink() for p in (root, *root.parents))):
         raise ValueError("Persistent AppImage tool cache must be a regular path under "
-                         "/srv/elixiroffice/cache/release-tools (protected from task cleanup)")
+                         "(os.environ.get("EO_RELEASE_TOOLS_CACHE") or "cache/release-tools") (protected from task cleanup)")
     return root / digest(HERE / "appimage-tools.json")
 
 
@@ -392,7 +396,7 @@ class Build:
         self.args, self.plan = args, plan
         self.out = Path(plan["output"])
         self.job = self.out.name
-        self.work = Path("/srv/elixiroffice/wt") / ("release-beta2-D-" + self.job)
+        self.work = Path("(os.environ.get("EO_WORK_DIR") or "wt")") / ("release-beta2-D-" + self.job)
         self.product, self.upstream = self.work / "product", self.work / "DocumentServer"
         self.driver = self.work / "release-driver"
         self.test_upstream = self.work / "test-upstream"
@@ -506,6 +510,8 @@ class Build:
             tar.add(self.test_upstream, arcname="cache/home/elixiroffice/DocumentServer")
             tar.add(self.driver / "packaged-smoke.cjs", arcname="tools/release/packaged-smoke.cjs")
             tar.add(self.driver / "remote-build.sh", arcname="tools/release/remote-build.sh")
+            tar.add(self.driver / "security_gate.py", arcname="tools/release/security_gate.py")
+            tar.add(self.plan["security_gate_record"], arcname="security/gates/" + Path(self.plan["security_gate_record"]).name)
             tar.add(self.test_inventory(), arcname="tools/release/desktop-test-inputs.json")
             playwright = Path(self.args.playwright_core)
             tar.add(playwright, arcname="test-tools/playwright-core")
@@ -596,7 +602,7 @@ job.mkdir()
         elif "mac" in self.args.targets:
             archive = self.archive()
             target = self.transport(self.plan["mac"], [archive], "mac")
-            self.run("mac-build-and-smoke", self.ssh(self.plan["mac"], ["/bin/bash", "-c", 'cd "$1"; tar -xf mac-input.tar; /bin/bash tools/release/remote-build.sh mac "$1" "$2" "$3"', "release", target, "no" if self.args.build_only else "yes", self.info["test_upstream"]["manifest_sha256"]]))
+            self.run("mac-build-and-smoke", self.ssh(self.plan["mac"], ["/bin/bash", "-c", 'cd "$1"; tar -xf mac-input.tar; /bin/bash tools/release/remote-build.sh mac "$1" "$2" "$3" "$4"', "release", target, "no" if self.args.build_only else "yes", self.info["test_upstream"]["manifest_sha256"], Path(self.plan["security_gate_record"]).name]))
             name = f"ElixirOffice-{version}-mac-arm64.dmg"
             with (self.out / name).open("xb") as output:
                 result = subprocess.run(self.ssh(self.plan["mac"], ["cat", str(Path(target) / "desktop/dist" / name)]), stdout=output)
@@ -631,13 +637,17 @@ job.mkdir()
     def linux_smoke(self):
         archive = self.archive(False)
         app = next(self.out.glob("*.AppImage"))
-        target = self.transport(self.plan["linux"], [archive, app], "linux")
-        self.run("linux-packaged-smoke", self.ssh(self.plan["linux"], ["/bin/bash", "-c", 'cd "$1"; tar -xf test-input.tar; /bin/bash tools/release/remote-build.sh linux "$1" yes "$2"', "release", target, self.info["test_upstream"]["manifest_sha256"]]))
-        self.retrieve_results(self.plan["linux"], target, "linux")
+        target = self.transport(self.plan["venus"], [archive, app], "linux")
+        self.run("linux-packaged-smoke", self.ssh(self.plan["venus"], ["/bin/bash", "-c", 'cd "$1"; tar -xf test-input.tar; /bin/bash tools/release/remote-build.sh linux "$1" yes "$2" "$3"', "release", target, self.info["test_upstream"]["manifest_sha256"], Path(self.plan["security_gate_record"]).name]))
+        self.retrieve_results(self.plan["venus"], target, "linux")
         self.info["gates"]["linux-six-format"] = "pass"
 
     def execute(self):
         # Recheck host state before creating outputs or consuming a build number.
+        if not self.args.build_only:
+            security_gate.check_record(self.plan["security_gate_record"], "S1",
+                                       self.plan["build_identity"]["version"],
+                                       self.plan["product_revision"])
         self.info["host_preflight"] = host_preflight(self.plan, self.env)
         self.out.parent.mkdir(parents=True, exist_ok=True)
         mode = 0o700 if self.plan.get("signed_updates") else 0o777
@@ -648,7 +658,7 @@ job.mkdir()
             self.info["build_allocation"] = build_identity.reserve(self.args.build_ledger, self.args.published_versions, self.plan["build_identity"])
             self.info["publication_inventory"] = build_identity.published(self.args.published_versions, self.plan["build_identity"]["version"])
             self.save()
-            for key, system, machine in (("mac", "Darwin", "arm64"), ("linux", "Linux", "x86_64")):
+            for key, system, machine in (("mac", "Darwin", "arm64"), ("venus", "Linux", "x86_64")):
                 if key in self.plan:
                     remote = self.plan[key]
                     code = "import platform,sys;assert platform.system()==sys.argv[1];assert platform.machine()==sys.argv[2]"
@@ -699,16 +709,16 @@ def parser():
     p.add_argument("--date", default=datetime.datetime.now(ZoneInfo("Europe/Paris")).date().isoformat())
     p.add_argument("--label", default="")
     p.add_argument("--node", default=os.environ.get("EO_RELEASE_NODE", "node"))
-    p.add_argument("--cache", default="/srv/elixiroffice/cache/release-beta2-D")
-    p.add_argument("--appimage-tool-cache", type=Path, default=Path("/srv/elixiroffice/cache/release-tools/appimage"),
+    p.add_argument("--cache", default="(os.environ.get("EO_RELEASE_BETA2_CACHE") or "cache/release-beta2-D")")
+    p.add_argument("--appimage-tool-cache", type=Path, default=Path("(os.environ.get("EO_RELEASE_TOOLS_CACHE") or "cache/release-tools")/appimage"),
                    help="Protected persistent raw tool root, independent of --cache; files are addressed by manifest SHA-256")
     p.add_argument("--appimage-builder-image", help="Optional assertion of the reviewed isolated builder image pin")
     p.add_argument("--appimage-channel", choices=["latest", "latest-all", "latest-pre"], default="latest-all")
     p.add_argument("--font-tool-image", default=DEFAULT_FONT_IMAGE)
     p.add_argument("--font-tool-root", default="/var/www/elixiroffice/documentserver")
     p.add_argument("--windows-image", default=DEFAULT_WIN_IMAGE)
-    p.add_argument("--linux-host", default=os.environ.get("EO_RELEASE_LINUX_HOST"))
-    p.add_argument("--linux-root", default=os.environ.get("EO_RELEASE_LINUX_ROOT"))
+    p.add_argument("--venus-host", default=os.environ.get("EO_RELEASE_VENUS_HOST"))
+    p.add_argument("--venus-root", default=os.environ.get("EO_RELEASE_VENUS_ROOT"))
     p.add_argument("--mac-export-only", action="store_true", help="Stage MAC-INPUT.tar for authorized local Mac builds; no SSH and never a complete candidate")
     p.add_argument("--mac-host")
     p.add_argument("--mac-root", default=os.environ.get("EO_RELEASE_MAC_ROOT"))
@@ -716,6 +726,7 @@ def parser():
     p.add_argument("--ssh-option", action="append", default=[])
     p.add_argument("--targets", default="linux,windows,mac")
     p.add_argument("--build-only", action="store_true", help="Explicit partial preview; never returns a complete candidate")
+    p.add_argument("--security-gate-record", type=Path, help="S1 record to enforce; default is the product repository record")
     p.add_argument("--signed-updates", choices=["owner-signed-v1"], help="Explicit future signed-feed mode; default remains no feeds")
     p.add_argument("--signed-update-sequence", type=int)
     p.add_argument("--signed-update-issued-at", type=int, help="UTC epoch milliseconds")
@@ -767,9 +778,10 @@ def make_plan(args):
     if output.exists() or output.is_symlink() or output.parent.is_symlink():
         raise ValueError("Output already exists; never overwrite a prior candidate")
     cache = Path(args.cache).resolve()
-    if not cache.is_relative_to("/srv/elixiroffice/cache"):
-        raise ValueError("Large caches must stay under /srv/elixiroffice/cache")
-    plan = {"product_revision": product, "documentserver_revision": ds, "submodules": modules, "sdk_source_full_pin": full_pin, "full_runtime": full, "pdf_runtime": pdf, "output": str(output), "targets": args.targets, "build_only": args.build_only, "driver_files": {name: digest(HERE / name) for name in ("desktop-beta.sh", "desktop_beta.py", "build_identity.py", "packaged-smoke.cjs", "remote-build.sh", "desktop-beta3-release-notes.md", "desktop-release-notes.md", "desktop-test-inputs.json", "appimage_update.py", "appimage-tools.json", "public_source.py")}, "font_tool_image": args.font_tool_image, "windows_image": args.windows_image}
+    if not cache.is_relative_to("(os.environ.get("EO_CACHE_DIR") or "cache")"):
+        raise ValueError("Large caches must stay under (os.environ.get("EO_CACHE_DIR") or "cache")")
+    plan = {"product_revision": product, "documentserver_revision": ds, "submodules": modules, "sdk_source_full_pin": full_pin, "full_runtime": full, "pdf_runtime": pdf, "output": str(output), "targets": args.targets, "build_only": args.build_only, "driver_files": {name: digest(HERE / name) for name in ("desktop-beta.sh", "desktop_beta.py", "build_identity.py", "packaged-smoke.cjs", "remote-build.sh", "security_gate.py", "desktop-beta3-release-notes.md", "desktop-release-notes.md", "desktop-test-inputs.json", "appimage_update.py", "appimage-tools.json", "public_source.py")}, "font_tool_image": args.font_tool_image, "windows_image": args.windows_image}
+    plan["security_gate_record"] = str(args.security_gate_record or security_gate.record_path(args.product_repo, identity["version"], "S1"))
     if signed_config:
         if not set(args.targets) & {"linux", "windows"}:
             raise ValueError("Signed updates require NSIS or AppImage")
@@ -801,7 +813,7 @@ def make_plan(args):
     if "mac" in args.targets and not args.mac_export_only:
         plan["mac"] = endpoint(args.mac_host, args.mac_root or "")
     if "linux" in args.targets and not args.build_only:
-        plan["linux"] = endpoint(args.linux_host, args.linux_root)
+        plan["venus"] = endpoint(args.venus_host, args.venus_root)
     plan["host_preflight"] = host_preflight(plan, clean_environment(args.node, args.cache))
     return plan
 

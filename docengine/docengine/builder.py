@@ -54,10 +54,11 @@ def _stage_run_dir(job_dir, input_dir):
     """
     run_dir = os.path.join(job_dir, "run")
     os.makedirs(run_dir, exist_ok=True)
-    for name in ("sdkjs", "empty"):
+    for name, target in (("sdkjs", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(BIN_DIR))), "sdkjs")),
+                         ("empty", os.path.join(BIN_DIR, "empty"))):
         link = os.path.join(run_dir, name)
         if not os.path.exists(link):
-            os.symlink(os.path.join(BIN_DIR, name), link)
+            os.symlink(os.path.abspath(target), link)
     for name in sorted(os.listdir(input_dir)):
         src = os.path.join(input_dir, name)
         if os.path.isfile(src):

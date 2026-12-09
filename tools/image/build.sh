@@ -14,6 +14,8 @@
 #   (metric; metric,school adds Andika, OpenDyslexic, Comic Neue), LOGS (<repo>/../logs).
 #   X2T_RELEASE (pinned PDF release dir; default ../wasm-artifacts/<pinned version>),
 #   RUNTIME_BASE (runtime-only input image, default <TAG>-fonts).
+#   RELEASE=yes additionally requires RELEASE_SECURITY_GATE (S1 JSON record) and
+#   RELEASE_VERSION; ordinary test and preview image builds are not blocked.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,6 +35,11 @@ rev() { # <dir>: commit recorded next to the checkout by the sync (<dir>.rev, ke
 }
 DS_REV="$(rev "$DS")"; REPO_REV="$(rev "$REPO")"
 TAG="${TAG:-$(date +%Y%m%d)-$DS_REV}"
+if [ "${RELEASE:-no}" = yes ]; then
+  [ -n "${RELEASE_SECURITY_GATE:-}" ] && [ -n "${RELEASE_VERSION:-}" ] || { echo "error: RELEASE=yes requires RELEASE_SECURITY_GATE and RELEASE_VERSION" >&2; exit 1; }
+  python3 "$HERE/release/security_gate.py" check S1 --record "$RELEASE_SECURITY_GATE" \
+    --version "$RELEASE_VERSION" --commit "$REPO_REV"
+fi
 # versioned static URLs (/<version>-<hash>/, served immutable): a new hash per image busts browser caches
 DS_VERSION_HASH="${DS_VERSION_HASH:-$(printf '%s' "$DS_REV$REPO_REV$FONT_GROUPS" | sha1sum | cut -c1-8)}"
 REC="$LOGS/image-$TAG.json"

@@ -16,7 +16,7 @@ function setup(fault={}){
    addChildView:view=>{if(fault.attach)throw Error('attachment failure');this.children=this.children.filter(value=>value!==view);this.children.push(view);if(fault.nativeAttach&&options.titleBarStyle!=='hidden')throw Error('injected native attach failure');},
    removeChildView:view=>{this.children=this.children.filter(value=>value!==view);}
   };}
-  isDestroyed(){return this.dead;}setMenuBarVisibility(){}getContentSize(){return [800,600];}
+  isDestroyed(){return this.dead;}setMenuBarVisibility(){}getContentSize(){return [800,600];}isFullScreen(){return this.fullScreen===true;}setFullScreen(value){this.fullScreen=value===true;this.emit(value?'enter-full-screen':'leave-full-screen');}
   getNormalBounds(){return fault.runtimePlacement?.bounds||{x:this.options.x||0,y:this.options.y||0,width:this.options.width,height:this.options.height};}getBounds(){return this.getNormalBounds();}isMaximized(){return this.maximized===true;}maximize(){this.maximized=true;}isVisible(){return this.visible;}show(){this.visible=true;}isMinimized(){return false;}focus(){}setTitleBarOverlay(){if(fault.overlayThrow)throw Error('injected overlay failure');}
   loadURL(url){if(url===shellURL&&(this.options.titleBarStyle==='hidden'&&fault.compactShell||this.options.titleBarStyle!=='hidden'&&fault.nativeShell))return Promise.reject(Error('injected shell failure'));return this.webContents.loadURL(url);}destroy(){this.dead=true;this.webContents.close();this.emit('closed');}
  }
@@ -28,6 +28,17 @@ function setup(fault={}){
  const host=createTabHost({BrowserWindow:Window,WebContentsView:View,ipcMain:{handle(name,fn){handlers.set(name,fn)},removeHandler(name){handlers.delete(name)}},registry,session:{},root:'/trusted/desktop',shellURL,strings:()=>({}),language:()=> 'en',direction:()=> 'ltr',navigation:()=>({openInTabs:fault.openInTabs!==false}),platform:fault.platform||'linux',chrome:()=>({customTitleBar:fault.compact===true,overlayAvailable:true}),geometry:{restore:()=>fault.placement},actions:{create(){},close(){},closeWindow(){closes++;},quickAction:fault.quickAction,disableCompact(){disabled++;return fault.disableCompact?.();},windowReplaced(owner,previous){replaced.push({owner,previous});},failure(){failures++;}}});
  return {host,registry,views,windows,attempts,replaced,disabled:()=>disabled,failures:()=>failures,closes:()=>closes,owner:host.createWindow(),request:(owner,command,...args)=>handlers.get('eo:tabs-shell')({sender:owner.window.webContents,senderFrame:owner.window.webContents.mainFrame},command,...args),from:(event,command,...args)=>handlers.get('eo:tabs-shell')(event,command,...args)};
 }
+test('fullscreen slideshow covers the shell and normal bounds are restored',async()=>{
+ const {host,owner}=setup();await owner.ready;
+ const document=host.addDocument(owner,{state:{current:{token:'public'}}});
+ assert.equal(document.view.bounds.y,44);assert.equal(document.view.bounds.height,556);
+ owner.window.setFullScreen(true);
+ assert.equal(document.view.bounds.x,0);assert.equal(document.view.bounds.y,0);
+ assert.equal(document.view.bounds.width,800);assert.equal(document.view.bounds.height,600);
+ owner.window.setFullScreen(false);
+ assert.equal(document.view.bounds.y,44);assert.equal(document.view.bounds.height,556);
+});
+
 test('host distinguishes navigation-loaded state from editor-ready state',async()=>{
  const {host,registry,owner}=setup();await owner.ready;
  const document=host.addDocument(owner);assert.equal(document.status,'opening');
@@ -224,6 +235,12 @@ test('compact empty Home cannot expose stale quick controls from its former edit
  assert.equal((await e.request(e.owner,'initial')).state.quick,null);
  document.state.current={token:'public'};assert.equal((await e.request(e.owner,'initial')).state.quick.save.enabled,true);
  document.state.busy=true;assert.equal((await e.request(e.owner,'initial')).state.quick.save.enabled,false);
+});
+
+test('hidden window construction preserves the requested visibility',async()=>{
+ const e=setup();const owner=e.host.createWindow({hidden:true});
+ assert.equal(owner.window.options.show,false);assert.equal(owner.window.isVisible(),false);await owner.ready;
+ assert.equal(e.attempts.at(-1).show,false);
 });
 
 test('compact constructor failure retries once natively with original placement',async()=>{

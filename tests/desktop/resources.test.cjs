@@ -29,6 +29,22 @@ test('native file transport serves only manifest assets and retains bytes and HE
  }finally{await fs.rm(dir,{recursive:true,force:true})}
 });
 
+test('picked media transport serves only tokenized files and rejects arbitrary paths',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'eo-desktop-media-'));
+ try{
+  const media=await fs.mkdtemp(path.join(os.tmpdir(),'eo-desktop-media-file-'));
+  const filename=path.join(media,'sample.mp4');await fs.writeFile(filename,'video');
+  const files=new Map([['token',filename]]);
+  const url=ORIGIN+'/media/token';
+  const result=await response(new Request(url),dir,dir,null,files);
+  assert.equal(result.status,200);assert.equal(result.headers.get('content-type'),'video/mp4');assert.equal(await result.text(),'video');
+  assert.equal((await response(new Request(url,{method:'POST'}),dir,dir,null,files)).status,403);
+  assert.equal((await response(new Request(ORIGIN+'/media/missing'),dir,dir,null,files)).status,404);
+  assert.equal((await response(new Request(ORIGIN+'/media/'+encodeURIComponent('/etc/passwd')),dir,dir,null,files)).status,404);
+  assert.equal((await response(new Request(ORIGIN+'/media/token'),dir,dir,null,new Map())).status,404);
+ }finally{await fs.rm(dir,{recursive:true,force:true})}
+});
+
 test('thesaurus byte ranges stream exact slices, clamp ends, support suffix and reject invalid ranges',async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'eo-range-'));
  try{
