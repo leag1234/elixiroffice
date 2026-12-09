@@ -76,6 +76,7 @@ In your language (here French, German and Japanese):
 | Version | For whom | Why choose it | Get it |
 |---|---|---|---|
 | **Desktop app** 0.9.8 | Anyone, on their own computer | Local document editing: no server, no account, documents never leave your computer | [Windows](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-win-x64.exe)<br>[macOS (Apple Silicon)](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-mac-arm64.dmg)<br>[Linux AppImage](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-x86_64.AppImage)<br>[Debian/Ubuntu .deb](https://github.com/leag1234/elixiroffice/releases/download/v0.9.8/ElixirOffice-0.9.8-linux-amd64.deb) |
+| **Document engine** (docengine) 0.9.7-1 | Developers and services | Headless conversion (DOCX, XLSX, PPTX, ODF, legacy DOC/XLS/PPT to PDF, PNG or OOXML) and document-builder scripts in a locked-down container, with the same core as the app | Docker image `ghcr.io/leag1234/elixiroffice-docengine:0.9.7-1` (pin by digest) · [docengine/README.md](docengine/README.md) |
 | **Server version** 0.1.1 (beta 1.1) | Teams, schools, organisations, self-hosters | Editing in the browser, real-time co-editing, Murena Workspace and Nextcloud accounts | [Install guide and files](https://github.com/leag1234/elixiroffice/releases/tag/v0.1.1) · Docker image `ghcr.io/leag1234/elixiroffice-server:beta1.1` |
 
 Release notes, checksums and source archives: [desktop 0.9.8](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.8), [server 0.1.1](https://github.com/leag1234/elixiroffice/releases/tag/v0.1.1), [all releases](https://github.com/leag1234/elixiroffice/releases). The installers are not publisher-signed yet: see the first-launch tips in [Try it](#try-it).
@@ -167,7 +168,7 @@ Feedback from real users, especially anyone who switched from Microsoft Office, 
 
 ## How it was made
 
-ElixirOffice was initiated and supervised by **Gaël Duval**, and developed with various large language models working as coding agents under his direction. Every change goes through automated test suites, reviews and measurements before it is integrated.
+ElixirOffice was initiated and supervised by **Gaël Duval**, and developed with various large language models working as coding agents under his direction. Since November 2026, ElixirOffice's AI development work is done mainly by **Atlas** workers. Atlas is a new open-source AI platform (AGPLv3) that runs open-weight models. AI inference, builds and testing run on servers in Europe, powered by low-carbon electricity. Every change is reviewed and goes through automated test suites before release.
 
 ## Corresponding source
 
