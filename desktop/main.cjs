@@ -115,7 +115,16 @@ if(captureStartupError){try{captureConsoleError('ElixirOffice capture startup fa
 else if(!app.requestSingleInstanceLock()){if(captureOptions)cleanupCapture().catch(()=>safety.log('capture-cleanup-failure')).then(()=>app.exit(1)).catch(()=>{void safety.log('capture-cleanup-failure');app.exit(1)});else app.quit();}
 else {
 
-app.on('second-instance',(_event,argv)=>{if(captureOptions)return;for(const file of documentPaths(argv.slice(1),documentPath))enqueueFile(file);win?.show();win?.focus();});
+app.on('second-instance',(_event,argv)=>{
+ if(captureOptions)return;
+ for(const file of documentPaths(argv.slice(1),documentPath))enqueueFile(file);
+ const window=win;
+ if(!window||window.isDestroyed())return;
+ // Raising the editor again can compete with its native dialog on Linux (#109).
+ const owner=registry.windows().find(item=>item.window===window);
+ if(process.platform==='linux'&&owner&&documentDialogs.has(owner.id))return;
+ window.show();window.focus();
+});
 app.on('open-file',(event,file)=>{event.preventDefault();if(captureOptions)return;const selected=documentPath(file);if(selected)enqueueFile(selected);});
 app.whenReady().then(async()=>{perfTrace.mark('startup','app-ready',{ms:Date.now()-perfBootStart});await perfTrace.span('startup','start-function',()=>start());perfTrace.mark('startup','first-window-shown');}).catch(async error=>{
  if(captureOptions){console.error(error.message);appClosing=true;if(win&&!win.isDestroyed())win.destroy();try{await cleanupCapture()}catch{await safety.log('capture-cleanup-failure')}finally{app.exit(1)}}
