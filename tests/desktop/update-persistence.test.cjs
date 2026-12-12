@@ -39,3 +39,28 @@ test('recovery strict barrier includes cleanup queued during an existing write',
  const b=store.remove(id);first.resolve();await a;await tick();assert.equal(drained,false);
  last.resolve();await b;await barrier;assert.equal(drained,true);
 });
+for(const name of ['settings','recovery']){
+ for(const latestFails of [false,true]){
+  test(name+' barrier waits past a superseded failure and '+(latestFails?'reports the latest failure':'accepts the latest success'),async()=>{
+   const first=deferred(),last=deferred();let calls=0,outcome;
+   const oldError=Error('superseded failure'),lastError=Error('latest failure');
+   const write=()=>++calls===1?first.promise:last.promise;
+   let queue,barrier;
+   if(name==='settings'){
+    const store=load('settings-store.cjs',{atomic:write})('/synthetic/profile');
+    queue=value=>store.save({value});barrier=()=>store.barrier();
+   }else{
+    const {Recovery}=load('recovery.cjs',{},{rm:write}),store=new Recovery('/synthetic/profile');
+    queue=()=>store.remove('00000000-0000-4000-8000-000000000001');barrier=()=>store.barrier();
+   }
+   const old=queue(1),oldResult=assert.rejects(old,error=>error===oldError);
+   const waiting=barrier().then(()=>{outcome='success';},error=>{outcome=error;});
+   const latest=queue(2),latestResult=latestFails?assert.rejects(latest,error=>error===lastError):latest;
+   first.reject(oldError);await oldResult;await tick();
+   assert.equal(calls,2);assert.equal(outcome,undefined,'the latest operation is still pending');
+   if(latestFails)last.reject(lastError);else last.resolve();
+   await latestResult;await waiting;
+   assert.equal(outcome,latestFails?lastError:'success');
+  });
+ }
+}
