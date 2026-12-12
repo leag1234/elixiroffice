@@ -28,6 +28,7 @@ protocol.registerSchemesAsPrivileged([{scheme:resources.SCHEME,privileges:{stand
 const assets = app.isPackaged ? path.join(process.resourcesPath,'assets') : path.join(__dirname,'assets');
 let conversionRuntime;
 const personalTemplates=require('./personal-templates.cjs');
+const defaultSaveFormat=require('./default-save-format.cjs');
 let win, settings={recents:[],personalTemplates:[],fontConsent:false},tabHost,appClosing=false,documentHandlersReady=false,updateController,systemExiting=false,updateExitSafe=true,residentTray=null,warmEditorManager=null;
 const {DocumentRegistry,MAX_DOCUMENTS}=require('./document-registry.cjs');
 const registry=new DocumentRegistry({documentURL:resources.ORIGIN+'/index.html',shellURL:resources.ORIGIN+'/tabs.html',report:()=>safety.log('tab-notification-failure')});
@@ -82,7 +83,7 @@ let captureOptions,captureStartupError;
 let languageInfo,defaultDocumentLanguage;
 function documentLanguage(){return captureOptions?languageInfo.language:defaultDocumentLanguage;}
 const fatalFallback={fatalMessage:'ElixirOffice encountered an unexpected problem and needs to close.',fatalDetail:'Changes not yet saved may be lost. Open the app again to continue.',close:'Close'};
-const tabEnglish={...require('./personal-template-strings.cjs'),...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
+const tabEnglish={...defaultSaveFormat.strings,...require('./personal-template-strings.cjs'),...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
 function localizedStrings(){
  const strings={...languageInfo?.strings};
  for(const [key,value] of Object.entries(tabEnglish))if(typeof strings[key]!=='string'||!strings[key].trim())strings[key]=value;
@@ -467,12 +468,21 @@ async function prepareDocument(prepare){
   const owner=registry.window(document.windowId);win=owner.window;owner.window.show();owner.window.focus();return null;
  }catch(error){documentFiles.forget(document.id);removeFailedSession(document);throw error;}
 }
+function newFromBuiltIn(source,bytes,name){
+ const format=defaultSaveFormat.forNewDocument(source,captureOptions?'office':settings.defaultSaveFormat);
+ const current={token:crypto.randomUUID(),name:name+'.'+format,format,target:null};
+ clearDestination();documentState().current=current;documentState().dirty=false;title();
+ // These shipped inputs are still OOXML and preserve their localized content.
+ // Only the renderer's open payload carries the seed format for local conversion;
+ // the working document and its first Save already have the selected format.
+ return {token:current.token,name:current.name,format,bytes:new Uint8Array(bytes),runtime:conversionRuntime,
+   ...(source===format?{}:{sourceFormat:source})};
+}
 async function newBlank(format){
  return prepareDocument(async()=>{
-  if(!['docx','xlsx','pptx'].includes(format))throw Error('Unsupported template');
+  defaultSaveFormat.forNewDocument(format,'office');
   const bytes=await fs.readFile(format==='docx'?path.join(assets,'desktop-home/blanks',documentLanguage()+'.docx'):path.join(assets,'templates','new.'+format));
-  clearDestination();documentState().current={token:crypto.randomUUID(),name:t('untitled')+'.'+format,format,target:null};documentState().dirty=false;title();
-  return {token:documentState().current.token,name:documentState().current.name,format,bytes:new Uint8Array(bytes),runtime:conversionRuntime};
+  return newFromBuiltIn(format,bytes,t('untitled'));
  });
 }
 async function openFile(filename,{reuse=true}={}){
@@ -1089,8 +1099,7 @@ async function start() {
     const fontOptions=await templateFonts([selected],documentLanguage());
     const template=require('./templates.cjs').resolve(selected,documentLanguage(),fontOptions);
     const bytes=await fs.readFile(path.join(assets,'desktop-home/templates',template.file));
-    clearDestination();documentState().current={token:crypto.randomUUID(),name:(template.title||t(template.titleKey))+'.'+template.format,format:template.format,target:null};documentState().dirty=false;title();
-    return {token:documentState().current.token,name:documentState().current.name,format:documentState().current.format,bytes:new Uint8Array(bytes),runtime:conversionRuntime};
+    return newFromBuiltIn(template.format,bytes,template.title||t(template.titleKey));
   })));
   handle('open',()=>operation(async()=>{
     if(captureOptions)throw Error('Capture mode uses generated documents only');
@@ -1328,6 +1337,19 @@ async function start() {
    system:locale.choose([...(app.getPreferredSystemLanguages?.()||[]),app.getLocale()],languageInfo.supported),
    next:locale.choose([displayLanguage.supportedLocale(settings.displayLanguage,languageInfo.supported),...(app.getPreferredSystemLanguages?.()||[]),app.getLocale()].filter(Boolean),languageInfo.supported),
    locales:displayLanguage.choices(languageInfo.supported)
+  });
+  handle('default-save-format',()=>defaultSaveFormat.read(captureOptions?'office':settings.defaultSaveFormat));
+  handle('default-save-format-set',value=>{
+   if(captureOptions)throw Error('Default save format unavailable in capture mode');
+   if(quitPending||appClosing||systemExiting)throw Error('Application close is pending');
+   const selected=defaultSaveFormat.validate(value);
+   return preferenceWrite(async()=>{
+    if(selected!==defaultSaveFormat.read(settings.defaultSaveFormat)){
+     await preferences.save({...settings,defaultSaveFormat:selected});
+     settings.defaultSaveFormat=selected;
+    }
+    return selected;
+   });
   });
   handle('interface-size',interfaceOptions);
   handle('interface-size-set',setInterfaceSize);

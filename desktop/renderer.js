@@ -584,7 +584,7 @@ function modalButton(box,label,action){
 }
 let releaseBanner;
 async function showOptions(){
- const options=await eoDesktop.recoveryOptions(),windowOptions=await eoDesktop.windowOptions(),releaseOptions=await eoDesktop.releaseOptions(),languageOptions=await eoDesktop.languageOptions(),interfaceOptions=await eoDesktop.interfaceSize(),invoker=document.activeElement,returnFrame=frame,returnFile=file,returnController=controller;
+ const options=await eoDesktop.recoveryOptions(),windowOptions=await eoDesktop.windowOptions(),releaseOptions=await eoDesktop.releaseOptions(),languageOptions=await eoDesktop.languageOptions(),interfaceOptions=await eoDesktop.interfaceSize(),saveFormat=await eoDesktop.defaultSaveFormat(),invoker=document.activeElement,returnFrame=frame,returnFile=file,returnController=controller;
  const returnTarget=returnFrame&&(invoker===document.body||invoker?.closest('dialog.desktop-options:not([open])'))?returnFrame.frameElement:invoker;
  const returnDocument=returnTarget?.tagName==='IFRAME'?returnTarget.contentDocument:null,returnChild=returnDocument?.activeElement;
  const box=modal(t('options')),label=document.createElement('label'),enabled=document.createElement('input');
@@ -597,6 +597,14 @@ async function showOptions(){
  generalHeading.textContent=t('generalSettings');interfaceLabel.textContent=t('interfaceSize');interfaceSelect.id='interface-size';interfaceNote.id='interface-size-description';interfaceNote.textContent=t('interfaceSizeDescription');interfaceSelect.setAttribute('aria-describedby',interfaceNote.id);
  for(const size of interfaceOptions.levels){const option=document.createElement('option');option.value=size;option.textContent=size+'%';interfaceSelect.append(option);}
  interfaceSelect.value=String(interfaceOptions.value);interfaceLabel.append(interfaceSelect);generalGroup.append(generalHeading,interfaceLabel,interfaceNote);
+ const formatLabel=document.createElement('label'),formatSelect=document.createElement('select'),formatNote=document.createElement('p');
+ formatLabel.textContent=t('defaultSaveFormat');formatSelect.id='default-save-format';
+ formatNote.id='default-save-format-description';formatNote.textContent=t('defaultSaveFormatDescription');
+ formatSelect.setAttribute('aria-describedby',formatNote.id);
+ for(const [value,key] of [['office','defaultSaveFormatOffice'],['opendocument','defaultSaveFormatOpenDocument']]){
+  const option=document.createElement('option');option.value=value;option.textContent=t(key);formatSelect.append(option);
+ }
+ formatSelect.value=saveFormat;formatLabel.append(formatSelect);generalGroup.append(formatLabel,formatNote);
  // Mini Toolbar on right-click (Word and Excel editors read this per-user setting; default on like Office).
  const editorStorage=frame?.Common?.localStorage;
  if(editorStorage?.getBool){const miniLabel=document.createElement('label'),mini=document.createElement('input');mini.type='checkbox';mini.id='mini-toolbar-context';mini.checked=editorStorage.getBool('eo-minitoolbar-context',true);
@@ -676,7 +684,7 @@ async function showOptions(){
  displayLanguage.addEventListener('change',refreshRestart);gpu.addEventListener('change',refreshRestart);refreshRestart();
  async function saveOptions(restart=false){
   if(savingOptions)return;savingOptions=true;saveButton.disabled=true;restartButton.disabled=true;
-  try{await eoDesktop.releaseSettings({enabled:releaseEnabled.checked,automatic:automatic.checked});await eoDesktop.windowSettings({showQuickAccess:quick.checked,customTitleBar:customFrame.checked,openInTabs:tabs.checked,showHomeTab:home.checked,compactDocumentTabs:density.checked,rememberWindowPlacement:placement.checked,hardwareAcceleration:gpu.checked,keepReadyInBackground:ready.checked});await eoDesktop.recoverySettings({enabled:enabled.checked,seconds:Number(interval.value)});const name=await eoDesktop.authorSave(author.value);if(main?.api){main.api.User?.setUserName(name);main.api.DocInfo?.get_UserInfo()?.put_FullName(name);frame.AscCommon.UserInfoParser.setCurrentName(name);if(main.appOptions.user)main.appOptions.user.fullname=name;if(main.editorConfig.user)main.editorConfig.user.name=name;(frame.DE||frame.SSE||frame.PE||frame.PDFE).getController('Viewport').getView('Common.Views.Header')?.setUserName(frame.AscCommon.UserInfoParser.getParsedName(name));}await eoDesktop.interfaceSizeSet(Number(interfaceSelect.value));await eoDesktop.languageSettings(displayLanguage.value);box.close();if(restart)await eoDesktop.restart();}
+  try{await eoDesktop.releaseSettings({enabled:releaseEnabled.checked,automatic:automatic.checked});await eoDesktop.windowSettings({showQuickAccess:quick.checked,customTitleBar:customFrame.checked,openInTabs:tabs.checked,showHomeTab:home.checked,compactDocumentTabs:density.checked,rememberWindowPlacement:placement.checked,hardwareAcceleration:gpu.checked,keepReadyInBackground:ready.checked});await eoDesktop.recoverySettings({enabled:enabled.checked,seconds:Number(interval.value)});const name=await eoDesktop.authorSave(author.value);if(main?.api){main.api.User?.setUserName(name);main.api.DocInfo?.get_UserInfo()?.put_FullName(name);frame.AscCommon.UserInfoParser.setCurrentName(name);if(main.appOptions.user)main.appOptions.user.fullname=name;if(main.editorConfig.user)main.editorConfig.user.name=name;(frame.DE||frame.SSE||frame.PE||frame.PDFE).getController('Viewport').getView('Common.Views.Header')?.setUserName(frame.AscCommon.UserInfoParser.getParsedName(name));}await eoDesktop.interfaceSizeSet(Number(interfaceSelect.value));await eoDesktop.languageSettings(displayLanguage.value);await eoDesktop.defaultSaveFormatSet(formatSelect.value);box.close();if(restart)await eoDesktop.restart();}
   finally{savingOptions=false;saveButton.disabled=false;restartButton.disabled=false;}
  }
  const saveButton=modalButton(actions,t('save'),()=>saveOptions());

@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('eoDesktop', Object.freeze({
   about: () => ipcRenderer.invoke('eo:about'),
   quit: () => ipcRenderer.invoke('eo:quit'),
   restart: () => ipcRenderer.invoke('eo:restart'),
+  defaultSaveFormat: () => ipcRenderer.invoke('eo:default-save-format'),
+  defaultSaveFormatSet: value => ipcRenderer.invoke('eo:default-save-format-set', value),
   interfaceSize: () => ipcRenderer.invoke('eo:interface-size'),
   interfaceSizeSet: value => ipcRenderer.invoke('eo:interface-size-set', value),
   languageOptions: () => ipcRenderer.invoke('eo:language-options'),

@@ -6,8 +6,8 @@ const source=fs.readFileSync(path.join(root,'desktop/renderer.js'),'utf8');
 const start=source.indexOf('async function showOptions(){'),end=source.indexOf('\nasync function',start+2);
 assert(start>=0&&end>start,'Load the complete production Options function');
 
-function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false,customTitleBar=false,customTitleBarAvailable=false,openInTabs=false,showHomeTab=false}={}){
- const focused=[],boxes=[],windowSaved=[],languageSaved=[],interfaceSaved=[],restarts=[];let release,opened;const opening=new Promise(r=>opened=r);
+function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false,customTitleBar=false,customTitleBarAvailable=false,openInTabs=false,showHomeTab=false,defaultSaveFormat='office'}={}){
+ const focused=[],boxes=[],windowSaved=[],languageSaved=[],interfaceSaved=[],defaultFormatSaved=[],restarts=[];let release,opened;const opening=new Promise(r=>opened=r);
  const document={activeElement:null,createTextNode:text=>({text}),createElement:tag=>element(tag),querySelector:selector=>selector==='dialog[open]'?boxes.find(b=>b.open)||null:null};
  function element(tag,doc=document){
   const e={tagName:tag.toUpperCase(),ownerDocument:doc,isConnected:true,children:[],listeners:{},parentElement:null,
@@ -28,14 +28,14 @@ function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false
  if(closedInvoker){const old=element('dialog');old.className='desktop-options';old.open=false;invoker=element('button');old.append(invoker);}
  document.activeElement=invoker;
  const context={document,frame:originalFrame,file:originalFile,controller:originalController,main:null,
-  t:x=>x,eoDesktop:{interfaceSize:async()=>({value:100,levels:require('../../desktop/interface-size.cjs').levels}),interfaceSizeSet:async value=>{interfaceSaved.push(require('../../desktop/interface-size.cjs').validate(value));return {value};},languageOptions:async()=>({value:'',active:'en',system:'en',locales:[{language:'en',name:'English'},{language:'de',name:'Deutsch'},{language:'fr',name:'français'}]}),languageSettings:async value=>languageSaved.push(value),restart:async()=>restarts.push(true),releaseOptions:async()=>({enabled:true}),releaseSettings:async()=>{},windowOptions:async()=>({customTitleBar,customTitleBarAvailable,openInTabs,showHomeTab,effectiveFrame:'native'}),windowSettings:async value=>windowSaved.push(value),recoveryOptions:async()=>({enabled:false,seconds:30}),author:()=>pending?new Promise(r=>release=r):Promise.resolve('Public author'),recoverySettings:async()=>{},authorSave:async v=>v},
+  t:x=>x,eoDesktop:{defaultSaveFormat:async()=>defaultSaveFormat,defaultSaveFormatSet:async value=>defaultFormatSaved.push(value),interfaceSize:async()=>({value:100,levels:require('../../desktop/interface-size.cjs').levels}),interfaceSizeSet:async value=>{interfaceSaved.push(require('../../desktop/interface-size.cjs').validate(value));return {value};},languageOptions:async()=>({value:'',active:'en',system:'en',locales:[{language:'en',name:'English'},{language:'de',name:'Deutsch'},{language:'fr',name:'français'}]}),languageSettings:async value=>languageSaved.push(value),restart:async()=>restarts.push(true),releaseOptions:async()=>({enabled:true}),releaseSettings:async()=>{},windowOptions:async()=>({customTitleBar,customTitleBarAvailable,openInTabs,showHomeTab,effectiveFrame:'native'}),windowSettings:async value=>windowSaved.push(value),recoveryOptions:async()=>({enabled:false,seconds:30}),author:()=>pending?new Promise(r=>release=r):Promise.resolve('Public author'),recoverySettings:async()=>{},authorSave:async v=>v},
   modal:()=>{const box=element('dialog');box.className='desktop-options';box.open=true;boxes.push(box);document.activeElement=document.body;opened();return box;},
   addFontOptions:async()=>{},modalButton:(box,label,fn)=>{const b=element('button');b.textContent=label;b.action=fn;box.append(b);return b;}
  };
  vm.createContext(context);vm.runInContext(source.slice(start,end)+'\nthis.runOptions=showOptions;',context);
  const open=async()=>{const result=context.runOptions();await opening;return {box:boxes.at(-1),result};};
  const clear=()=>focused.splice(0);const close=box=>{box.close();clear();box.dispatchClose();};
- return {windowSaved,languageSaved,interfaceSaved,restarts,document,inner,child,target,context,boxes,focused,originalFrame,originalFile,originalController,element,open,clear,close,release:()=>release('Public delayed author')};
+ return {windowSaved,languageSaved,interfaceSaved,defaultFormatSaved,restarts,document,inner,child,target,context,boxes,focused,originalFrame,originalFile,originalController,element,open,clear,close,release:()=>release('Public delayed author')};
 }
 
 test('Options focuses its attached first General control before delayed author IPC',async()=>{
@@ -134,4 +134,20 @@ test('a failed interface-size write keeps Options open and prevents restart',asy
  const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box);
  await assert.rejects(nodes.find(node=>node.id==='display-language-restart-now').action(),/interface-size failure/);
  assert.equal(box.open,true);assert.deepEqual(f.restarts,[]);
+});
+test('General options lets the user choose the default format and commits it only on Save',async()=>{
+ const f=fixture({home:true,defaultSaveFormat:'opendocument'}),{box,result}=await f.open();await result;
+ const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box);
+ const field=nodes.find(n=>n.id==='default-save-format');
+ assert(field);assert.equal(field.value,'opendocument');
+ assert.equal(field.parentElement.textContent,'defaultSaveFormat');
+ assert.deepEqual(field.children.map(n=>[n.value,n.textContent]),[['office','defaultSaveFormatOffice'],['opendocument','defaultSaveFormatOpenDocument']]);
+ assert(nodes.some(n=>n.id==='default-save-format-description'));
+ field.value='office';assert.deepEqual(f.defaultFormatSaved,[]);
+ await nodes.find(n=>n.className==='btn btn-primary').action();
+ assert.deepEqual(f.defaultFormatSaved,['office']);
+ const cancelled=fixture({defaultSaveFormat:'office'}),dialog=await cancelled.open();await dialog.result;
+ all(dialog.box).find(n=>n.id==='default-save-format').value='opendocument';
+ all(dialog.box).find(n=>n.textContent==='cancel').action();
+ assert.deepEqual(cancelled.defaultFormatSaved,[]);
 });
