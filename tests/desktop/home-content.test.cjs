@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-function fixture({embedded=false,language='en',recents=[]}={}){
+function fixture({embedded=false,language='en',recents=[],personalTemplates,personalResponse,capture=false}={}){
  const document={createElement:tag=>new Element(tag),createElementNS:(ns,tag)=>new Element(tag,ns)};
  class Element{
   constructor(tag,ns){this.tagName=tag;this.namespaceURI=ns;this.ownerDocument=document;this.children=[];this.attrs={};this.dataset={};this.className='';this.value='';this.classList={add:name=>{this.className+=' '+name}}}
   append(...nodes){this.children.push(...nodes)}
   replaceChildren(...nodes){this.children=nodes}
   setAttribute(key,value){this.attrs[key]=value}
+  removeAttribute(key){delete this.attrs[key]}
+  focus(){this.focused=true}
   set textContent(value){this.value=String(value);this.children=[]}
   get textContent(){return this.value+this.children.map(node=>node.textContent).join('')}
  }
  const container=new Element('div'),actions=[],strings=language==='fr'?{home:'Accueil',new:'Nouveau',open:'Ouvrir',options:'Options',help:'Aide',about:'À propos',recent:'Récents',browse:'Parcourir',privacy:'Les documents restent sur cet ordinateur'}:{home:'Home',new:'New',open:'Open',options:'Options',help:'Help',about:'About',recent:'Recent',browse:'Browse',privacy:'Documents stay on this computer'};
- const info={embedded,language,recents,strings:{...strings,blankDoc:'Blank document',blankBook:'Blank workbook',blankSlide:'Blank presentation',name:'Name',modified:'Date modified',noRecent:'No recent documents'},templates:Array.from({length:4},(_,i)=>({id:'public-'+i,title:'Public template '+i,thumb:language+'/public-'+i+'.png'}))};
+ const info={embedded,language,recents,personalTemplates,capture,strings:{...require('../../desktop/personal-template-strings.cjs'),...strings,blankDoc:'Blank document',blankBook:'Blank workbook',blankSlide:'Blank presentation',name:'Name',modified:'Date modified',noRecent:'No recent documents'},templates:Array.from({length:4},(_,i)=>({id:'public-'+i,title:'Public template '+i,thumb:language+'/public-'+i+'.png'}))};
  const window={EOHomeTheme:{bind(){}}};
  vm.runInNewContext(fs.readFileSync(process.env.EO_HOME_SOURCE||path.join(__dirname,'../../desktop/home.js'),'utf8'),{window,Intl,Date});
- const render=view=>window.EODesktopHome.render(container,info,(...args)=>actions.push(args),view);
+ const render=view=>window.EODesktopHome.render(container,info,(...args)=>{actions.push(args);return personalResponse?.(...args);},view);
  const all=(predicate,node=container)=>[...(predicate(node)?[node]:[]),...node.children.flatMap(child=>all(predicate,child))];
  const cls=name=>all(node=>node.className.split(' ').includes(name));
  render('home');return {container,all,cls,actions,strings,render};
@@ -62,4 +64,24 @@ test("recent list cells hold the date and the remove button, never a stringified
  assert.equal(header.children.length,row.children.length);
  const remove=f.all(node=>node.tagName==="button"&&node.className==="recent-remove")[0];
  remove.onclick();assert.deepEqual(f.actions.at(-1),["recent-remove","r1"]);
+});
+test('File > New shows distinct Personal previews and keyboard-focusable local actions; Home/Open and capture do not',async()=>{
+ const saved={id:'personal-42',name:'Public & <safe>',preview:'One <two> & three'};
+ const thumbnail={id:'personal-43',name:'Image',preview:'Fallback',thumbnail:'data:image/png;base64,public-test'};
+ const f=fixture({embedded:true,personalTemplates:[saved,thumbnail],personalResponse:(action)=>action==='personal-template-remove'?[saved]:[saved,thumbnail]});
+ f.render('home');assert.equal(f.cls('personal-templates').length,0);
+ f.render('open');assert.equal(f.cls('personal-templates').length,0);
+ f.render('new');assert.equal(f.cls('personal-templates').length,1);
+ assert.equal(f.cls('personal-templates-heading')[0].textContent,'PersonalAdd a template');
+ assert.equal(f.cls('personal-template-preview')[0].textContent,'One <two> & three');
+ const raster=f.all(node=>node.tagName==='img',f.cls('personal-templates')[0])[0];assert.equal(raster.src,thumbnail.thumbnail);
+ const cards=f.cls('personal-template-card');assert.equal(cards.length,2);
+ cards[0].children[0].onclick();assert.deepEqual(f.actions.at(-1),['personal-template-open',saved.id]);
+ assert.equal(cards[1].children[1].attrs['aria-label'],'Remove Image from Personal');
+ await cards[1].children[1].onclick();assert.deepEqual(f.actions.at(-1),['personal-template-remove',thumbnail.id]);
+ assert.equal(f.cls('personal-template-card').length,1);
+ let add=f.cls('personal-templates-heading')[0].children[1];assert.equal(add.focused,true);
+ await add.onclick();assert.deepEqual(f.actions.at(-1),['personal-template-import',undefined]);assert.equal(f.cls('personal-template-card').length,2);
+ const capture=fixture({embedded:true,personalTemplates:[saved],capture:true});capture.render('new');
+ assert.equal(capture.cls('personal-templates').length,0);
 });

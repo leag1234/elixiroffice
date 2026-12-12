@@ -27,7 +27,8 @@ if(process.platform==='linux'&&require('./speech.cjs').daemonAvailable()){app.co
 protocol.registerSchemesAsPrivileged([{scheme:resources.SCHEME,privileges:{standard:true,secure:true,supportFetchAPI:true,codeCache:true,corsEnabled:true}}]);
 const assets = app.isPackaged ? path.join(process.resourcesPath,'assets') : path.join(__dirname,'assets');
 let conversionRuntime;
-let win, settings={recents:[],fontConsent:false},tabHost,appClosing=false,documentHandlersReady=false,updateController,systemExiting=false,updateExitSafe=true,residentTray=null,warmEditorManager=null;
+const personalTemplates=require('./personal-templates.cjs');
+let win, settings={recents:[],personalTemplates:[],fontConsent:false},tabHost,appClosing=false,documentHandlersReady=false,updateController,systemExiting=false,updateExitSafe=true,residentTray=null,warmEditorManager=null;
 const {DocumentRegistry,MAX_DOCUMENTS}=require('./document-registry.cjs');
 const registry=new DocumentRegistry({documentURL:resources.ORIGIN+'/index.html',shellURL:resources.ORIGIN+'/tabs.html',report:()=>safety.log('tab-notification-failure')});
 const documentState=()=>registry.context().state;
@@ -81,7 +82,7 @@ let captureOptions,captureStartupError;
 let languageInfo,defaultDocumentLanguage;
 function documentLanguage(){return captureOptions?languageInfo.language:defaultDocumentLanguage;}
 const fatalFallback={fatalMessage:'ElixirOffice encountered an unexpected problem and needs to close.',fatalDetail:'Changes not yet saved may be lost. Open the app again to continue.',close:'Close'};
-const tabEnglish={...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
+const tabEnglish={...require('./personal-template-strings.cjs'),...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
 function localizedStrings(){
  const strings={...languageInfo?.strings};
  for(const [key,value] of Object.entries(tabEnglish))if(typeof strings[key]!=='string'||!strings[key].trim())strings[key]=value;
@@ -806,7 +807,7 @@ async function remember(target) {
   try{await persist();return true}
   catch(error){await safety.log('file-error');await safety.log(error?.code);return false}
 }
-async function select(filename,prepared,{readOnly=false}={}) {
+async function select(filename,prepared,{readOnly=false,rememberRecent=true}={}) {
   let opened;
   try{opened=prepared||await files.read(filename)}
   catch(error){
@@ -821,7 +822,7 @@ async function select(filename,prepared,{readOnly=false}={}) {
   documentState().current={...metadata,sourceTarget:opened.target,token:crypto.randomUUID(),name:path.basename(opened.target),format,sourceFormat,temporary:tempLocation.isTemporaryPath(opened.target),readOnly:readOnly===true};
   documentState().current.protected=password.encrypted(bytes,sourceFormat);documentState().current.recoveryLocked=documentState().current.protected;
   if(format!==sourceFormat){documentState().current.target=null;documentState().current.name=path.basename(opened.target).replace(/\.[^.]+$/,'.'+format)}
-  documentState().dirty=false;title();await remember(opened.target);
+  documentState().dirty=false;title();if(rememberRecent)await remember(opened.target);
   return {token:documentState().current.token,name:documentState().current.name,bytes:new Uint8Array(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,runtime:conversionRuntime};
 }
 let homeFontDiscovery,homeFontGeneration;
@@ -893,7 +894,7 @@ async function start() {
   await printer.cleanup().catch(()=>safety.log('print-cleanup-failure'));
   preferences=require('./settings-store.cjs')(app.getPath('userData'));
   recovery=new (require('./recovery.cjs').Recovery)(app.getPath('userData'));
-  try{settings=JSON.parse(await fs.readFile(path.join(app.getPath('userData'),'desktop-settings.json'),'utf8'));settings.recents=require('./recent-files.cjs').normalize(settings.recents);settings.fontConsent=settings.fontConsent===true;}
+  try{settings=JSON.parse(await fs.readFile(path.join(app.getPath('userData'),'desktop-settings.json'),'utf8'));settings.recents=require('./recent-files.cjs').normalize(settings.recents);settings.personalTemplates=personalTemplates.normalize(settings.personalTemplates);settings.fontConsent=settings.fontConsent===true;}
   catch(error){if(error.code!=='ENOENT')throw error}
   const preferred=captureOptions?captureOptions.locales:[...(app.getPreferredSystemLanguages?.()||[]),app.getLocale()];
   languageInfo=await locale.load(assets,preferred,captureOptions?undefined:{argv:process.argv.slice(app.isPackaged?1:2),setting:settings.displayLanguage});
@@ -1024,13 +1025,50 @@ async function start() {
     if(!captureOptions||!captureOptions.locales.includes(language))throw Error('Capture locale unavailable');
     languageInfo=await locale.load(assets,[language]);return {...languageInfo,documentLanguage:documentLanguage(),strings:localizedStrings(),capture:true};
   });
+  const personalList=()=>captureOptions?[]:personalTemplates.list(settings.personalTemplates);
+  const personalAvailable=()=>{if(captureOptions)throw Error(t('personalTemplateUnavailable'));};
+  function updatePersonalTemplates(change){
+    return preferenceWrite(async()=>{
+      const updated=change(settings.personalTemplates);
+      await preferences.save({...settings,personalTemplates:updated});
+      settings.personalTemplates=updated;
+      return personalList();
+    });
+  }
+  handle('personal-template-import',()=>operation(async()=>{
+    personalAvailable();
+    const document=registry.context(),validate=registry.capture(document.id);
+    const result=await dialog.showOpenDialog(documentWindow(),{title:t('addPersonalTemplate'),properties:['openFile'],filters:saveAs.filters({format:'docx'},t,'dotx')});
+    validate();if(result.canceled)return null;
+    let file;
+    try{file=await personalTemplates.read(result.filePaths[0]);}catch{throw Error(t('personalTemplateInvalid'));}
+    validate();
+    try{return await updatePersonalTemplates(entries=>personalTemplates.add(entries,file.target,file.bytes,file.hash));}
+    catch(error){throw Error(t(error.message==='personalTemplateLimit'?'personalTemplateLimit':'personalTemplateUnavailable'));}
+  }));
+  handle('personal-template-remove',id=>operation(async()=>{
+    personalAvailable();
+    if(typeof id!=='string'||!settings.personalTemplates.some(item=>item.id===id))return personalList();
+    try{return await updatePersonalTemplates(entries=>entries.filter(item=>item.id!==id));}
+    catch{throw Error(t('personalTemplateUnavailable'));}
+  }));
+  handle('personal-template-open',id=>operation(async()=>{
+    personalAvailable();
+    const item=settings.personalTemplates.find(entry=>entry.id===id);
+    if(!item)throw Error(t('personalTemplateUnavailable'));
+    let opened;
+    try{opened=await personalTemplates.read(item.target);if(opened.hash!==item.hash)throw Error('Template changed');}
+    catch{throw Error(t('personalTemplateUnavailable'));}
+    // Never adopt the template as the new document's destination.
+    return prepareDocument(()=>select(item.target,opened,{rememberRecent:false}));
+  }));
   handle('home',async()=>{
     const recents=await require('./recent-files.cjs').metadata(settings.recents,async error=>{
       await safety.log('file-error');await safety.log(error?.code);
     });
     const templates=JSON.parse(await fs.readFile(path.join(assets,'desktop-home/templates.json'),'utf8'));
     const fontOptions=await templateFonts(templates,documentLanguage(),documentState().pending.length>0||!!documentState().initialSelection);
-    return {templates:templates.map(item=>require('./templates.cjs').resolve(item,documentLanguage(),fontOptions)),recents};
+    return {templates:templates.map(item=>require('./templates.cjs').resolve(item,documentLanguage(),fontOptions)),personalTemplates:captureOptions?undefined:personalList(),recents};
   });
   handle('return-home',()=>operation(async()=>{
     const decision=await discard(true);if(decision!==true)return decision;
@@ -1250,7 +1288,12 @@ async function start() {
     }
     operationStage(token,operationId,'writing');
     const saved=await withDestination(result.filePath,{copy:true},()=>files.atomic(result.filePath,bytes,selected?(selected.state||{absent:true}):undefined,writeOptions));
-    return {artifactId:documentState().artifacts.register(saved,documentState().current.token),name:path.basename(saved.target),bytes:saved.bytes,format,durabilityUnconfirmed:saved.durabilityUnconfirmed===true,backupName:saved.backupName||null};
+    let personalTemplateWarning;
+    if(format==='dotx'&&!captureOptions){
+      try{await updatePersonalTemplates(entries=>personalTemplates.add(entries,saved.target,bytes,saved.hash));}
+      catch(error){personalTemplateWarning=t(error.message==='personalTemplateLimit'?'personalTemplateSavedFull':'personalTemplateSavedNotListed');}
+    }
+    return {artifactId:documentState().artifacts.register(saved,documentState().current.token),name:path.basename(saved.target),bytes:saved.bytes,format,durabilityUnconfirmed:saved.durabilityUnconfirmed===true,backupName:saved.backupName||null,...(personalTemplateWarning?{personalTemplateWarning}:{})};
   })));
   handle('recovery-failure',()=>safety.log('recovery-failure').then(()=>true));
   handle('release-state',()=>captureOptions?null:updateController.decorate(releaseNotice.notice()));

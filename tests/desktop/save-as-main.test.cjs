@@ -232,10 +232,14 @@ test('Save As DOTX commits a typed template copy and keeps DOCX as the active do
   let selected=await env.invoke('save-as-choose',token,'dotx');
   await assert.rejects(env.invoke('export',token,new Uint8Array(word({mime:regular})),'dotx',protection,undefined,selected.ticket),/Invalid Word template output/);
   await assert.rejects(fsp.stat(target),{code:'ENOENT'});
+  assert.equal((await env.invoke('home')).personalTemplates.length,0);
   env.saveResponses.push({canceled:false,filePath:target});
   selected=await env.invoke('save-as-choose',token,'dotx');
   const data=word(),saved=await env.invoke('export',token,new Uint8Array(data),'dotx',protection,undefined,selected.ticket);
-  assert.equal(saved.format,'dotx');assert.equal(saved.name,'office-template.dotx');
+  assert.equal(saved.format,'dotx');assert.equal(saved.name,'office-template.dotx');assert.equal(saved.personalTemplateWarning,undefined);
+  const personal=(await env.invoke('home')).personalTemplates;
+  assert.deepEqual(Array.from(personal,entry=>entry.name),['office-template']);
+  assert.equal(personal[0].preview,require('./fixtures/word-template.cjs').marker);
   assert.deepEqual(await fsp.readFile(target),data);assert.deepEqual(await fsp.readFile(source),original);
   assert.equal((await env.invoke('save-as-info',token)).defaultFormat,'docx','template export does not adopt its destination');
  }finally{await env.cleanup()}

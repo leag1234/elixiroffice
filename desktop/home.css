@@ -18,3 +18,15 @@
 .files tr:hover .recent-remove,.recent-remove:focus-visible{opacity:1}
 .recent-remove:hover{background:var(--hover);color:var(--text)}
 @media (hover:none){.recent-remove{opacity:1}}
+
+.personal-templates{margin-block:24px}
+.personal-templates-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-block-end:12px}
+.personal-templates-heading .section-title{margin:0}
+.personal-template-card{position:relative;max-width:100%}
+.personal-template-card .tile-label{overflow-wrap:anywhere;padding-inline-end:25px}
+.personal-template-remove{position:absolute;inset-inline-end:0;inset-block-end:0;font-size:1rem;line-height:1;padding:2px 6px}
+.thumb-personal{background:var(--surface);text-align:start;border-inline-start:3px solid var(--eo-module-word)}
+.thumb-personal img{width:100%;height:100%;object-fit:contain;object-position:top center;display:block}
+.personal-template-preview{color:var(--text-2);padding:12px 9px;font-size:8px;line-height:1.4;overflow-wrap:anywhere;overflow:hidden;height:100%;box-sizing:border-box}
+.personal-template-preview:not([hidden]){display:block}
+.personal-template-preview .ic{display:block;margin:24px auto;color:var(--eo-module-word)}

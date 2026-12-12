@@ -32,6 +32,44 @@ function render(container,info,actions,view='home'){
    tile.append(thumb,element('span','tile-label',template.title||t(template.titleKey)));tile.dataset.template=template.id;tiles.append(tile);
   }
   section.append(tiles);main.append(section);
+  if(view==='new'&&!info.capture&&Array.isArray(info.personalTemplates)){
+   const gallery=element('section','personal-templates');main.append(gallery);
+   let busy=false;
+   async function update(command,id){
+    if(busy)return;
+    busy=true;gallery.setAttribute('aria-busy','true');
+    try{
+     const updated=await actions(command,id);
+     if(Array.isArray(updated)){info.personalTemplates=updated;draw().focus();}
+    }finally{busy=false;gallery.removeAttribute('aria-busy');}
+   }
+   function draw(){
+    const heading=element('div','personal-templates-heading'),title=element('h2','section-title',t('personalTemplates'));
+    const add=button(t('addPersonalTemplate'),()=>update('personal-template-import'));heading.append(title,add);
+    gallery.replaceChildren(heading);
+    if(!info.personalTemplates.length)gallery.append(element('p','recent-empty',t('noPersonalTemplates')));
+    else{
+     const cards=element('div','tiles');
+     for(const template of info.personalTemplates){
+      const card=element('div','personal-template-card'),tile=button('',()=>{if(!busy)actions('personal-template-open',template.id);},'tile tile-template');
+      const preview=element('span','thumb thumb-personal'),excerpt=element('span','personal-template-preview');
+      preview.setAttribute('aria-hidden','true');
+      if(template.preview){excerpt.dir='auto';excerpt.textContent=template.preview;}else excerpt.append(icon('word'));
+      preview.append(excerpt);
+      if(template.thumbnail){
+       const image=element('img');image.alt='';image.onload=()=>{excerpt.hidden=true;};image.onerror=()=>image.remove();image.src=template.thumbnail;preview.append(image);
+      }
+      const name=element('span','tile-label');name.append(element('bdi','',template.name));tile.append(preview,name);
+      const remove=button('×',()=>update('personal-template-remove',template.id),'btn personal-template-remove'),removeLabel=t('removePersonalTemplate').replace('{name}',()=>template.name);
+      remove.setAttribute('aria-label',removeLabel);remove.setAttribute('title',removeLabel);
+      card.append(tile,remove);cards.append(card);
+     }
+     gallery.append(cards);
+    }
+    return add;
+   }
+   draw();
+  }
  }
  const recent=element('section','recent'),head=element('div','recent-head');head.append(element('h2','section-title',t('recent')),element('span','recent-fill'),button(t('browse'),()=>actions('open')));
  if(info.recents.length){const clear=button(t('clearRecents'),()=>actions('recents-clear'),'recent-clear');clear.setAttribute('title',t('clearRecents'));clear.setAttribute('aria-label',t('clearRecents'));head.append(clear);}
