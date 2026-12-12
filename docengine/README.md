@@ -59,6 +59,9 @@ error `code`.
   body is that file (for example `application/pdf`) and `X-Docengine-Manifest` contains the compact
   JSON manifest encoded as base64. With several outputs, the response is `application/zip` containing
   `manifest.json` and every output. Errors remain JSON.
+- For PDF output, `document.pages` is the total page count. `document.page_sizes_pt`
+  is a prefix of dimensions in page order (up to the first 9,999 pages); it can be
+  shorter than the page count.
 - The manifest reports `fonts.requested` from a cheap OOXML/ODF XML scan, with OOXML theme slots
   resolved to the document theme typefaces. `fonts.substituted` comes from `pdffonts` on the
   generated PDF when available; otherwise it falls back to the static substitution map or

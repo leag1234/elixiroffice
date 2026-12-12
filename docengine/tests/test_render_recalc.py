@@ -3,77 +3,52 @@
 
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
+from xml.sax.saxutils import escape
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from docengine import render, recalc
 from docengine.errors import EngineError
 
-X2T = os.environ.get("DOCENGINE_X2T", "/opt/docengine/server/FileConverter/bin/x2t")
-FONTS = os.path.join(os.path.dirname(X2T), "AllFonts.js")
+def make_pdf(path, sizes):
+    """Write blank pages with known dimensions; no document converter needed."""
+    kids = " ".join(f"{i} 0 R" for i in range(3, len(sizes) + 3))
+    objects = ["<< /Type /Catalog /Pages 2 0 R >>",
+               f"<< /Type /Pages /Count {len(sizes)} /Kids [ {kids} ] >>"]
+    objects.extend(
+        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Resources << >> >>"
+        for w, h in sizes
+    )
+    content = bytearray(b"%" b"PDF-1.4\n")
+    offsets = [0]
+    for i, obj in enumerate(objects, 1):
+        offsets.append(len(content))
+        content.extend(f"{i} 0 obj\n{obj}\nendobj\n".encode())
+    xref = len(content)
+    content.extend(f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode())
+    for offset in offsets[1:]:
+        content.extend(f"{offset:010d} 00000 n \n".encode())
+    content.extend(
+        f"trailer\n<< /Root 1 0 R /Size {len(offsets)} >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    )
+    Path(path).write_bytes(content)
 
 
-def make_pdf(path, pages=3):
-    """Build a N-page PDF with x2t from a minimal DOCX built by hand."""
-    import zipfile
-    docx = path + ".docx"
-    paras = "".join(
-        "<w:p><w:r><w:t>Page %d hello world</w:t></w:r></w:p>" % (i + 1)
-        + ("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>" if i < pages - 1 else "")
-        for i in range(pages)
-    )
-    content = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-        "<w:body>" + paras + "</w:body></w:document>"
-    )
-    ct = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-        '<Default Extension="xml" ContentType="application/xml"/>'
-        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
-        "</Types>"
-    )
-    rels = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
-        "</Relationships>"
-    )
-    with zipfile.ZipFile(docx, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("[Content_Types].xml", ct)
-        z.writestr("_rels/.rels", rels)
-        z.writestr("word/document.xml", content)
-    tmp = tempfile.mkdtemp()
-    xml = os.path.join(tmp, "task.xml")
-    with open(xml, "w") as fh:
-        fh.write(
-            '<?xml version="1.0" encoding="UTF-8"?>'
-            "<TaskQueueDataConvert>"
-            "<m_sFileFrom>%s</m_sFileFrom><m_sFileTo>%s</m_sFileTo>"
-            "<m_nFormatTo>513</m_nFormatTo>"
-            "<m_sFontDir>/opt/docengine/fonts</m_sFontDir>"
-            "<m_sAllFontsPath>%s</m_sAllFontsPath>"
-            "<m_sTempDir>%s</m_sTempDir>"
-            "</TaskQueueDataConvert>" % (docx, path, FONTS, tmp)
-        )
-    r = subprocess.run([X2T, xml], capture_output=True, text=True, timeout=120)
-    assert r.returncode == 0 and os.path.isfile(path), r.stdout + r.stderr
-
-
-def make_xlsx(path, cached=None):
+def make_xlsx(path, cached=None, formulas=None):
     """Minimal XLSX with formulas; cached: dict cell->value or None."""
     import zipfile
     cached = cached or {}
     cells = []
-    for ref, formula in [("B1", "A1+A2"), ("B2", "A1*A2"), ("B3", "NOSUCHFUNC(1)"), ("B4", "1/0")]:
+    if formulas is None:
+        formulas = [("B1", "A1+A2"), ("B2", "A1*A2"), ("B3", "NOSUCHFUNC(1)"), ("B4", "1/0")]
+    for ref, formula in formulas:
         v = "<v>%s</v>" % cached[ref] if ref in cached else "<v></v>"
-        cells.append('<c r="%s"><f>%s</f>%s</c>' % (ref, formula, v))
+        cells.append('<c r="%s"><f>%s</f>%s</c>' % (ref, escape(formula), v))
     cells.append('<c r="A1"><v>10</v></c><c r="A2"><v>32</v></c>')
     sheet = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -115,14 +90,16 @@ def make_xlsx(path, cached=None):
         z.writestr("xl/worksheets/sheet1.xml", sheet)
 
 
-@unittest.skipUnless(shutil.which("pdftoppm"), "needs poppler")
+@unittest.skipUnless(shutil.which("pdfinfo") and shutil.which("pdftoppm"), "needs poppler")
 class TestRender(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp()
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.tmp = temp.name
         cls.pdf = os.environ.get("DOCENGINE_TEST_PDF") or os.path.join(cls.tmp, "t.pdf")
         if not os.path.isfile(cls.pdf):
-            make_pdf(cls.pdf, 3)
+            make_pdf(cls.pdf, [(612, 792)] * 3)
 
     def test_page_info(self):
         info = render.pdf_page_info(self.pdf)
@@ -160,11 +137,37 @@ class TestRender(unittest.TestCase):
             render.render_png(self.pdf, os.path.join(self.tmp, "x"), [99], dpi=96)
 
 
-@unittest.skipUnless(os.path.isfile(X2T), "needs server image")
+    def test_page_count_and_out_of_order_render_beyond_size_scan(self):
+        pdf = os.path.join(self.tmp, "long.pdf")
+        make_pdf(pdf, [(12, 24)] * 10000 + [(18, 24)])
+        info = render.pdf_page_info(pdf)
+        self.assertEqual(info["pages"], 10001)
+        self.assertEqual(info["page_sizes_pt"], [[12, 24]] * 9999)
+        out = os.path.join(self.tmp, "long-pages")
+        pngs = render.render_png(pdf, out, [10001, 1], dpi=72)
+        self.assertEqual([(p["page"], p["width_px"], p["height_px"]) for p in pngs],
+                         [(10001, 18, 24), (1, 12, 24)])
+        self.assertEqual(sorted(os.listdir(os.path.join(out, "pages"))),
+                         ["page-0001.png", "page-10001.png"])
+
+
+class TestPdfInfoParsing(unittest.TestCase):
+    def test_dimensions_do_not_slide_over_missing_page(self):
+        out = mock.Mock(returncode=0, stdout=(
+            "Pages: 4\nPage 3 size: 300 x 400 pts\nPage 1 size: 100 x 200 pts\n"
+        ))
+        with tempfile.NamedTemporaryFile() as pdf, \
+                mock.patch.object(render, "_pdfinfo", return_value="pdfinfo"), \
+                mock.patch.object(render.subprocess, "run", return_value=out):
+            self.assertEqual(render.pdf_page_info(pdf.name),
+                             {"pages": 4, "page_sizes_pt": [[100, 200]]})
+
+
 class TestRecalc(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp()
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.tmp = temp.name
 
     def test_convert_args(self):
         a = recalc.convert_args("xlsx", "full", None)
@@ -191,6 +194,17 @@ class TestRecalc(unittest.TestCase):
         r = recalc.scan_errors(p)
         self.assertEqual(r["formulas"], 4)
         self.assertTrue(any(e["cell"] == "B4" and e["error"] == "#DIV/0!" for e in r["error_cells"]))
+
+    def test_scan_ignores_quoted_strings_and_sheet_names(self):
+        p = os.path.join(self.tmp, "quoted.xlsx")
+        make_xlsx(p, formulas=[
+            ("B1", '"Appointment ("'),
+            ("B2", '"Text ""LiteralFunc("" here" & _xlfn.NESTEDFUNC(1)'),
+            ("B3", "SUM('Planner''s Forecast ('!A1, REALFUNC(INNERFUNC(2)))"),
+        ])
+        r = recalc.scan_errors(p)
+        self.assertEqual(r["formulas"], 3)
+        self.assertEqual(r["unsupported_functions"], ["INNERFUNC", "NESTEDFUNC", "REALFUNC"])
 
 
 if __name__ == "__main__":
