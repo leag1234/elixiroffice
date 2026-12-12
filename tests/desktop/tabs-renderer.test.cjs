@@ -18,7 +18,7 @@ function fixture(){
  const state=(revision,id)=>({windowId:'owner',revision,activeId:id,documents:[{id,name:id,dirty:false,closing:false,status:'ready'}]});
  const initialize=state=>resolve({strings:{tabsLabel:'Documents',tabNew:'New document',tabClose:'Close {name}',tabCloseHint:'Delete',tabUntitled:'Untitled',tabModified:'Unsaved changes'},language:'en',direction:'ltr',state});
  elements['#tab-error'].hidden=true;
- return {window,elements,state,initialize,emit:value=>listener(value),limit:()=>limitListener(),label:()=>elements['#tabs'].children[0].children[0].children.find(n=>n.className==='document-name').textContent};
+ return {window,body:document.body,elements,state,initialize,emit:value=>listener(value),limit:()=>limitListener(),label:()=>elements['#tabs'].children[0].children[0].children.find(n=>n.className==='document-name').textContent};
 }
 test('tab changes arriving before initialization are queued and newer state wins',async()=>{
  const f=fixture();assert.doesNotThrow(()=>f.emit(f.state(2,'newer')));
@@ -60,4 +60,21 @@ for(const [name,symbol] of [['Public.docx','word'],['Public.ODT','word'],['Publi
  const tab=f.elements['#tabs'].children[0].children[0],icon=tab.children.find(n=>n.tagName==='svg'),dot=tab.children.find(n=>n.className==='document-dirty');
  assert(icon);assert.equal(icon.attributes['aria-hidden'],'true');assert.equal(icon.children[0].attributes.href,'/example/local-assets/desktop-home/icons.svg#i-'+symbol);
  assert.equal(dot.textContent,'●');assert.equal(dot.attributes['aria-hidden'],'true');assert.equal(tab.attributes['aria-label'],'⁨'+name+'⁩, Unsaved changes');assert.equal(f.label(),name);
+});
+
+test('native compact density changes only the strip class and leaves tab controls intact',async()=>{
+ const f=fixture(),state={...f.state(1,'document'),effectiveFrame:'native',openInTabs:true,stripVisible:true};
+ f.initialize(state);await new Promise(setImmediate);
+ assert.equal(f.body.classList.contains('compact-tabs'),false);
+ f.emit({...state,revision:2,compactDocumentTabs:true});
+ assert.equal(f.body.classList.contains('compact-tabs'),true);
+ assert.equal(f.body.classList.contains('compact'),false);
+ const [label,close]=f.elements['#tabs'].children[0].children;
+ assert.equal(label.attributes.role,'tab');assert.equal(label.tabIndex,0);
+ assert.equal(close.attributes['aria-label'],'Close ⁨document⁩');assert.equal(f.elements['#tab-bar'].hidden,false);
+ f.emit({...state,revision:3,compactDocumentTabs:true,stripVisible:false});
+ assert.equal(f.elements['#tab-bar'].hidden,true);
+ f.emit({...state,revision:4,effectiveFrame:'compact',compactDocumentTabs:true});
+ assert.equal(f.body.classList.contains('compact-tabs'),false);
+ assert.equal(f.body.classList.contains('compact'),true);
 });

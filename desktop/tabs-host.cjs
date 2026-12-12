@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const path=require('node:path');
-const STRIP_HEIGHT=44;
+const STRIP_HEIGHT=44,COMPACT_STRIP_HEIGHT=36;
 const {policy,COMPACT_HEIGHT}=require('./window-chrome.cjs');
 function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,root,shellURL,strings,language,direction,actions,navigation=()=>({openInTabs:true}),diagnostics=()=>{},geometry={},interfaceScale=()=>1,platform=process.platform,chrome=()=>({})}){
  let compactDisabled=false,disableReady;const idleWaiters=new Set(),overlayHeights=new WeakMap();
@@ -9,12 +9,13 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
  const reportFrameFailure=owner=>{try{Promise.resolve((actions.frameFailure||actions.failure)?.(owner)).catch(()=>{});}catch{}};
  function disableCompact(owner){compactDisabled=true;if(!disableReady)disableReady=Promise.resolve().then(()=>actions.disableCompact?.()).catch(()=>reportFrameFailure(owner));return disableReady;}
  const stripVisible=owner=>owner.openInTabs&&registry.documents(owner.id).some(document=>document.state.current||document.name);
- const contentTop=owner=>Math.ceil((owner.frame?.effectiveFrame==='compact'?COMPACT_HEIGHT:(stripVisible(owner)?STRIP_HEIGHT:0))*interfaceScale());
+ const compactDocumentTabs=owner=>owner.frame?.effectiveFrame!=='compact'&&navigation().compactDocumentTabs===true;
+ const contentTop=owner=>Math.ceil((owner.frame?.effectiveFrame==='compact'?COMPACT_HEIGHT:(stripVisible(owner)?(compactDocumentTabs(owner)?COMPACT_STRIP_HEIGHT:STRIP_HEIGHT):0))*interfaceScale());
  const snapshot=owner=>{
   const active=registry.active(owner.id),state=active?.state,quick=state?.current?state.chromeState:null;
   const ready=!!active&&!owner.replacingFrame&&!owner.closeAllPending&&!active.closing&&active.status==='ready'&&!state.busy&&!state.moving&&!state.closePending;
   return {...registry.snapshot(owner.id),openInTabs:owner.openInTabs,stripVisible:!!stripVisible(owner),showHomeTab:navigation().showHomeTab===true,
-   effectiveFrame:owner.frame?.effectiveFrame||'native',titleHeight:contentTop(owner),
+   effectiveFrame:owner.frame?.effectiveFrame||'native',compactDocumentTabs:compactDocumentTabs(owner),titleHeight:contentTop(owner),
    quick:quick?Object.fromEntries(Object.entries(quick).map(([name,value])=>[name,{...value,enabled:value.enabled&&ready}])):null};
  };
  const changed=windowId=>{

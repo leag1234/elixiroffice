@@ -21,6 +21,7 @@
   if(current&&state.revision<current.revision)return;
   const compact=state.effectiveFrame==='compact',active=state.documents.find(item=>item.id===state.activeId);
   document.body.classList.toggle('compact',compact);
+  document.body.classList.toggle('compact-tabs',!compact&&state.compactDocumentTabs===true);
   document.querySelector('#tab-bar').hidden=!compact&&(state.openInTabs===false||state.stripVisible===false);
   list.hidden=compact&&(!state.openInTabs||!state.stripVisible);
   single.hidden=!compact||state.openInTabs&&state.stripVisible;single.dataset.hasDocument=String(!!active?.name);

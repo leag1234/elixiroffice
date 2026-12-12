@@ -81,7 +81,7 @@ let captureOptions,captureStartupError;
 let languageInfo,defaultDocumentLanguage;
 function documentLanguage(){return captureOptions?languageInfo.language:defaultDocumentLanguage;}
 const fatalFallback={fatalMessage:'ElixirOffice encountered an unexpected problem and needs to close.',fatalDetail:'Changes not yet saved may be lost. Open the app again to continue.',close:'Close'};
-const tabEnglish={...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
+const tabEnglish={...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
 function localizedStrings(){
  const strings={...languageInfo?.strings};
  for(const [key,value] of Object.entries(tabEnglish))if(typeof strings[key]!=='string'||!strings[key].trim())strings[key]=value;
@@ -239,8 +239,8 @@ function beginTabDrag(owner,document,token){
 }
 function containsPoint(rect,point){return point.x>=rect.x&&point.x<rect.x+rect.width&&point.y>=rect.y&&point.y<rect.y+rect.height;}
 function inTabStrip(owner,point){
- if(owner.window.isDestroyed())return false;
- const rect=owner.window.getContentBounds();return containsPoint({...rect,height:require('./tabs-host.cjs').STRIP_HEIGHT},point);
+ if(owner.window.isDestroyed()||owner.window.isFullScreen?.())return false;
+ const rect=owner.window.getContentBounds();return containsPoint({...rect,height:tabHost.contentTop(owner)},point);
 }
 async function finishTabDrag(caller,token,drop){
  // The destination renderer's drop can arrive on a different IPC connection.
@@ -964,7 +964,7 @@ async function start() {
    BrowserWindow,WebContentsView,ipcMain,registry,platform:process.platform,session:ses,root:__dirname,shellURL:resources.ORIGIN+'/tabs.html',
    geometry:{restore:restoreGeometry,changed:rememberGeometry},
    interfaceScale:()=>interfaceOptions().value/100,
-   navigation:()=>({openInTabs:settings.openInTabs===true,showHomeTab:settings.showHomeTab===true}),
+   navigation:()=>({openInTabs:settings.openInTabs===true,showHomeTab:settings.showHomeTab===true,compactDocumentTabs:!captureOptions&&settings.compactDocumentTabs===true}),
    chrome:chromeOptions,
    strings:localizedStrings,language:()=>languageInfo.language,direction:()=>['ar','he','ur'].includes(languageInfo.language)?'rtl':'ltr',
    actions:{
@@ -1295,6 +1295,7 @@ async function start() {
     showQuickAccess:settings.showQuickAccess!==false,
     rememberWindowPlacement:settings.rememberWindowPlacement!==false,
     openInTabs:settings.openInTabs===true,showHomeTab:settings.showHomeTab===true,
+    compactDocumentTabs:!captureOptions&&settings.compactDocumentTabs===true,
     keepReadyInBackground:settings.keepReadyInBackground===true||settings.warmEditorInBackground===true,
     hardwareAcceleration:settings.hardwareAcceleration!==false,hardwareAccelerationActive:!graphicsState.disabled,
     customTitleBarAvailable:tabHost.compactAvailable(),
@@ -1302,10 +1303,11 @@ async function start() {
   }));
   handle('window-settings',async value=>{
     if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid window settings');
-    for(const key of ['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration'])if(key in value&&typeof value[key]!=='boolean')throw Error('Invalid window settings');
-    if(!['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration'].some(key=>key in value))throw Error('Invalid window settings');
+    const windowKeys=['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration','compactDocumentTabs'];
+    for(const key of windowKeys)if(key in value&&typeof value[key]!=='boolean')throw Error('Invalid window settings');
+    if(!windowKeys.some(key=>key in value))throw Error('Invalid window settings');
     if(value.customTitleBar&&settings.customTitleBar!==true&&!tabHost.compactAvailable())throw Error(t('nativeTitleBarUnavailable'));
-    for(const key of ['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration'])if(key in value)settings[key]=value[key];
+    for(const key of windowKeys)if(key!=='compactDocumentTabs'&&key in value)settings[key]=value[key];
     if('rememberWindowPlacement' in value){
       clearTimeout(geometryTimer);geometryTimer=null;
       if(!value.rememberWindowPlacement)delete settings.windowState;
@@ -1314,7 +1316,14 @@ async function start() {
         if(placement)settings.windowState=placement;
       }
     }
-    await persist();for(const owner of registry.windows())registry.changed(owner.id);if('showQuickAccess' in value)broadcastQuickAccess();if('keepReadyInBackground' in value){refreshResidentTray();if(!value.keepReadyInBackground)disposeWarmEditor();else if(!visibleWindows().length)scheduleWarmEditor();}return true;
+    if('compactDocumentTabs' in value&&!captureOptions){
+     await preferenceWrite(async()=>{
+      await preferences.save({...settings,compactDocumentTabs:value.compactDocumentTabs});
+      settings.compactDocumentTabs=value.compactDocumentTabs;
+     });
+     for(const owner of registry.windows())tabHost.bounds(owner);
+    }else await persist();
+    for(const owner of registry.windows())registry.changed(owner.id);if('showQuickAccess' in value)broadcastQuickAccess();if('keepReadyInBackground' in value){refreshResidentTray();if(!value.keepReadyInBackground)disposeWarmEditor();else if(!visibleWindows().length)scheduleWarmEditor();}return true;
   });
   handle('recovery-options',()=>({enabled:settings.recoveryEnabled!==false,seconds:[15,30,60,120,300].includes(settings.recoverySeconds)?settings.recoverySeconds:60}));
   handle('recovery-settings',async(value)=>{

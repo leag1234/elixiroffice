@@ -25,7 +25,7 @@ function setup(fault={}){
   constructor(options){this.options=options;this.webContents=new Contents();this.webContents.document=true;views.push(this);}
   setVisible(value){this.visible=value;}setBounds(value){this.bounds=value;}
  }
- const host=createTabHost({BrowserWindow:Window,WebContentsView:View,ipcMain:{handle(name,fn){handlers.set(name,fn)},removeHandler(name){handlers.delete(name)}},registry,session:{},root:'/trusted/desktop',shellURL,strings:()=>({}),language:()=> 'en',direction:()=> 'ltr',navigation:()=>({openInTabs:fault.openInTabs!==false}),platform:fault.platform||'linux',chrome:()=>({customTitleBar:fault.compact===true,overlayAvailable:true}),geometry:{restore:()=>fault.placement},actions:{create(){},close(){},closeWindow(){closes++;},quickAction:fault.quickAction,disableCompact(){disabled++;return fault.disableCompact?.();},windowReplaced(owner,previous){replaced.push({owner,previous});},failure(){failures++;}}});
+ const host=createTabHost({BrowserWindow:Window,WebContentsView:View,ipcMain:{handle(name,fn){handlers.set(name,fn)},removeHandler(name){handlers.delete(name)}},registry,session:{},root:'/trusted/desktop',shellURL,strings:()=>({}),language:()=> 'en',direction:()=> 'ltr',navigation:()=>({openInTabs:fault.openInTabs!==false,compactDocumentTabs:fault.compactDocumentTabs}),interfaceScale:()=>fault.interfaceScale??1,platform:fault.platform||'linux',chrome:()=>({customTitleBar:fault.compact===true,overlayAvailable:true}),geometry:{restore:()=>fault.placement},actions:{create(){},close(){},closeWindow(){closes++;},quickAction:fault.quickAction,disableCompact(){disabled++;return fault.disableCompact?.();},windowReplaced(owner,previous){replaced.push({owner,previous});},failure(){failures++;}}});
  return {host,registry,views,windows,attempts,replaced,disabled:()=>disabled,failures:()=>failures,closes:()=>closes,owner:host.createWindow(),request:(owner,command,...args)=>handlers.get('eo:tabs-shell')({sender:owner.window.webContents,senderFrame:owner.window.webContents.mainFrame},command,...args),from:(event,command,...args)=>handlers.get('eo:tabs-shell')(event,command,...args)};
 }
 test('fullscreen slideshow covers the shell and normal bounds are restored',async()=>{
@@ -37,6 +37,32 @@ test('fullscreen slideshow covers the shell and normal bounds are restored',asyn
  assert.equal(document.view.bounds.width,800);assert.equal(document.view.bounds.height,600);
  owner.window.setFullScreen(false);
  assert.equal(document.view.bounds.y,44);assert.equal(document.view.bounds.height,556);
+});
+
+test('opt-in compact strip rescales an existing native document view and does not alter the native frame',async()=>{
+ const preference={interfaceScale:1.25},e=setup(preference);await e.owner.ready;
+ const {host,owner}=e,{view}=host.addDocument(owner,{state:{current:{format:'xlsx'}}});
+ const initial=() => e.request(owner,'initial').then(result=>result.state);
+ assert.equal((await initial()).compactDocumentTabs,false);
+ assert.equal(view.bounds.y,55);
+ preference.compactDocumentTabs=true;host.bounds(owner);
+ assert.equal((await initial()).compactDocumentTabs,true);
+ assert.equal((await initial()).titleHeight,45);
+ assert.deepEqual(view.bounds,{x:0,y:45,width:800,height:555});
+ assert.equal(owner.window.options.titleBarStyle,undefined);
+ owner.window.setFullScreen(true);assert.equal(view.bounds.y,0);
+ owner.window.setFullScreen(false);assert.equal(view.bounds.y,45);
+ host.setTabbed(owner,false);assert.equal(view.bounds.y,0);
+ host.setTabbed(owner,true);assert.equal(view.bounds.y,45);
+ preference.compactDocumentTabs=false;host.bounds(owner);
+ assert.equal(view.bounds.y,55);
+});
+test('strip density does not change the custom window overlay',async()=>{
+ const e=setup({compact:true,compactDocumentTabs:true,interfaceScale:1.25});await e.owner.ready;
+ const {view}=e.host.addDocument(e.owner,{state:{current:{format:'xlsx'}}});
+ const {state}=await e.request(e.owner,'initial');
+ assert.equal(state.effectiveFrame,'compact');assert.equal(state.compactDocumentTabs,false);
+ assert.equal(state.titleHeight,45);assert.equal(view.bounds.y,45);
 });
 
 test('host distinguishes navigation-loaded state from editor-ready state',async()=>{

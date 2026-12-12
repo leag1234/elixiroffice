@@ -16,7 +16,7 @@ Drag a tab outside its window to open it in a separate window. Drag it onto anot
 
 Current drag limitation: pressing Escape during a drag outside a window can still detach the tab. The same document remains open in the resulting window; use Move document to bring it back.
 
-The system window frame is the default. Options exposes the custom-title-bar preference and allows an existing preference to be disabled. Custom title bars remain unavailable on unqualified platforms, which continue to use their system frame.
+The system window frame is the default. Options exposes the custom-title-bar preference and allows an existing preference to be disabled. Custom title bars remain unavailable on unqualified platforms, which continue to use their system frame. **Use compact document tabs** in File > Options > Window is a separate, off-by-default choice. In a system-framed window with document tabs, it makes the strip 36 rather than 44 CSS pixels high, before interface scaling. The setting applies to open windows without a restart, does not change document zoom, and leaves the custom title bar unchanged.
 
 ## Current qualification
 
