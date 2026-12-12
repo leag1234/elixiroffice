@@ -185,11 +185,16 @@ def verify_runtime(folder, expected, kind=None):
             raise ValueError("Runtime checksum mismatch: " + name)
     return {"path": str(folder), **expected, "artifacts": manifest["artifacts"]}
 
+def local_path(variable, default):
+    """Resolve relative release paths against the caller's working directory."""
+    return Path(os.environ.get(variable) or default).absolute()
+
+
 def output_path(date, label):
     datetime.date.fromisoformat(date)
     if label and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,40}", label):
         raise ValueError("Invalid run label")
-    return Path("(os.environ.get("EO_RELEASE_DIR") or "release")") / ("desktop-0.2.0-" + date + ("-" + label if label else ""))
+    return local_path("EO_RELEASE_DIR", "release") / ("desktop-0.2.0-" + date + ("-" + label if label else ""))
 
 def endpoint(host, root):
     if not host or host.startswith("-") or not re.fullmatch(r"[A-Za-z0-9_.@:-]+", host):
@@ -327,12 +332,20 @@ def clean_environment(node, cache):
 def appimage_tool_cache(root):
     """Manifest-addressed raw inputs live outside disposable release/task caches."""
     root = Path(root).absolute()
-    protected = Path("(os.environ.get("EO_RELEASE_TOOLS_CACHE") or "cache/release-tools")")
+    protected = local_path("EO_RELEASE_TOOLS_CACHE", "cache/release-tools")
     if (".." in root.parts or not root.is_relative_to(protected)
             or any(p.is_symlink() for p in (root, *root.parents))):
-        raise ValueError("Persistent AppImage tool cache must be a regular path under "
-                         "(os.environ.get("EO_RELEASE_TOOLS_CACHE") or "cache/release-tools") (protected from task cleanup)")
+        raise ValueError(f"Persistent AppImage tool cache must be a regular path under {protected} "
+                         "(protected from task cleanup)")
     return root / digest(HERE / "appimage-tools.json")
+
+
+def build_cache_path(root):
+    cache = Path(root).resolve()
+    protected = local_path("EO_CACHE_DIR", "cache").resolve()
+    if not cache.is_relative_to(protected):
+        raise ValueError(f"Large caches must stay under {protected}")
+    return cache
 
 
 def host_preflight(plan, env):
@@ -396,7 +409,7 @@ class Build:
         self.args, self.plan = args, plan
         self.out = Path(plan["output"])
         self.job = self.out.name
-        self.work = Path("(os.environ.get("EO_WORK_DIR") or "wt")") / ("release-beta2-D-" + self.job)
+        self.work = local_path("EO_WORK_DIR", "wt") / ("release-beta2-D-" + self.job)
         self.product, self.upstream = self.work / "product", self.work / "DocumentServer"
         self.driver = self.work / "release-driver"
         self.test_upstream = self.work / "test-upstream"
@@ -709,8 +722,8 @@ def parser():
     p.add_argument("--date", default=datetime.datetime.now(ZoneInfo("Europe/Paris")).date().isoformat())
     p.add_argument("--label", default="")
     p.add_argument("--node", default=os.environ.get("EO_RELEASE_NODE", "node"))
-    p.add_argument("--cache", default="(os.environ.get("EO_RELEASE_BETA2_CACHE") or "cache/release-beta2-D")")
-    p.add_argument("--appimage-tool-cache", type=Path, default=Path("(os.environ.get("EO_RELEASE_TOOLS_CACHE") or "cache/release-tools")/appimage"),
+    p.add_argument("--cache", default=str(local_path("EO_RELEASE_BETA2_CACHE", "cache/release-beta2-D")))
+    p.add_argument("--appimage-tool-cache", type=Path, default=local_path("EO_RELEASE_TOOLS_CACHE", "cache/release-tools") / "appimage",
                    help="Protected persistent raw tool root, independent of --cache; files are addressed by manifest SHA-256")
     p.add_argument("--appimage-builder-image", help="Optional assertion of the reviewed isolated builder image pin")
     p.add_argument("--appimage-channel", choices=["latest", "latest-all", "latest-pre"], default="latest-all")
@@ -777,9 +790,7 @@ def make_plan(args):
     output = output_path(args.date, args.label)
     if output.exists() or output.is_symlink() or output.parent.is_symlink():
         raise ValueError("Output already exists; never overwrite a prior candidate")
-    cache = Path(args.cache).resolve()
-    if not cache.is_relative_to("(os.environ.get("EO_CACHE_DIR") or "cache")"):
-        raise ValueError("Large caches must stay under (os.environ.get("EO_CACHE_DIR") or "cache")")
+    args.cache = str(build_cache_path(args.cache))
     plan = {"product_revision": product, "documentserver_revision": ds, "submodules": modules, "sdk_source_full_pin": full_pin, "full_runtime": full, "pdf_runtime": pdf, "output": str(output), "targets": args.targets, "build_only": args.build_only, "driver_files": {name: digest(HERE / name) for name in ("desktop-beta.sh", "desktop_beta.py", "build_identity.py", "packaged-smoke.cjs", "remote-build.sh", "security_gate.py", "desktop-beta3-release-notes.md", "desktop-release-notes.md", "desktop-test-inputs.json", "appimage_update.py", "appimage-tools.json", "public_source.py")}, "font_tool_image": args.font_tool_image, "windows_image": args.windows_image}
     plan["security_gate_record"] = str(args.security_gate_record or security_gate.record_path(args.product_repo, identity["version"], "S1"))
     if signed_config:
