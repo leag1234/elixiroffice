@@ -5,13 +5,14 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const policy=require('../../desktop/save-as.cjs');
 const current={token:'document',name:'Report.docx',format:'docx',target:'/documents/Report.docx'};
 test('Save As formats cover each editor including client PDF and preserve supported source defaults',()=>{
- for(const [format,list]of [['docx',['docx','odt','rtf','txt','md','pdf']],['xlsx',['xlsx','ods','csv','pdf']],['pptx',['pptx','odp','pdf']],['pdf',['pdf']]])
+ for(const [format,list]of [['docx',['docx','dotx','odt','rtf','txt','md','pdf']],['xlsx',['xlsx','ods','csv','pdf']],['pptx',['pptx','odp','pdf']],['pdf',['pdf']]])
   assert.deepEqual(policy.available({...current,format}),list);
  assert.equal(policy.preferred({...current,format:'odt',sourceFormat:'odt'}),'odt');
  assert.equal(policy.preferred({...current,sourceFormat:'rtf'}),'rtf');
  assert.equal(policy.preferred({...current,format:'xlsx',sourceFormat:'csv'}),'csv');
  assert.equal(policy.preferred({...current,sourceFormat:'doc'}),'docx');
- assert.deepEqual(policy.choices({...current,format:'odt'}),['odt','docx','rtf','txt','md','pdf']);
+ assert.equal(policy.preferred({...current,sourceFormat:'dotx'}),'docx','opened templates become new Word documents');
+ assert.deepEqual(policy.choices({...current,format:'odt'}),['odt','docx','dotx','rtf','txt','md','pdf']);
 });
 test('suggestions use document/source folders and keep converted source suggestions distinct',()=>{
  assert.equal(policy.suggestion(current),'/documents/Report.docx');
@@ -27,17 +28,19 @@ test('returned suffix determines native output; explicit fallback must match, no
  assert.throws(()=>policy.extension('/tmp/report.docx',current,'odt'),{code:'SAVE_AS_EXTENSION'});
  assert.equal(policy.extension('/tmp/report.odt',current,'odt'),'odt');
  assert.throws(()=>policy.extension('/tmp/report.docx',current,undefined,'docx'),{code:'SAVE_AS_EXTENSION'});
- try{policy.extension('/tmp/report.docx',current,undefined,'docx');assert.fail('excluded format must throw')}catch(error){assert.deepEqual(error.formats,['odt','rtf','txt','md','pdf'],'warning lists offered formats without the excluded one')}
+ try{policy.extension('/tmp/report.docx',current,undefined,'docx');assert.fail('excluded format must throw')}catch(error){assert.deepEqual(error.formats,['dotx','odt','rtf','txt','md','pdf'],'warning lists offered formats without the excluded one')}
  assert.equal(policy.extension('/tmp/report.odt',current,undefined,'docx'),'odt');
 });
 test('loss warning is scoped to selected lossy output and PDF original uses its existing copy policy',()=>{
- for(const format of ['docx','odt'])assert.equal(policy.warning(current,format),null);
+ for(const format of ['docx','dotx','odt'])assert.equal(policy.warning(current,format),null);
  for(const format of ['rtf','txt','md','pdf'])assert.match(policy.warning(current,format),/^saveLoss/);
  assert.equal(policy.warning({...current,format:'xlsx'},'csv'),'saveLossCsv');
  assert.equal(policy.warning({...current,format:'pdf'},'pdf'),null);
  for(const platform of ['linux','win32','darwin'])assert.equal(policy.nativeFormats(platform,'0'),false);assert.equal(policy.nativeFormats('win32','1'),true);assert.equal(policy.nativeFormats('darwin',''),true);assert.equal(policy.nativeFormats('win32','0'),false);assert.equal(policy.nativeFormats('linux','1'),false);
  const filters=policy.filters(current,key=>'translated '+key);
- assert.equal(filters.length,6);assert(filters.every(filter=>filter.name.startsWith('translated ')));
+ assert.equal(filters.length,7);assert(filters.every(filter=>filter.name.startsWith('translated ')));
+ assert.equal(policy.label('dotx',key=>key),'Document template (*.dotx)');
+ assert.equal(policy.label('dotx',key=>key,'Desc'),'Starting point for new documents');
  assert.deepEqual(policy.filters(current,key=>key,'odt').map(item=>item.extensions),[['odt']]);
 });
 async function withFolder(run){
@@ -83,7 +86,7 @@ test('one-step native filters can exclude the document format for an exported co
   assert(!copy.some(filter=>filter.extensions[0]===format),'exported copy never offers the document format');
   assert.equal(copy.at(-1).extensions[0],'pdf');
  }
- assert.deepEqual(policy.filters({...current,format:'docx',sourceFormat:'md'},t,undefined,'docx').map(f=>f.extensions[0]),['md','odt','rtf','txt','pdf']);
- assert.deepEqual(policy.choices({...current,format:'docx',sourceFormat:'md'}),['md','docx','odt','rtf','txt','pdf'],'a docx opened from .md defaults to md');
+ assert.deepEqual(policy.filters({...current,format:'docx',sourceFormat:'md'},t,undefined,'docx').map(f=>f.extensions[0]),['md','dotx','odt','rtf','txt','pdf']);
+ assert.deepEqual(policy.choices({...current,format:'docx',sourceFormat:'md'}),['md','docx','dotx','odt','rtf','txt','pdf'],'a docx opened from .md defaults to md');
  assert.deepEqual(policy.filters({...current,format:'pdf'},t).map(f=>f.extensions[0]),['pdf'],'a PDF document keeps PDF as its only type');
 });

@@ -13,7 +13,7 @@ for language in languages:
     strings=json.loads((home/'i18n'/(language+'.json')).read_text())
     for key in ['saveFormat','saveReplace','replace','saveLossRtf','saveLossTxt','saveLossCsv','saveLossPdf']:
         assert isinstance(strings[key],str) and strings[key].strip(),(language,key)
-    for suffix in ['Docx','Odt','Rtf','Txt','Xlsx','Ods','Csv','Pptx','Odp','Pdf']:
+    for suffix in ['Docx','Dotx','Odt','Rtf','Txt','Xlsx','Ods','Csv','Pptx','Odp','Pdf']:
         for key in ['saveFormat'+suffix,'saveFormat'+suffix+'Desc']:
             assert isinstance(strings[key],str) and strings[key].strip(),(language,key)
-print('PASS45 locales:10 format names/descriptions,4 loss warnings, format and overwrite labels')
+print('PASS45 locales:11 format names/descriptions,4 loss warnings, format and overwrite labels')

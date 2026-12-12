@@ -1181,7 +1181,7 @@ async function start() {
   });
   handle('save-as-info',token=>{
     active(token);
-    return {formats:saveAs.choices(documentState().current).map(value=>({value,name:t(saveAs.labels[value]),description:t(saveAs.labels[value]+'Desc')})),
+    return {formats:saveAs.choices(documentState().current).map(value=>({value,name:saveAs.label(value,t),description:saveAs.label(value,t,'Desc')})),
       defaultFormat:saveAs.preferred(documentState().current),nativeFormats:saveAs.nativeFormats(process.platform,process.env.EO_NATIVE_SAVE_AS),platform:process.platform};
   });
   handle('save-as-cancel',token=>{active(token);clearDestination();return true});
@@ -1236,6 +1236,7 @@ async function start() {
     active(token);const formats=require('./formats.cjs');
     if(!formats.exports[formats.kind(documentState().current.format)]?.includes(format)||format==='pdf')throw Error('Unsupported export format');
     if(documentState().current.protected&&protection?.protected!==true&&protection?.remove!==true)throw Error('Confirm an unprotected export copy');
+    if(format==='dotx'&&protection?.protected===true)throw Error('Word template exports do not support password protection');
     const bytes=['docx','xlsx','pptx','odt','ods','odp'].includes(format)?password.validate(input,format,protection||{protected:false,remove:false},documentState().current):formats.output(input,format);
     if(['odt','ods','odp'].includes(format))packageGuard.protect(bytes,format,documentState().current.embeddedObjects);
     if(!ticket)operationStage(token,operationId,'awaiting-user');
