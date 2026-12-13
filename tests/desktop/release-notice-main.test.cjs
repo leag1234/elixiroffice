@@ -69,3 +69,79 @@ test('opening the release page preserves a dirty document and never enters nativ
   assert.deepEqual(await fsp.readFile(file),before);assert.deepEqual(Array.from(e.saveDialogs),[]);assert.deepEqual(Array.from(e.externalOpened),[url]);
  }finally{await e.cleanup()}
 });
+
+// Drive the production main's own release timer without waiting a calendar day
+// or changing the clock for unrelated desktop lifecycle timers.
+function clock(){
+ const {DAY}=require('../../desktop/release-notice.cjs');
+ let now=DAY,id=0;
+ const tasks=new Map();
+ return {DAY,now:()=>now,timers:{setTimeout(fn,delay){tasks.set(++id,{fn,due:now+delay});return id;},clearTimeout(key){tasks.delete(key);}},
+  get pending(){return tasks.size;},sleep(ms){now+=ms;},advance(ms){
+   now+=ms;
+   for(const [key,{fn,due}] of [...tasks])if(now>=due){tasks.delete(key);fn();}
+  }};
+}
+async function until(assertion){
+ for(let i=0;i<100;i++){if(await assertion())return;await new Promise(resolve=>setTimeout(resolve,5));}
+ assert.fail('Timed out waiting for the release notice');
+}
+test('an already-open Home gets a new release notice once the next daily check becomes due',async()=>{
+ const time=clock();let newer=false;
+ const e=await boot({releaseClock:time,releaseTransport:async()=>newer?releases():[]});
+ try{
+  assert.equal(await e.invoke('release-state'),null);
+  assert.equal(e.releaseRequests.length,1);assert.equal(time.pending,1);
+  newer=true;time.advance(time.DAY-1);assert.equal(e.releaseRequests.length,1);
+  time.advance(1);
+  await until(()=>e.sent.some(([channel,value])=>channel==='eo:release-notice'&&value?.version==='0.4.0-beta.1'));
+  assert.equal((await e.invoke('release-state')).url,url);
+  assert.equal(e.releaseRequests.length,2);
+  assert.equal(e.documents[0].isDestroyed(),false,'No document relaunch is needed');
+  await e.invoke('release-settings',{enabled:false});
+  assert.equal(time.pending,0);
+  time.advance(time.DAY*2);
+  assert.equal(e.releaseRequests.length,2);
+  assert.equal(await e.invoke('release-state'),null);
+ }finally{await e.cleanup();}
+});
+test('Remind Later restores the same notice in the already-open Home without an API call at expiry',async()=>{
+ const time=clock();
+ const e=await boot({releaseClock:time,releaseTransport:releases});
+ try{
+  await until(()=>e.sent.some(([channel,value])=>channel==='eo:release-notice'&&value?.version==='0.4.0-beta.1'));
+  time.advance(1000);
+  assert.equal(await e.invoke('release-action','later','0.4.0-beta.1'),true);
+  await until(()=>e.sent.some(([channel,value])=>channel==='eo:release-notice'&&value===null));
+  const visible=()=>e.sent.filter(([channel,value])=>channel==='eo:release-notice'&&value?.version==='0.4.0-beta.1').length;
+  assert.equal(visible(),1);assert.equal(await e.invoke('release-state'),null);
+  time.advance(time.DAY-1000);
+  await until(()=>e.releaseRequests.length===2&&time.pending===1);
+  assert.equal(visible(),1);
+  time.advance(999);assert.equal(visible(),1);time.advance(1);
+  await until(()=>visible()===2);
+  assert.equal(e.releaseRequests.length,2);assert.equal((await e.invoke('release-state')).url,url);
+  e.app.emit('will-quit');assert.equal(time.pending,0);
+ }finally{await e.cleanup();}
+});
+
+test('resume uses elapsed wall time even if the scheduler did not run while suspended',async()=>{
+ const time=clock();let offline=false;
+ const e=await boot({releaseClock:time,releaseTransport:async()=>{if(offline)throw Error('offline');return releases();}});
+ try{
+  const visible=()=>e.sent.filter(([channel,value])=>channel==='eo:release-notice'&&value?.version==='0.4.0-beta.1').length;
+  await until(()=>visible()===1);
+  assert.equal(await e.invoke('release-action','later','0.4.0-beta.1'),true);
+  offline=true;
+  time.sleep(time.DAY-1);
+  e.powerMonitor.emit('resume');await e.releaseSettled();
+  assert.equal(e.releaseRequests.length,1);assert.equal(visible(),1);
+  time.sleep(1);
+  e.powerMonitor.emit('resume');e.powerMonitor.emit('resume');
+  await e.releaseSettled();await until(()=>visible()===2);
+  assert.equal(e.releaseRequests.length,2);
+  assert.equal((await e.invoke('release-state')).url,url);
+  assert.equal(time.pending,1);
+  e.app.emit('will-quit');assert.equal(e.powerMonitor.listenerCount('resume'),0);assert.equal(time.pending,0);
+ }finally{await e.cleanup();}
+});

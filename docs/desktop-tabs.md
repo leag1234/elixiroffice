@@ -4,6 +4,8 @@ The 0.3.1 source candidate opens each document in its own window by default (mod
 
 Startup and the last File > Close show the full-window start page. Optional Home in mode C opens the existing File > Home content without allocating another document, discarding edits or consuming another capacity slot. File > New chooses another type or a template. Ctrl/Cmd+N creates a blank of the current family; the tab-strip plus does the same. Opening a file already open focuses its existing window/tab, including a hard-link alias. The OS-open completion must not focus the caller over that existing owner.
 
+Ready inactive tabs are throttled, not unloaded. They keep their live renderer so tab switches do not lose unsaved edits, undo history, or view state. A loaded tab does not keep the duplicate opening payload in its session metadata: the editor owns the input it still needs. This is not a memory limit for live editor models.
+
 Activating a tab hides sibling document views and raises the already attached selected native view without first removing it. Each document retains its edits, destination, password state, recovery copy and saved-file actions while another document is active.
 
 The app allows up to 16 document views across all its windows, including an empty start view. The optional Home affordance is not another document. Close a tab before opening another when the limit is reached. A refused open shows a message and leaves the source file and existing edits unchanged; startup file-open requests are also bounded.
@@ -16,7 +18,7 @@ Drag a tab outside its window to open it in a separate window. Drag it onto anot
 
 Current drag limitation: pressing Escape during a drag outside a window can still detach the tab. The same document remains open in the resulting window; use Move document to bring it back.
 
-The system window frame is the default. Options exposes the custom-title-bar preference and allows an existing preference to be disabled. Custom title bars remain unavailable on unqualified platforms, which continue to use their system frame.
+The system window frame is the default. Options exposes the custom-title-bar preference and allows an existing preference to be disabled. Custom title bars remain unavailable on unqualified platforms, which continue to use their system frame. **Use compact document tabs** in File > Options > Window is a separate, off-by-default choice. In a system-framed window with document tabs, it makes the strip 36 rather than 44 CSS pixels high, before interface scaling. The setting applies to open windows without a restart, does not change document zoom, and leaves the custom title bar unchanged.
 
 ## Current qualification
 

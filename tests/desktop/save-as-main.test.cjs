@@ -17,7 +17,7 @@ test('real-main Save As info includes client PDF per family and preserves conver
  try{
   const info=await env.invoke('save-as-info',env.selected.token);
   assert.equal(info.nativeFormats,false,'boot() mocks Linux, which keeps the format chooser');assert.equal(info.defaultFormat,'docx');
-  assert.deepEqual(Array.from(info.formats,x=>x.value),['docx','odt','rtf','txt','md','pdf']);
+  assert.deepEqual(Array.from(info.formats,x=>x.value),['docx','dotx','odt','rtf','txt','md','pdf']);
   for(const format of ['xlsx','pptx']){
    await env.invoke('return-home');
    const selected=await env.invoke('new',format),options=await env.invoke('save-as-info',selected.token);
@@ -221,4 +221,26 @@ test('all desktop languages provide the dedicated destination-changed message',(
   const assembled=JSON.parse(fs.readFileSync(path.join(__dirname,'../../desktop/assets/desktop-home/i18n',language+'.json'),'utf8'));
   assert.equal(assembled.saveDestinationChanged,strings.saveDestinationChanged,language);
  }
+});
+test('Save As DOTX commits a typed template copy and keeps DOCX as the active document',async()=>{
+ const env=await boot({document:true}),{word,regular}=require('./fixtures/word-template.cjs');
+ try{
+  const token=env.selected.token,source=path.join(env.directory,'test.docx'),original=await fsp.readFile(source),target=path.join(env.directory,'office-template.dotx');
+  const info=await env.invoke('save-as-info',token),template=info.formats.find(x=>x.value==='dotx');
+  assert.match(template.name,/\.dotx/);
+  env.saveResponses.push({canceled:false,filePath:target});
+  let selected=await env.invoke('save-as-choose',token,'dotx');
+  await assert.rejects(env.invoke('export',token,new Uint8Array(word({mime:regular})),'dotx',protection,undefined,selected.ticket),/Invalid Word template output/);
+  await assert.rejects(fsp.stat(target),{code:'ENOENT'});
+  assert.equal((await env.invoke('home')).personalTemplates.length,0);
+  env.saveResponses.push({canceled:false,filePath:target});
+  selected=await env.invoke('save-as-choose',token,'dotx');
+  const data=word(),saved=await env.invoke('export',token,new Uint8Array(data),'dotx',protection,undefined,selected.ticket);
+  assert.equal(saved.format,'dotx');assert.equal(saved.name,'office-template.dotx');assert.equal(saved.personalTemplateWarning,undefined);
+  const personal=(await env.invoke('home')).personalTemplates;
+  assert.deepEqual(Array.from(personal,entry=>entry.name),['office-template']);
+  assert.equal(personal[0].preview,require('./fixtures/word-template.cjs').marker);
+  assert.deepEqual(await fsp.readFile(target),data);assert.deepEqual(await fsp.readFile(source),original);
+  assert.equal((await env.invoke('save-as-info',token)).defaultFormat,'docx','template export does not adopt its destination');
+ }finally{await env.cleanup()}
 });

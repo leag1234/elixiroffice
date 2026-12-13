@@ -29,17 +29,29 @@ window.EODesktopPdf = async function(api, format, options={}) {
     renderer.InitPicker(AscCommon.g_oTextMeasurer.m_oManager);
     renderer.VectorMemoryForPrint = new AscCommon.CMemory(); renderer.IsNoDrawingEmptyPlaceholder = true;
     renderer.DocInfo(api.asc_getCoreProps());
-    const marks = api.ShowParaMarks; api.ShowParaMarks = false;
-    try {
-      const total=api.asc_nativePrintPagesCount(), native=options.advancedOptions?.asc_getNativeOptions?.()||{};
-      const ranges=native.pages!==undefined?AscCommon.getNativePrintRanges(native.pages,native.currentPage,total):undefined;
-      const selected=[];for(let i=0;i<total;i++)if(!ranges||ranges[i])selected.push(i);
-      if(!selected.length)throw Object.assign(Error('No pages selected to print'),{code:'empty'});
-      progress({stage:'converting',completed:0,total:selected.length});
-      for(let n=0;n<selected.length;n++){await yieldWork();api.asc_nativePrint(renderer,selected[n],{});progress({stage:'converting',completed:n+1,total:selected.length});}
+    const total=api.asc_nativePrintPagesCount(), native=options.advancedOptions?.asc_getNativeOptions?.()||{};
+    const ranges=native.pages!==undefined?AscCommon.getNativePrintRanges(native.pages,native.currentPage,total):undefined;
+    const selected=[];for(let i=0;i<total;i++)if(!ranges||ranges[i])selected.push(i);
+    if(!selected.length)throw Object.assign(Error('No pages selected to print'),{code:'empty'});
+    const feedCapture=async()=>{
+      const length=renderer.Memory.GetCurPosition();
+      if(length)await writer.feed(renderer.Memory.GetDataUint8(0,length));
+      renderer.Memory.Seek(0);
+    };
+    // A feed can consume a complete drawing command sequence, so the capture
+    // buffer only needs to hold one slide. The bundled writer still collects
+    // the scanned input for the native PDF converter.
+    await feedCapture();
+    progress({stage:'converting',completed:0,total:selected.length});
+    for(let n=0;n<selected.length;n++){
+      await yieldWork();
+      renderer.VectorMemoryForPrint.ClearNoAttack();
+      const marks=api.ShowParaMarks;api.ShowParaMarks=false;
+      try{api.asc_nativePrint(renderer,selected[n],{});}
+      finally{api.ShowParaMarks=marks;}
+      check();await feedCapture();
+      progress({stage:'converting',completed:n+1,total:selected.length});
     }
-    finally { api.ShowParaMarks = marks; }
-    await writer.feed(renderer.Memory.GetDataUint8(0, renderer.Memory.GetCurPosition()));
   }
   check();const bytes = await writer.finish();check(); return {bytes, stats:{...writer.stats, backend:'wasm'}};
 };

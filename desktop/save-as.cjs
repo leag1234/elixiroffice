@@ -3,7 +3,7 @@
 'use strict';
 const path=require('node:path'),crypto=require('node:crypto');
 const formats=require('./formats.cjs'),files=require('./files.cjs');
-const labels={docx:'saveFormatDocx',odt:'saveFormatOdt',rtf:'saveFormatRtf',txt:'saveFormatTxt',md:'saveFormatMd',xlsx:'saveFormatXlsx',ods:'saveFormatOds',csv:'saveFormatCsv',pptx:'saveFormatPptx',odp:'saveFormatOdp',pdf:'saveFormatPdf'};
+const labels={docx:'saveFormatDocx',dotx:'saveFormatDotx',odt:'saveFormatOdt',rtf:'saveFormatRtf',txt:'saveFormatTxt',md:'saveFormatMd',xlsx:'saveFormatXlsx',ods:'saveFormatOds',csv:'saveFormatCsv',pptx:'saveFormatPptx',odp:'saveFormatOdp',pdf:'saveFormatPdf'};
 function available(current){
  const result=formats.exports[formats.kind(current.format)];
  if(!result)throw Error('Unsupported Save As document');
@@ -11,7 +11,8 @@ function available(current){
 }
 function preferred(current){
  const list=available(current);
- return list.includes(current.sourceFormat)?current.sourceFormat:current.format;
+ // Opening a template starts a new document instead of editing the template.
+ return current.sourceFormat!=='dotx'&&list.includes(current.sourceFormat)?current.sourceFormat:current.format;
 }
 function choices(current){
  const first=preferred(current);
@@ -35,10 +36,15 @@ function suggestion(current,format=preferred(current),copyLabel='Copy'){
  name+='.'+format;
  return source?path.join(path.dirname(source),name):name;
 }
+function label(format,t,suffix=''){
+ const key=labels[format]+suffix,value=t(key);
+ if(format==='dotx'&&(!value||value===key))return suffix?'Starting point for new documents':'Document template (*.dotx)';
+ return value;
+}
 function filters(current,t,explicitFormat,exclude){
  const list=explicitFormat?[explicitFormat]:choices(current).filter(format=>format!==exclude);
  if(list.some(format=>!available(current).includes(format)))throw extensionError(current);
- return list.map(format=>({name:t(labels[format]),extensions:[format]}));
+ return list.map(format=>({name:label(format,t),extensions:[format]}));
 }
 function warning(current,format){
  if(!available(current).includes(format))throw extensionError(current);
@@ -71,4 +77,4 @@ class Destinations{
   return selected;
  }
 }
-module.exports={available,preferred,choices,extension,suggestion,filters,warning,nativeFormats,Destinations,labels};
+module.exports={available,preferred,choices,extension,suggestion,filters,warning,nativeFormats,Destinations,labels,label};

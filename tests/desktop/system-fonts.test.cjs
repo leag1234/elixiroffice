@@ -116,7 +116,7 @@ test('revocation during private discovery rejects the pending index and leaves n
  }finally{await fs.rm(temp,{recursive:true,force:true});}
 });
 test('actual bundled metadata preserves all55 shared families and129 faces plus the exact desktop fallbacks',async()=>{
- const fonts=new Fonts();fonts.allowed=[];fonts.configure({bundled:assets,bundleIdentity:'actual-pack'});
+ const fonts=new Fonts();fonts.allowed=[];fonts.configure({bundled:await fs.realpath(assets),bundleIdentity:'actual-pack'});
  try{
   const index=await fonts.index(),profile=require('./fixtures/shared-font-profile.json'),sha=bytes=>require('node:crypto').createHash('sha256').update(bytes).digest('hex');
   const styles={regular:0,italic:2,bold:1,'bold-italic':3},expected=new Map();

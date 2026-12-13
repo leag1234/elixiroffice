@@ -8,13 +8,14 @@ def save_as_strings(translated, extra):
     clean=lambda value: html.unescape(re.sub('<[^>]*>', ' ', value)).strip()
     result={'saveFormat':extra['saveFormat']}
     for suffix,editor,prefix in [
-        ('Docx','documenteditor','DE'),('Odt','documenteditor','DE'),
+        ('Docx','documenteditor','DE'),('Dotx','documenteditor','DE'),('Odt','documenteditor','DE'),
         ('Rtf','documenteditor','DE'),('Txt','documenteditor','DE'),('Md','documenteditor','DE'),
         ('Xlsx','spreadsheeteditor','SSE'),('Ods','spreadsheeteditor','SSE'),
         ('Csv','spreadsheeteditor','SSE'),('Pptx','presentationeditor','PE'),
         ('Odp','presentationeditor','PE'),('Pdf','documenteditor','DE')]:
         key=prefix+'.Views.ElixirBackstage.txtFmt'+suffix
-        fallback={'Md':('Markdown (.md)','Plain text with simple formatting, for notes and documentation')}.get(suffix)
+        fallback={'Dotx':('Document template (*.dotx)','Starting point for new documents'),
+                  'Md':('Markdown (.md)','Plain text with simple formatting, for notes and documentation')}.get(suffix)
         result['saveFormat'+suffix]=clean(translated[editor].get(key) or (fallback and fallback[0]) or translated[editor][key])
         result['saveFormat'+suffix+'Desc']=clean(translated[editor].get(key+'Desc') or (fallback and fallback[1]) or translated[editor][key+'Desc'])
     for suffix,editor,key in [
@@ -90,6 +91,14 @@ def assemble(upstream, product, out):
     for language in supported:
         translated={kind:json.loads((folder/(language+'.json')).read_text()) for kind,folder in editors.items()}
         strings=dict(extra[language])
+        for key,name in {
+            'appearance':'DE.Views.ViewTab.textInterfaceTheme',
+            'appearanceSystem':'Common.UI.Themes.txtThemeSystem',
+            'appearanceLight':'Common.UI.Themes.txtThemeLight',
+            'appearanceDark':'Common.UI.Themes.txtThemeDark'
+        }.items():
+            value=translated['documenteditor'].get(name) or english['documenteditor'].get(name)
+            if value:strings[key]=clean(value)
         for key,candidates in choices.items():
             value=next((translated[kind][name] for kind,name in candidates if translated[kind].get(name)),None)
             if not value:

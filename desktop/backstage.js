@@ -40,6 +40,15 @@ window.EODesktopBackstage=async function(win,main,info,action){
    fm.items.push(item);this.items['eo-quit']=item;
    item.on('click',()=>{fm.hide();return action('quit')});
   }
+  if(win.PE&&!info.capture&&!this.items['eo-design']){
+   const title=parent.EOSlideLayoutSuggestions?.labels(info.language)[0];
+   if(title){
+    const el=$('<li id="fm-btn-eo-design" class="fm-btn" role="menuitem" tabindex="0"/>').attr('aria-label',title).insertAfter(fm.$el.find('#fm-btn-info'));
+    const item=new win.Common.UI.MenuItem({el,action:'eo-design',caption:title,canFocused:true,iconCls:'menu__icon'});
+    fm.items.push(item);this.items['eo-design']=item;
+    item.on('click',()=>{fm.hide();return action('slide-design')});
+   }
+  }
   fm.miHelp?.show();fm.miHelp?.setDisabled(false);
   // Handle native Help before the server-only delegated panel callback.
   fm.$el.find('#fm-btn-help').off('click.eoDesktopHelp').on('click.eoDesktopHelp',event=>{
@@ -65,7 +74,7 @@ window.EODesktopBackstage=async function(win,main,info,action){
   if(rail[0]?.append){
    for(const id of ['save-desktop','save-copy','rename','edit','export-pdf','suggest'])fm.$el.find('#fm-btn-'+id).hide();
    rail.find('.devider,.devider-last').hide();
-   for(const id of ['elx-home','create','elx-open','info','save','download','print','print-with-preview','elx-export','elx-close','elx-ai','settings','help','elx-about','eo-quit'])
+   for(const id of ['elx-home','create','elx-open','info','eo-design','save','download','print','print-with-preview','elx-export','elx-close','elx-ai','settings','help','elx-about','eo-quit'])
     fm.$el.find('#fm-btn-'+id).appendTo(rail);
    for(const [id,before]of [['eo-doc-separator','info'],['eo-app-separator','elx-ai']]){
     let divider=fm.$el.find('#'+id);

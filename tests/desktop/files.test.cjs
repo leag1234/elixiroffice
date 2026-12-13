@@ -165,3 +165,13 @@ test('a GVfs-style mount where the removed backup name still collides saves via 
   assert(events.some(event=>event.step==='backup-copy-fallback'&&event.outcome==='success'),JSON.stringify(events));
  }finally{fs.copyFile=copy;fs.open=open;fs.unlink=unlink;files.setDiagnostics(null);await fs.rm(dir,{recursive:true,force:true})}
 });
+
+test('only an entire ordinary buffer is reused for desktop IPC',()=>{
+ const file=Buffer.alloc(128,91),whole=files.documentIpcBytes(file);
+ assert.equal(whole.constructor,Uint8Array);assert.equal(whole.buffer,file.buffer);
+ const view=file.subarray(17,49),standalone=files.documentIpcBytes(view);
+ assert.notEqual(standalone.buffer,file.buffer);assert.equal(standalone.buffer.byteLength,view.byteLength);
+ assert.deepEqual([...standalone],[...view]);
+ const shared=new Uint8Array(new SharedArrayBuffer(32)).fill(17),isolated=files.documentIpcBytes(shared);
+ assert.equal(isolated.buffer.constructor,ArrayBuffer);assert.deepEqual([...isolated],[...shared]);
+});

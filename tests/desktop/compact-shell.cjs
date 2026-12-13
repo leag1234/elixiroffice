@@ -26,6 +26,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await page.getByRole('button',{name:'save',exact:true}).click();assert.deepEqual(await page.evaluate(()=>calls.filter(c=>c[0]==='quick')),[['quick','one','save']]);assert(await page.getByRole('button',{name:'redo',exact:true}).isDisabled());rows.push('real shell gestures send only the displayed expected document and honor disabled state');
   await page.getByRole('button',{name:'Search (Alt+Q)',exact:true}).focus();await page.keyboard.press('Alt+q');assert.deepEqual(await page.evaluate(()=>calls.at(-1)),['quick','one','search']);rows.push('Alt+Q works while native shell controls have focus');
   await page.evaluate(()=>emit({...snapshot,revision:0,activeId:'two'}));await page.getByRole('button',{name:'undo',exact:true}).click();assert.deepEqual(await page.evaluate(()=>calls.at(-1)),['quick','one','undo']);rows.push('stale snapshots cannot retarget quick controls');
+  assert.equal(await page.locator('[data-quick="save-as"]').isVisible(),false);
+  await page.evaluate(()=>emit({...snapshot,revision:2,quick:{...snapshot.quick,undo:{visible:false,enabled:false,label:'Undo'},'save-as':{visible:true,enabled:true,label:'Save as'},print:{visible:true,enabled:false,label:'Print'}}}));
+  assert.equal(await page.locator('[data-quick=undo]').isVisible(),false);
+  await page.getByRole('button',{name:'Save as',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>calls.at(-1)),['quick','one','save-as']);
+  assert(await page.getByRole('button',{name:'Print',exact:true}).isDisabled());rows.push('live Quick Access choices hide old commands and deliver the new labelled action');
   await page.screenshot({path:path.join(out,'compact-A-en-light.png')});
   await page.evaluate(()=>emit({...snapshot,revision:3,activeId:null,documents:[],quick:null,stripVisible:false}));
   assert.equal(await page.locator('#quick-access').isVisible(),false);assert.equal(await page.locator('#single-title .document-icon').isVisible(),false);assert.equal(await page.locator('#single-name').innerText(),'ElixirOffice');
@@ -36,6 +42,15 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   const bounds=await page.locator('#tab-bar').boundingBox();assert.equal(bounds.height,36);assert(bounds.x>=0&&bounds.x+bounds.width<=640-144+1);
   await page.screenshot({path:path.join(out,'compact-B-ar-dark-640.png')});rows.push('RTL narrow band keeps native-control safe area and horizontal document tabs');
   await page.evaluate(()=>emit({...snapshot,revision:2,effectiveFrame:'native',openInTabs:true}));assert.equal(await page.locator('#tab-bar').evaluate(e=>e.getBoundingClientRect().height),44);assert.equal(await page.locator('#quick-access').isVisible(),false);assert.equal(await page.locator('#drag-space').isVisible(),false);rows.push('native fallback retains the original44px tab strip without compact controls');
+  await setup({width:640});
+  const appRegions=()=>page.evaluate(()=>['#tab-bar','#single-title','#drag-space'].map(selector=>getComputedStyle(document.querySelector(selector)).getPropertyValue('app-region')));
+  assert.deepEqual(await appRegions(),['drag','drag','drag']);
+  await page.evaluate(()=>emit({...snapshot,revision:2,autoRevealFullScreenTitleBar:true,fullScreenTitleBarVisible:true}));
+  assert.equal((await page.locator('#tab-bar').boundingBox()).width,640);
+  assert.deepEqual(await appRegions(),['no-drag','no-drag','no-drag'],'a revealed fullscreen bar must not create native drag regions');
+  await page.evaluate(()=>emit({...snapshot,revision:3}));
+  assert.deepEqual(await appRegions(),['drag','drag','drag'],'normal compact window drag areas are restored');
+  rows.push('fullscreen reveal suppresses native drag hit regions; leaving fullscreen restores them');
   assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({pass:rows.length,rows,errors,scope:'real Chromium DOM with mocked preload; native buttons represented by safe-area fallback, not OS qualification'},null,2)+'\n');console.log('PASS '+rows.length+' compact shell cases');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

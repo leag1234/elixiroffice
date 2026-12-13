@@ -152,3 +152,31 @@ for(const outcome of ['cancel','reject','late-edit','pending-picture','copy']){
   }finally{await env.cleanup()}
  });
 }
+
+test('a completed clean close restores the last edit only for the same document bytes',async()=>{
+ const env=await boot({document:true});
+ try{
+  const file=path.join(env.directory,'test.docx');
+  const location={paragraph:8,offset:5};
+  env.state.editLocation={token:env.selected.token,position:location};
+  assert.equal(await env.invoke('return-home'),true);
+  const preferences=JSON.parse(await fsp.readFile(path.join(env.directory,'desktop-settings.json'),'utf8'));
+  assert.deepEqual(preferences.recents[0].editLocation.position,location);
+  env.openResponses.push({canceled:false,filePaths:[file]});
+  let reopened=await env.invoke('open');
+  assert.deepEqual(reopened.editLocation,location);
+  env.state.editLocation={token:reopened.token,position:{paragraph:1,offset:1}};
+  env.state.dirty=true;env.responses.push(process.platform==='darwin'?2:1);
+  assert.equal(await env.invoke('return-home'),true);
+  env.state.dirty=false;
+  env.openResponses.push({canceled:false,filePaths:[file]});
+  reopened=await env.invoke('open');
+  assert.deepEqual(reopened.editLocation,location,'discarding edits keeps the previous saved position');
+  env.state.editLocation=undefined;
+  assert.equal(await env.invoke('return-home'),true);
+  await fsp.writeFile(file,'PKtest-different-document');
+  env.openResponses.push({canceled:false,filePaths:[file]});
+  reopened=await env.invoke('open');
+  assert.equal(reopened.editLocation,undefined,'a changed file never inherits a stale caret');
+ }finally{await env.cleanup()}
+});

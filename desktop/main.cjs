@@ -27,7 +27,14 @@ if(process.platform==='linux'&&require('./speech.cjs').daemonAvailable()){app.co
 protocol.registerSchemesAsPrivileged([{scheme:resources.SCHEME,privileges:{standard:true,secure:true,supportFetchAPI:true,codeCache:true,corsEnabled:true}}]);
 const assets = app.isPackaged ? path.join(process.resourcesPath,'assets') : path.join(__dirname,'assets');
 let conversionRuntime;
-let win, settings={recents:[],fontConsent:false},tabHost,appClosing=false,documentHandlersReady=false,updateController,systemExiting=false,updateExitSafe=true,residentTray=null,warmEditorManager=null;
+const personalTemplates=require('./personal-templates.cjs');
+const envelopes=require('./envelope.cjs');
+const labels=require('./labels.cjs');
+const defaultSaveFormat=require('./default-save-format.cjs');
+const editLocation=require('./edit-location.js');
+const quickAccess=require('./quick-access.cjs');
+const blankPdfForm=require('./blank-pdf-form.cjs');
+let win, settings={recents:[],personalTemplates:[],fontConsent:false},tabHost,appClosing=false,documentHandlersReady=false,updateController,systemExiting=false,updateExitSafe=true,residentTray=null,warmEditorManager=null;
 const {DocumentRegistry,MAX_DOCUMENTS}=require('./document-registry.cjs');
 const registry=new DocumentRegistry({documentURL:resources.ORIGIN+'/index.html',shellURL:resources.ORIGIN+'/tabs.html',report:()=>safety.log('tab-notification-failure')});
 const documentState=()=>registry.context().state;
@@ -81,7 +88,7 @@ let captureOptions,captureStartupError;
 let languageInfo,defaultDocumentLanguage;
 function documentLanguage(){return captureOptions?languageInfo.language:defaultDocumentLanguage;}
 const fatalFallback={fatalMessage:'ElixirOffice encountered an unexpected problem and needs to close.',fatalDetail:'Changes not yet saved may be lost. Open the app again to continue.',close:'Close'};
-const tabEnglish={...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
+const tabEnglish={...defaultSaveFormat.strings,...envelopes.strings,...labels.strings,...blankPdfForm.strings,...require('./personal-template-strings.cjs'),...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
 function localizedStrings(){
  const strings={...languageInfo?.strings};
  for(const [key,value] of Object.entries(tabEnglish))if(typeof strings[key]!=='string'||!strings[key].trim())strings[key]=value;
@@ -114,7 +121,16 @@ if(captureStartupError){try{captureConsoleError('ElixirOffice capture startup fa
 else if(!app.requestSingleInstanceLock()){if(captureOptions)cleanupCapture().catch(()=>safety.log('capture-cleanup-failure')).then(()=>app.exit(1)).catch(()=>{void safety.log('capture-cleanup-failure');app.exit(1)});else app.quit();}
 else {
 
-app.on('second-instance',(_event,argv)=>{if(captureOptions)return;for(const file of documentPaths(argv.slice(1),documentPath))enqueueFile(file);win?.show();win?.focus();});
+app.on('second-instance',(_event,argv)=>{
+ if(captureOptions)return;
+ for(const file of documentPaths(argv.slice(1),documentPath))enqueueFile(file);
+ const window=win;
+ if(!window||window.isDestroyed())return;
+ // Raising the editor again can compete with its native dialog on Linux (#109).
+ const owner=registry.windows().find(item=>item.window===window);
+ if(process.platform==='linux'&&owner&&documentDialogs.has(owner.id))return;
+ window.show();window.focus();
+});
 app.on('open-file',(event,file)=>{event.preventDefault();if(captureOptions)return;const selected=documentPath(file);if(selected)enqueueFile(selected);});
 app.whenReady().then(async()=>{perfTrace.mark('startup','app-ready',{ms:Date.now()-perfBootStart});await perfTrace.span('startup','start-function',()=>start());perfTrace.mark('startup','first-window-shown');}).catch(async error=>{
  if(captureOptions){console.error(error.message);appClosing=true;if(win&&!win.isDestroyed())win.destroy();try{await cleanupCapture()}catch{await safety.log('capture-cleanup-failure')}finally{app.exit(1)}}
@@ -239,8 +255,8 @@ function beginTabDrag(owner,document,token){
 }
 function containsPoint(rect,point){return point.x>=rect.x&&point.x<rect.x+rect.width&&point.y>=rect.y&&point.y<rect.y+rect.height;}
 function inTabStrip(owner,point){
- if(owner.window.isDestroyed())return false;
- const rect=owner.window.getContentBounds();return containsPoint({...rect,height:require('./tabs-host.cjs').STRIP_HEIGHT},point);
+ if(owner.window.isDestroyed()||owner.window.isFullScreen?.())return false;
+ const rect=owner.window.getContentBounds();return containsPoint({...rect,height:tabHost.contentTop(owner)},point);
 }
 async function finishTabDrag(caller,token,drop){
  // The destination renderer's drop can arrive on a different IPC connection.
@@ -340,7 +356,7 @@ function enqueueFile(filename){
   source=warm?.session||registry.active(owner.id)||createSession(owner.id);
  }catch(error){return refused(error);}
  const ready=source.status==='opening'?loadSession(source):Promise.resolve();
- return ready.then(()=>registry.run(source,()=>openFile(filename,{reuse:!source.state.busy}))).then(selection=>{
+ return ready.then(()=>registry.run(source,()=>openFile(filename,{fromSystem:true}))).then(selection=>{
   if(selection&&source.live){source.state.initialSelection=selection;source.contents.send('eo:action','pending');}
   scheduleWarmEditor();
   return true;
@@ -457,20 +473,38 @@ async function prepareDocument(prepare){
   const owner=registry.window(document.windowId);win=owner.window;owner.window.show();owner.window.focus();return null;
  }catch(error){documentFiles.forget(document.id);removeFailedSession(document);throw error;}
 }
+function newFromBuiltIn(source,bytes,name,{stagedOffice=false}={}){
+ const format=defaultSaveFormat.forNewDocument(source,captureOptions||stagedOffice?'office':settings.defaultSaveFormat);
+ const current={token:crypto.randomUUID(),name:name+'.'+format,format,target:null};
+ clearDestination();documentState().current=current;documentState().dirty=stagedOffice;title();
+ // These shipped inputs are still OOXML and preserve their localized content.
+ // Only the renderer's open payload carries the seed format for local conversion;
+ // the working document and its first Save already have the selected format.
+ return {token:current.token,name:current.name,format,bytes:files.documentIpcBytes(bytes),runtime:conversionRuntime,
+   ...(source===format?{}:{sourceFormat:source}),...(stagedOffice?{newContent:true}:{})};
+}
 async function newBlank(format){
  return prepareDocument(async()=>{
-  if(!['docx','xlsx','pptx'].includes(format))throw Error('Unsupported template');
+  if(format==='pdf'&&!captureOptions){
+   const current={token:crypto.randomUUID(),name:t('untitled')+'.pdf',format,target:null};
+   clearDestination();documentState().current=current;documentState().dirty=false;title();
+   return {token:current.token,name:current.name,format,bytes:new Uint8Array(blankPdfForm.blank()),newPdfForm:true,blankStart:true};
+  }
+  defaultSaveFormat.forNewDocument(format,'office');
   const bytes=await fs.readFile(format==='docx'?path.join(assets,'desktop-home/blanks',documentLanguage()+'.docx'):path.join(assets,'templates','new.'+format));
-  clearDestination();documentState().current={token:crypto.randomUUID(),name:t('untitled')+'.'+format,format,target:null};documentState().dirty=false;title();
-  return {token:documentState().current.token,name:documentState().current.name,format,bytes:new Uint8Array(bytes),runtime:conversionRuntime};
+  return {...newFromBuiltIn(format,bytes,t('untitled')),blankStart:true};
  });
 }
-async function openFile(filename,{reuse=true}={}){
+async function openFile(filename,{fromSystem=false}={}){
  const source=registry.context(),validate=registry.capture(source.id);
+ // An OS launch is not the renderer's current file command. Recheck Home's
+ // ownership after asynchronous reads and prompts, instead of reserving a
+ // stale idle result while File > New (or a template) is preparing there.
+ const canReuse=()=>!source.state.current&&(!fromSystem||!source.state.busy);
  let result;
  try{
  result=await documentFiles.open(filename,async file=>{
-  if(!reuse||source.state.current)registry.assertCapacity(t('tabLimit'));
+  if(!canReuse())registry.assertCapacity(t('tabLimit'));
   let opened;
   try{opened=await perfTrace.span('open','file-read',()=>files.read(file.target),{name:path.basename(file.target)});}
   catch(error){await safety.log('file-error');await safety.log(error?.code);throw Error(require('./errors.js').openMessage(error,languageInfo?.strings,process.platform));}
@@ -492,7 +526,7 @@ async function openFile(filename,{reuse=true}={}){
     }
    }
   }
-  const document=reuse&&!source.state.current?source:await routedSession(source);
+  const document=canReuse()?source:await routedSession(source);
   try{
    const selection=await registry.run(document,()=>perfTrace.span('open','select-prepare',()=>select(file.target,opened,{readOnly}),{name:path.basename(file.target)}));validate();
    if(!readOnly&&registry.run(document,()=>documentState().current?.target))await lockFor(document,file.target,stale);
@@ -572,7 +606,7 @@ async function performClose(document){
   documentState().dirty=confirmed.dirty===true;title();
   if(!documentState().dirty){
    if(documentState().current)await closeDeadline(recovery.remove(documentState().current.recoveryId||documentState().current.token));
-   validate();await finishClose();return;
+   validate();await finishClose(confirmed.editLocation);return;
   }
   const result=await dialog.showMessageBox(documentWindow(),decisions.unsaved(t,true,documentState().current?.name,process.platform));validate();
   if(result.response===0){documentState().waitingSave=true;waitForCloseSave(document);docContents().send('eo:action','save-close',{attemptId:documentState().closeAttempt});return;}
@@ -658,6 +692,7 @@ function quitApplication(reason='unknown',{restart=false}={}){
  })().catch(async()=>{appClosing=false;if(restart)try{await restoreAfterExitFailure();}catch{}void safety.log('application-quit-failure');return false;}).finally(()=>{quitPending=null;});
  return quitPending;
 }
+function refreshReleaseNotice(){if(!appClosing&&!systemExiting)void releaseNotice?.check();}
 function broadcastReleaseNotice(){
  let notice=captureOptions?null:releaseNotice?.notice()||null;
  if(notice&&updateController)notice=updateController.decorate(notice);
@@ -671,6 +706,12 @@ function broadcastQuickAccess(){
  const visible=settings.showQuickAccess!==false;
  for(const owner of registry.windows())for(const document of registry.documents(owner.id)){
   try{if(document.live&&!document.contents.isDestroyed())document.contents.send('eo:quick-access',visible);}catch{}
+ }
+}
+function broadcastQuickAccessCommands(){
+ const commands=quickAccess.read(settings.quickAccessCommands);
+ for(const owner of registry.windows())for(const document of registry.documents(owner.id)){
+  try{if(document.live&&!document.contents.isDestroyed())document.contents.send('eo:quick-access-commands',commands);}catch{}
  }
 }
 
@@ -718,7 +759,7 @@ function title(){
  if(owner.activeId===document.id)owner.window.setTitle((documentState().dirty?'* ':'')+(documentState().current?.name?documentState().current.name+(documentState().current.readOnly?' '+t('readOnlySuffix'):'')+' — ':'')+'ElixirOffice');
 }
 
-function finishClose(){
+function finishClose(location){
  const document=registry.context(),state=documentState(),validate=registry.capture(document.id);
  if(state.finishClosePending)return state.finishClosePending;
  state.finishClosePending=(async()=>{
@@ -730,6 +771,7 @@ function finishClose(){
    validate();files.acknowledgeWriteWarning(warning.key);
   }
   await files.cleanupBackups();validate();await saveDiagnostics.flush();validate();
+  await rememberEditLocation(location);validate();
   const owner=registry.window(document.windowId);state.closing=true;
   releaseSession(document);tabHost.removeDocument(document);
   // A retained Home must accept new writes only after cancellation cleanup completed.
@@ -786,12 +828,20 @@ async function rendererState(lock=true) {
 async function discard(allowSave=false) {
   if(!documentState().current)return true;
   try{
-  const state=await rendererState();
+  let state=await rendererState();
   if(state.opening)throw Error('Wait for the document to finish opening');
   documentState().dirty=state.dirty===true;
-        await flushPreferences();
-  if(allowSave){const confirmed=await rendererState(false);if(confirmed.opening)throw Error('Wait for the document to finish opening');documentState().dirty=confirmed.dirty===true;}
-  if(!documentState().dirty){if(documentState().current)await recovery.remove(documentState().current.recoveryId||documentState().current.token);return true;}
+  await flushPreferences();
+  if(allowSave){
+   state=await rendererState(false);
+   if(state.opening)throw Error('Wait for the document to finish opening');
+   documentState().dirty=state.dirty===true;
+  }
+  if(!documentState().dirty){
+   if(documentState().current)await recovery.remove(documentState().current.recoveryId||documentState().current.token);
+   await rememberEditLocation(state.editLocation);
+   return true;
+  }
   const result=await dialog.showMessageBox(documentWindow(),decisions.unsaved(t,allowSave,documentState().current?.name,process.platform));
   // Choose the shared destination-ticket path before saving a document without a target.
   if(allowSave&&result.response===0)return documentState().current.target?'save':'save-as';
@@ -800,13 +850,20 @@ async function discard(allowSave=false) {
   return discarded;
   }finally{docContents().send('eo:action','resume-close')}
 }
+async function rememberEditLocation(location){
+  if(!location||captureOptions||documentState().dirty||!editLocation.record(settings.recents,documentState().current,location))return;
+  try{await closeDeadline(persist());}
+  catch(error){void safety.log('file-error');void safety.log(error?.code);}
+}
 async function remember(target) {
+  const current=documentState().current,previous=settings.recents.find(item=>item.target===target);
+  const position=editLocation.recalled(previous,current);
   settings.recents=settings.recents.filter(item=>item.target!==target);
-  settings.recents.unshift({id:crypto.randomUUID(),target,name:path.basename(target)});settings.recents=settings.recents.slice(0,15);
+  settings.recents.unshift({id:crypto.randomUUID(),target,name:path.basename(target),...(position?{editLocation:{hash:current.hash,position}}:{})});settings.recents=settings.recents.slice(0,15);
   try{await persist();return true}
   catch(error){await safety.log('file-error');await safety.log(error?.code);return false}
 }
-async function select(filename,prepared,{readOnly=false}={}) {
+async function select(filename,prepared,{readOnly=false,rememberRecent=true}={}) {
   let opened;
   try{opened=prepared||await files.read(filename)}
   catch(error){
@@ -821,8 +878,9 @@ async function select(filename,prepared,{readOnly=false}={}) {
   documentState().current={...metadata,sourceTarget:opened.target,token:crypto.randomUUID(),name:path.basename(opened.target),format,sourceFormat,temporary:tempLocation.isTemporaryPath(opened.target),readOnly:readOnly===true};
   documentState().current.protected=password.encrypted(bytes,sourceFormat);documentState().current.recoveryLocked=documentState().current.protected;
   if(format!==sourceFormat){documentState().current.target=null;documentState().current.name=path.basename(opened.target).replace(/\.[^.]+$/,'.'+format)}
-  documentState().dirty=false;title();await remember(opened.target);
-  return {token:documentState().current.token,name:documentState().current.name,bytes:new Uint8Array(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,runtime:conversionRuntime};
+  const position=!captureOptions&&editLocation.recalled(settings.recents.find(item=>item.target===opened.target),documentState().current);
+  documentState().dirty=false;title();if(rememberRecent)await remember(opened.target);
+  return {token:documentState().current.token,name:documentState().current.name,bytes:files.documentIpcBytes(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,...(!captureOptions&&format==='pdf'&&!documentState().current.protected&&!readOnly&&settings.openUnsupportedPdfCopies===true?{autoPdfDraft:true}:{}),runtime:conversionRuntime,...(position?{editLocation:position}:{})};
 }
 let homeFontDiscovery,homeFontGeneration;
 let openFontTimer;
@@ -893,7 +951,7 @@ async function start() {
   await printer.cleanup().catch(()=>safety.log('print-cleanup-failure'));
   preferences=require('./settings-store.cjs')(app.getPath('userData'));
   recovery=new (require('./recovery.cjs').Recovery)(app.getPath('userData'));
-  try{settings=JSON.parse(await fs.readFile(path.join(app.getPath('userData'),'desktop-settings.json'),'utf8'));settings.recents=require('./recent-files.cjs').normalize(settings.recents);settings.fontConsent=settings.fontConsent===true;}
+  try{settings=JSON.parse(await fs.readFile(path.join(app.getPath('userData'),'desktop-settings.json'),'utf8'));settings.recents=require('./recent-files.cjs').normalize(settings.recents);settings.personalTemplates=personalTemplates.normalize(settings.personalTemplates);settings.fontConsent=settings.fontConsent===true;}
   catch(error){if(error.code!=='ENOENT')throw error}
   const preferred=captureOptions?captureOptions.locales:[...(app.getPreferredSystemLanguages?.()||[]),app.getLocale()];
   languageInfo=await locale.load(assets,preferred,captureOptions?undefined:{argv:process.argv.slice(app.isPackaged?1:2),setting:settings.displayLanguage});
@@ -922,7 +980,7 @@ async function start() {
   });
   const policy=require('./update-policy.cjs').production;
   const eligibility=require('./update-package.cjs').createEligibility({
-   platform:process.platform,arch:process.arch,electronVersion:process.versions?.electron,packaged:app.isPackaged,
+   platform:process.platform,arch:process.arch,electronVersion:process.versions?.electron,versions:process.versions,packaged:app.isPackaged,
    windowsStore:process.windowsStore,execPath:process.execPath,appImage:process.env.APPIMAGE,appDir:process.env.APPDIR,snap:process.env.SNAP,flatpak:process.env.FLATPAK_ID
   });
   // Capture the packaged startup destination before discovery, but never probe
@@ -964,7 +1022,7 @@ async function start() {
    BrowserWindow,WebContentsView,ipcMain,registry,platform:process.platform,session:ses,root:__dirname,shellURL:resources.ORIGIN+'/tabs.html',
    geometry:{restore:restoreGeometry,changed:rememberGeometry},
    interfaceScale:()=>interfaceOptions().value/100,
-   navigation:()=>({openInTabs:settings.openInTabs===true,showHomeTab:settings.showHomeTab===true}),
+   navigation:()=>({openInTabs:settings.openInTabs===true,showHomeTab:settings.showHomeTab===true,compactDocumentTabs:!captureOptions&&settings.compactDocumentTabs===true,autoRevealFullScreenTitleBar:!captureOptions&&settings.autoRevealFullScreenTitleBar===true,quickAccessCommands:quickAccess.read(settings.quickAccessCommands)}),
    chrome:chromeOptions,
    strings:localizedStrings,language:()=>languageInfo.language,direction:()=>['ar','he','ur'].includes(languageInfo.language)?'rtl':'ltr',
    actions:{
@@ -1024,13 +1082,50 @@ async function start() {
     if(!captureOptions||!captureOptions.locales.includes(language))throw Error('Capture locale unavailable');
     languageInfo=await locale.load(assets,[language]);return {...languageInfo,documentLanguage:documentLanguage(),strings:localizedStrings(),capture:true};
   });
+  const personalList=()=>captureOptions?[]:personalTemplates.list(settings.personalTemplates);
+  const personalAvailable=()=>{if(captureOptions)throw Error(t('personalTemplateUnavailable'));};
+  function updatePersonalTemplates(change){
+    return preferenceWrite(async()=>{
+      const updated=change(settings.personalTemplates);
+      await preferences.save({...settings,personalTemplates:updated});
+      settings.personalTemplates=updated;
+      return personalList();
+    });
+  }
+  handle('personal-template-import',()=>operation(async()=>{
+    personalAvailable();
+    const document=registry.context(),validate=registry.capture(document.id);
+    const result=await dialog.showOpenDialog(documentWindow(),{title:t('addPersonalTemplate'),properties:['openFile'],filters:saveAs.filters({format:'docx'},t,'dotx')});
+    validate();if(result.canceled)return null;
+    let file;
+    try{file=await personalTemplates.read(result.filePaths[0]);}catch{throw Error(t('personalTemplateInvalid'));}
+    validate();
+    try{return await updatePersonalTemplates(entries=>personalTemplates.add(entries,file.target,file.bytes,file.hash));}
+    catch(error){throw Error(t(error.message==='personalTemplateLimit'?'personalTemplateLimit':'personalTemplateUnavailable'));}
+  }));
+  handle('personal-template-remove',id=>operation(async()=>{
+    personalAvailable();
+    if(typeof id!=='string'||!settings.personalTemplates.some(item=>item.id===id))return personalList();
+    try{return await updatePersonalTemplates(entries=>entries.filter(item=>item.id!==id));}
+    catch{throw Error(t('personalTemplateUnavailable'));}
+  }));
+  handle('personal-template-open',id=>operation(async()=>{
+    personalAvailable();
+    const item=settings.personalTemplates.find(entry=>entry.id===id);
+    if(!item)throw Error(t('personalTemplateUnavailable'));
+    let opened;
+    try{opened=await personalTemplates.read(item.target);if(opened.hash!==item.hash)throw Error('Template changed');}
+    catch{throw Error(t('personalTemplateUnavailable'));}
+    // Never adopt the template as the new document's destination.
+    return prepareDocument(()=>select(item.target,opened,{rememberRecent:false}));
+  }));
   handle('home',async()=>{
     const recents=await require('./recent-files.cjs').metadata(settings.recents,async error=>{
       await safety.log('file-error');await safety.log(error?.code);
     });
     const templates=JSON.parse(await fs.readFile(path.join(assets,'desktop-home/templates.json'),'utf8'));
     const fontOptions=await templateFonts(templates,documentLanguage(),documentState().pending.length>0||!!documentState().initialSelection);
-    return {templates:templates.map(item=>require('./templates.cjs').resolve(item,documentLanguage(),fontOptions)),recents};
+    return {templates:templates.map(item=>require('./templates.cjs').resolve(item,documentLanguage(),fontOptions)),personalTemplates:captureOptions?undefined:personalList(),envelopeSizes:captureOptions?undefined:envelopes.sizes.map(({id,label,dimensions})=>({id,label,dimensions})),labelSizes:captureOptions?undefined:labels.publicSizes(),recents};
   });
   handle('return-home',()=>operation(async()=>{
     const decision=await discard(true);if(decision!==true)return decision;
@@ -1042,8 +1137,7 @@ async function start() {
     const fontOptions=await templateFonts([selected],documentLanguage());
     const template=require('./templates.cjs').resolve(selected,documentLanguage(),fontOptions);
     const bytes=await fs.readFile(path.join(assets,'desktop-home/templates',template.file));
-    clearDestination();documentState().current={token:crypto.randomUUID(),name:(template.title||t(template.titleKey))+'.'+template.format,format:template.format,target:null};documentState().dirty=false;title();
-    return {token:documentState().current.token,name:documentState().current.name,format:documentState().current.format,bytes:new Uint8Array(bytes),runtime:conversionRuntime};
+    return newFromBuiltIn(template.format,bytes,template.title||t(template.titleKey));
   })));
   handle('open',()=>operation(async()=>{
     if(captureOptions)throw Error('Capture mode uses generated documents only');
@@ -1073,7 +1167,7 @@ async function start() {
     if(!['csv','xlsx','xls'].includes(format))throw Error('Choose a CSV or Excel recipient file');
     const selected=await files.read(result.filePaths[0],{maxBytes:20*1024*1024});
     if(selected.bytes.length>20*1024*1024)throw Error('Choose a recipient file under 20 MiB');
-    active(token);return {name:path.basename(result.filePaths[0]),fileType:format,data:new Uint8Array(selected.bytes)};
+    active(token);return {name:path.basename(result.filePaths[0]),fileType:format,data:files.documentIpcBytes(selected.bytes)};
   }));
   handle('drop',filename=>operation(async()=>{if(captureOptions)throw Error('Capture mode uses generated documents only');if(typeof filename!=='string'||!filename)throw Error('Drop a file from this computer');return openFile(filename)}));
   // After Save As from a read-only document the copy becomes a normal editable document.
@@ -1098,13 +1192,46 @@ async function start() {
   });
   handle('recent',id=>operation(async()=>{if(captureOptions)throw Error('Capture mode uses generated documents only');const file=settings.recents.find(item=>item.id===id);if(!file)throw Error('Unknown recent file');return openFile(file.target)}));
   handle('new',format=>operation(()=>newBlank(format)));
-  handle('state',(token,modified)=>{if(!documentState().current||token!==documentState().current.token)return false;documentState().dirty=modified===true;title();return true});
+  handle('new-envelope',request=>operation(()=>{
+    if(captureOptions)throw Error('Envelope creation is unavailable in capture mode');
+    let bytes;
+    try{bytes=envelopes.create(request,documentLanguage());}catch(error){
+      if(error?.code==='ENVELOPE_INVALID')throw Error(t('envelopeInvalid'));throw error;
+    }
+    return prepareDocument(()=>newFromBuiltIn('docx',bytes,t('envelope'),{stagedOffice:true}));
+  }));
+  handle('new-labels',request=>operation(()=>{
+    if(captureOptions)throw Error('Label creation is unavailable in capture mode');
+    let bytes;
+    try{bytes=labels.create(request,documentLanguage());}catch(error){
+      if(error?.code==='LABELS_INVALID')throw Error(t('labelsInvalid'));throw error;
+    }
+    return prepareDocument(()=>newFromBuiltIn('docx',bytes,t('labels'),{stagedOffice:true}));
+  }));
+  handle('state',(token,modified)=>{
+   const state=documentState();if(!state.current||token!==state.current.token)return false;
+   const dirty=modified===true;
+   if(state.dirty!==dirty){state.dirty=dirty;title();}
+   return true;
+  });
+  handle('pdf-begin-draft',token=>operation(async()=>{
+    active(token);
+    if(captureOptions||settings.openUnsupportedPdfCopies!==true)throw Error('Automatic PDF copies are disabled');
+    documentState().current=require('./pdf-policy.cjs').beginDraft(documentState().current);
+    clearDestination();title();return {name:documentState().current.name};
+  }));
+  handle('pdf-draft-setting',value=>{
+    if(typeof value!=='boolean'||captureOptions)throw Error('Invalid PDF editing preference');
+    if(quitPending||appClosing||systemExiting)throw Error('Application close is pending');
+    return preferenceWrite(async()=>{await preferences.save({...settings,openUnsupportedPdfCopies:value});settings.openUnsupportedPdfCopies=value;return value;});
+  });
   handle('rename',(token,name)=>operation(async()=>{
     active(token);if(captureOptions)throw Error('Rename is unavailable in capture mode');
     if(documentState().current.readOnly)throw Error(t('readOnlySave'));
     if(documentState().current.target){
       const previous=documentState().current.target;
       const target=path.join(path.dirname(previous),files.renameName(name,path.extname(previous)));
+      await require('./pdf-policy.cjs').assertDraftDestination(documentState().current,target);
       const {bytes,...renamed}=await withDestination(target,{adopt:true},()=>files.rename(documentState().current,name));
       documentState().current={...documentState().current,...renamed,sourceTarget:renamed.target};
       settings.recents=settings.recents.filter(item=>item.target!==previous);
@@ -1149,6 +1276,12 @@ async function start() {
         if(destination.dev===original.dev&&destination.ino===original.ino)throw Error('Save the copy to a different file. Your original file was not changed.');
       }catch(error){if(error.code!=='ENOENT')throw error}
     }
+    const pdfPolicy=require('./pdf-policy.cjs');
+    await pdfPolicy.assertDraftDestination(documentState().current,target);
+    if(documentState().current.pdfDraftOriginal&&!documentState().current.target){
+      if(!await pdfPolicy.confirmCopy(documentState().current,dialog,documentWindow(),t))throw Object.assign(Error('Save cancelled'),{code:'cancelled'});
+      active(token);
+    }
     if(documentState().current.readOnly&&await fileLocks.isOriginal(documentState().current,target))throw Error(t('readOnlySave'));
     const wasReadOnly=documentState().current.readOnly===true;
     operationStage(token,operationId,'writing');
@@ -1181,7 +1314,7 @@ async function start() {
   });
   handle('save-as-info',token=>{
     active(token);
-    return {formats:saveAs.choices(documentState().current).map(value=>({value,name:t(saveAs.labels[value]),description:t(saveAs.labels[value]+'Desc')})),
+    return {formats:saveAs.choices(documentState().current).map(value=>({value,name:saveAs.label(value,t),description:saveAs.label(value,t,'Desc')})),
       defaultFormat:saveAs.preferred(documentState().current),nativeFormats:saveAs.nativeFormats(process.platform,process.env.EO_NATIVE_SAVE_AS),platform:process.platform};
   });
   handle('save-as-cancel',token=>{active(token);clearDestination();return true});
@@ -1209,6 +1342,7 @@ async function start() {
         active(token);defaultPath=result.filePath;continue;
       }
       const route=selectedFormat==='pdf'&&(documentState().current.format!=='pdf'||pdfCopy)?'pdf':selectedFormat===documentState().current.format?'save':'export';
+      await require('./pdf-policy.cjs').assertDraftDestination(documentState().current,result.filePath);
       if(route==='pdf')await require('./pdf-policy.cjs').assertCopyDestination(documentState().current,result.filePath);
       documentState().destinationLease=await documentFiles.reserve(registry.context().id,result.filePath);
       const selected=await documentState().destinations.issue(documentState().current,result.filePath,selectedFormat,route);
@@ -1236,6 +1370,7 @@ async function start() {
     active(token);const formats=require('./formats.cjs');
     if(!formats.exports[formats.kind(documentState().current.format)]?.includes(format)||format==='pdf')throw Error('Unsupported export format');
     if(documentState().current.protected&&protection?.protected!==true&&protection?.remove!==true)throw Error('Confirm an unprotected export copy');
+    if(format==='dotx'&&protection?.protected===true)throw Error('Word template exports do not support password protection');
     const bytes=['docx','xlsx','pptx','odt','ods','odp'].includes(format)?password.validate(input,format,protection||{protected:false,remove:false},documentState().current):formats.output(input,format);
     if(['odt','ods','odp'].includes(format))packageGuard.protect(bytes,format,documentState().current.embeddedObjects);
     if(!ticket)operationStage(token,operationId,'awaiting-user');
@@ -1249,7 +1384,12 @@ async function start() {
     }
     operationStage(token,operationId,'writing');
     const saved=await withDestination(result.filePath,{copy:true},()=>files.atomic(result.filePath,bytes,selected?(selected.state||{absent:true}):undefined,writeOptions));
-    return {artifactId:documentState().artifacts.register(saved,documentState().current.token),name:path.basename(saved.target),bytes:saved.bytes,format,durabilityUnconfirmed:saved.durabilityUnconfirmed===true,backupName:saved.backupName||null};
+    let personalTemplateWarning;
+    if(format==='dotx'&&!captureOptions){
+      try{await updatePersonalTemplates(entries=>personalTemplates.add(entries,saved.target,bytes,saved.hash));}
+      catch(error){personalTemplateWarning=t(error.message==='personalTemplateLimit'?'personalTemplateSavedFull':'personalTemplateSavedNotListed');}
+    }
+    return {artifactId:documentState().artifacts.register(saved,documentState().current.token),name:path.basename(saved.target),bytes:saved.bytes,format,durabilityUnconfirmed:saved.durabilityUnconfirmed===true,backupName:saved.backupName||null,...(personalTemplateWarning?{personalTemplateWarning}:{})};
   })));
   handle('recovery-failure',()=>safety.log('recovery-failure').then(()=>true));
   handle('release-state',()=>captureOptions?null:updateController.decorate(releaseNotice.notice()));
@@ -1276,6 +1416,19 @@ async function start() {
    next:locale.choose([displayLanguage.supportedLocale(settings.displayLanguage,languageInfo.supported),...(app.getPreferredSystemLanguages?.()||[]),app.getLocale()].filter(Boolean),languageInfo.supported),
    locales:displayLanguage.choices(languageInfo.supported)
   });
+  handle('default-save-format',()=>defaultSaveFormat.read(captureOptions?'office':settings.defaultSaveFormat));
+  handle('default-save-format-set',value=>{
+   if(captureOptions)throw Error('Default save format unavailable in capture mode');
+   if(quitPending||appClosing||systemExiting)throw Error('Application close is pending');
+   const selected=defaultSaveFormat.validate(value);
+   return preferenceWrite(async()=>{
+    if(selected!==defaultSaveFormat.read(settings.defaultSaveFormat)){
+     await preferences.save({...settings,defaultSaveFormat:selected});
+     settings.defaultSaveFormat=selected;
+    }
+    return selected;
+   });
+  });
   handle('interface-size',interfaceOptions);
   handle('interface-size-set',setInterfaceSize);
   handle('language-options',languageOptions);
@@ -1291,21 +1444,38 @@ async function start() {
    });
   });
   handle('window-options',()=>({
+    openUnsupportedPdfCopies:!captureOptions&&settings.openUnsupportedPdfCopies===true,
     customTitleBar:settings.customTitleBar===true,
-    showQuickAccess:settings.showQuickAccess!==false,
+    autoRevealFullScreenTitleBar:!captureOptions&&settings.autoRevealFullScreenTitleBar===true,
+    showQuickAccess:settings.showQuickAccess!==false,quickAccessCommands:quickAccess.read(settings.quickAccessCommands),
+    quickAccessCustomized:Array.isArray(settings.quickAccessCommands),
     rememberWindowPlacement:settings.rememberWindowPlacement!==false,
     openInTabs:settings.openInTabs===true,showHomeTab:settings.showHomeTab===true,
+    compactDocumentTabs:!captureOptions&&settings.compactDocumentTabs===true,
     keepReadyInBackground:settings.keepReadyInBackground===true||settings.warmEditorInBackground===true,
     hardwareAcceleration:settings.hardwareAcceleration!==false,hardwareAccelerationActive:!graphicsState.disabled,
     customTitleBarAvailable:tabHost.compactAvailable(),
     effectiveFrame:registry.window(registry.context().windowId).frame?.effectiveFrame||'native'
   }));
+  handle('auto-reveal-full-screen-title-bar',value=>{
+   if(typeof value!=='boolean'||captureOptions)throw Error('Invalid full-screen title bar setting');
+   if(quitPending||appClosing||systemExiting)throw Error('Application close is pending');
+   return preferenceWrite(async()=>{
+    if(value===(settings.autoRevealFullScreenTitleBar===true))return value;
+    await preferences.save({...settings,autoRevealFullScreenTitleBar:value});
+    settings.autoRevealFullScreenTitleBar=value;
+    for(const owner of registry.windows()){tabHost.bounds(owner);registry.changed(owner.id);}
+    return value;
+   });
+  });
   handle('window-settings',async value=>{
     if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid window settings');
-    for(const key of ['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration'])if(key in value&&typeof value[key]!=='boolean')throw Error('Invalid window settings');
-    if(!['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration'].some(key=>key in value))throw Error('Invalid window settings');
+    const windowKeys=['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration','compactDocumentTabs'];
+    for(const key of windowKeys)if(key in value&&typeof value[key]!=='boolean')throw Error('Invalid window settings');
+    const commands='quickAccessCommands' in value?quickAccess.validate(value.quickAccessCommands):undefined;
+    if(commands===undefined&&!windowKeys.some(key=>key in value))throw Error('Invalid window settings');
     if(value.customTitleBar&&settings.customTitleBar!==true&&!tabHost.compactAvailable())throw Error(t('nativeTitleBarUnavailable'));
-    for(const key of ['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration'])if(key in value)settings[key]=value[key];
+    for(const key of windowKeys)if(key!=='compactDocumentTabs'&&key in value)settings[key]=value[key];
     if('rememberWindowPlacement' in value){
       clearTimeout(geometryTimer);geometryTimer=null;
       if(!value.rememberWindowPlacement)delete settings.windowState;
@@ -1314,7 +1484,18 @@ async function start() {
         if(placement)settings.windowState=placement;
       }
     }
-    await persist();for(const owner of registry.windows())registry.changed(owner.id);if('showQuickAccess' in value)broadcastQuickAccess();if('keepReadyInBackground' in value){refreshResidentTray();if(!value.keepReadyInBackground)disposeWarmEditor();else if(!visibleWindows().length)scheduleWarmEditor();}return true;
+    if(!captureOptions&&('compactDocumentTabs' in value||commands!==undefined)){
+     const next={
+      ...('compactDocumentTabs' in value?{compactDocumentTabs:value.compactDocumentTabs}:{}),
+      ...(commands===undefined?{}:{quickAccessCommands:commands})
+     };
+     await preferenceWrite(async()=>{
+      await preferences.save({...settings,...next});
+      Object.assign(settings,next);
+     });
+     if('compactDocumentTabs' in next)for(const owner of registry.windows())tabHost.bounds(owner);
+    }else await persist();
+    for(const owner of registry.windows())registry.changed(owner.id);if('showQuickAccess' in value)broadcastQuickAccess();if(commands!==undefined&&!captureOptions)broadcastQuickAccessCommands();if('keepReadyInBackground' in value){refreshResidentTray();if(!value.keepReadyInBackground)disposeWarmEditor();else if(!visibleWindows().length)scheduleWarmEditor();}return true;
   });
   handle('recovery-options',()=>({enabled:settings.recoveryEnabled!==false,seconds:[15,30,60,120,300].includes(settings.recoverySeconds)?settings.recoverySeconds:60}));
   handle('recovery-settings',async(value)=>{
@@ -1380,10 +1561,15 @@ async function start() {
   handle('font-permission',async()=>!captureOptions&&settings.fontConsent===true);
   handle('font-consent',()=>operation(async()=>{
     if(captureOptions)throw Error('Capture mode does not read computer fonts');
-    if(settings.fontConsent===true)return true;
+    const retryDiscovery=()=>{
+      if(settings.fontConsent!==true||!fonts.retryFailedDiscovery())return;
+      homeFontDiscovery=null;
+      discoverFontsInBackground();
+    };
+    if(settings.fontConsent===true){retryDiscovery();return true;}
     const result=await dialog.showMessageBox(documentWindow(),{type:'question',title:'ElixirOffice',message:t('fontAsk'),detail:t('fontDetail'),buttons:decisions.buttons([t('cancel'),t('allow')]),normalizeAccessKeys:true,defaultId:0,cancelId:0});
     if(result.response!==1){settings.fontChoice='declined';await persist();return false;}
-    settings.fontChoice='granted';settings.fontConsent=true;await persist();return true;
+    settings.fontChoice='granted';settings.fontConsent=true;await persist();retryDiscovery();return true;
   }).catch(async error=>{await safety.log('font-consent-error');throw error}));
   handle('fonts',async()=>{
     try{return !captureOptions&&settings.fontConsent===true?await fonts.enumerate():[]}
@@ -1411,6 +1597,7 @@ async function start() {
     if(result.canceled)return null;
     if(files.extension(result.filePath)!=='pdf')throw Error('Choose a PDF destination');
     await policy.assertCopyDestination(documentState().current,result.filePath);
+    await policy.assertDraftDestination(documentState().current,result.filePath);
     operationStage(token,operationId,'writing');
     const saved=await withDestination(result.filePath,{copy:true},()=>files.atomic(result.filePath,bytes,selected?(selected.state||{absent:true}):undefined,writeOptions));
     return {artifactId:documentState().artifacts.register(saved,documentState().current.token),name:path.basename(saved.target),bytes:saved.bytes,durabilityUnconfirmed:saved.durabilityUnconfirmed===true,backupName:saved.backupName||null};
@@ -1424,7 +1611,7 @@ async function start() {
     documentState().dirty=state.dirty===true;
     if(!documentState().dirty&&!documentState().busy&&!state.opening){
       documentState().waitingSave=false;
-      try{await finishClose();return true;}
+      try{await finishClose(state.editLocation);return true;}
       catch(error){settleClose(document,!document.live);throw error;}
     }
     return settleClose(document,false);
@@ -1451,7 +1638,7 @@ async function start() {
   documentHandlersReady=true;
   initialDocument.state.pending.push(...pendingPaths.drain());
   await tabHost.loadDocument(initialDocument);registry.activate(initialDocument.id);
-  if(!captureOptions)void releaseNotice.check();
+  if(!captureOptions){void releaseNotice.start();powerMonitor?.on('resume',refreshReleaseNotice);}
   if(!pendingPaths.length)scheduleWarmEditor();
   if(captureOptions){
     (async()=>{
@@ -1474,4 +1661,4 @@ app.on('browser-window-created',(_event,window)=>{window.on('query-session-end',
 app.on('render-process-gone',(_event,_contents,details)=>{if(details?.reason==='clean-exit')return;updateExitSafe=false;void updateController?.cancel();});
 app.on('activate',()=>{if(!tabHost)return;const warm=takeWarmEditor();if(warm){warm.owner.window.show();warm.owner.window.focus();return;}if(!registry.windows().length){const owner=tabHost.createWindow();win=owner.window;owner.ready.then(()=>loadSession(createSession(owner.id))).catch(()=>safety.log('startup-failure'));}});
 
-app.on('will-quit',()=>{releaseLocks();updateController?.dispose();releaseNotice?.dispose();});
+app.on('will-quit',()=>{powerMonitor?.removeListener('resume',refreshReleaseNotice);releaseLocks();updateController?.dispose();releaseNotice?.dispose();});

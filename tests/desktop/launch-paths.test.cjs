@@ -36,7 +36,7 @@ test('launch queue drain empties queued paths and allows them again',()=>{
 test('main integrates the launch path module and drains after handlers are ready',async()=>{
  const source=await fs.readFile(path.join(__dirname,'..','..','desktop','main.cjs'),'utf8');
  assert.match(source,/require\('\.\/launch-paths\.cjs'\)/);
- assert.match(source,/app\.on\('second-instance',\(_event,argv\)=>\{if\(captureOptions\)return;for\(const file of documentPaths\(argv\.slice\(1\),documentPath\)\)enqueueFile\(file\)/);
+ assert.match(source,/app\.on\('second-instance',\(_event,argv\)=>\{\s*if\(captureOptions\)return;\s*for\(const file of documentPaths\(argv\.slice\(1\),documentPath\)\)enqueueFile\(file\)/);
  const readyIndex=source.indexOf('documentHandlersReady=true;');
  assert.notEqual(readyIndex,-1);
  const afterReady=source.slice(readyIndex);

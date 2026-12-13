@@ -1,5 +1,12 @@
 # Compact desktop title bar (0.3.2 candidate)
 
+**Options > Window > Reveal the compact title bar in full screen** is off by
+default. In a compact Linux/X11 window in window-manager full screen, move to the
+top edge to show the title bar or press Alt+Shift+F6 to focus it. Move back into the
+document to hide a pointer-revealed bar, or press Escape to return from keyboard
+focus. This does not change normal-window title bars, editor-driven full screen,
+or interface scaling.
+
 On Linux/X11, Options > Window > Use a custom title bar puts the window title or document tabs, Quick Access and command-search entry in one 36-pixel band. It is an opt-in preference and applies to new windows. Turn it off to use the system frame for subsequent windows. The default remains the native frame.
 
 Windows, macOS, Wayland and unknown display backends automatically retain their native frame, including when a profile contains the custom preference. They have not been qualified for this feature. The 0.4 source candidate adds [Interface size](desktop-interface-size.md) to Options > General, independently of the document zoom percentage; compact strip and overlay bounds follow the preference.

@@ -109,6 +109,8 @@ Learn more: [AI features](ai-features.md) and [Passwords](local-passwords.md).
 | Compact title bar | Optional, on Linux/X11. | — | — |
 | Hide the Quick Access Toolbar | Optional, like Word: right-click the quick access toolbar or the ribbon tab row, or Options > Window; the title row is 8 px shorter and the choice applies at once to every open document. | — | — |
 
+In the current source candidate (not covered by the published-release comparison above), the desktop app also offers [a shorter document tab strip](desktop-tabs.md) without replacing the system title bar.
+
 Learn more: [Desktop app](desktop.md) and [Display language](desktop-display-language.md).
 
 ## Server and storage

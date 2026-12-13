@@ -403,28 +403,61 @@ class ReleaseInputs(unittest.TestCase):
         other = release.parser().parse_args(["--product-rev", "main", "--documentserver-rev", "elixir/dev", "--full-runtime", "/tmp/explicit", "--build-number", "42", "--channel", "rc", "--published-versions", "/owned/published.json", "--build-ledger", "/owned/ledger.json"])
         self.assertEqual(other.full_runtime, Path("/tmp/explicit"))
 
+    def test_release_paths_use_current_directory_and_environment_overrides(self):
+        base = ["--product-rev", "main", "--documentserver-rev", "elixir/dev",
+                "--build-number", "42", "--channel", "rc",
+                "--published-versions", "published.json", "--build-ledger", "ledger.json"]
+        with patch.dict(os.environ, {}, clear=True):
+            args = release.parser().parse_args(base)
+            self.assertEqual(Path(args.cache), Path.cwd() / "cache/release-beta2-D")
+            self.assertEqual(release.build_cache_path(args.cache), Path.cwd() / "cache/release-beta2-D")
+            self.assertEqual(args.appimage_tool_cache, Path.cwd() / "cache/release-tools/appimage")
+            output = release.output_path("2026-10-12", "D-preview")
+            self.assertEqual(output, Path.cwd() / "release/desktop-0.2.0-2026-10-12-D-preview")
+            self.assertEqual(release.Build(args, {"output": output}).work,
+                             Path.cwd() / "wt" / ("release-beta2-D-" + output.name))
+        env = {"EO_RELEASE_DIR": "other-release", "EO_WORK_DIR": "other-work",
+               "EO_RELEASE_BETA2_CACHE": "other-cache/build", "EO_CACHE_DIR": "other-cache",
+               "EO_RELEASE_TOOLS_CACHE": "other-tools"}
+        with patch.dict(os.environ, env, clear=True):
+            args = release.parser().parse_args(base)
+            self.assertEqual(Path(args.cache), Path.cwd() / "other-cache/build")
+            self.assertEqual(release.build_cache_path(args.cache), Path.cwd() / "other-cache/build")
+            self.assertEqual(args.appimage_tool_cache, Path.cwd() / "other-tools/appimage")
+            output = release.output_path("2026-10-12", "")
+            self.assertEqual(output.parent, Path.cwd() / "other-release")
+            self.assertEqual(release.Build(args, {"output": output}).work.parent, Path.cwd() / "other-work")
+            override = release.parser().parse_args(base + ["--cache", "other-cache/explicit",
+                                                          "--appimage-tool-cache", "other-tools/explicit"])
+            self.assertEqual(override.cache, "other-cache/explicit")
+            self.assertEqual(override.appimage_tool_cache, Path("other-tools/explicit"))
+            self.assertEqual(release.build_cache_path(override.cache), Path.cwd() / "other-cache/explicit")
+            with self.assertRaisesRegex(ValueError, "Large caches must stay under"):
+                release.build_cache_path("cache/release-beta2-D")
+
     def test_host_and_tool_paths_are_explicit_or_environment_configured(self):
         base = ["--product-rev", "main", "--documentserver-rev", "elixir/dev", "--build-number", "42", "--channel", "rc", "--published-versions", "/owned/published.json", "--build-ledger", "/owned/ledger.json"]
         with patch.dict(os.environ, {}, clear=True):
             args = release.parser().parse_args(base)
             self.assertIsNone(args.mac_root)
-            self.assertIsNone(args.linux_root)
-            self.assertIsNone(args.linux_host)
+            self.assertIsNone(args.venus_root)
+            self.assertIsNone(args.venus_host)
             self.assertIsNone(args.playwright_core)
             self.assertEqual(args.node, "node")
         configured = {"EO_RELEASE_MAC_ROOT": "/srv/mac/release-beta2",
-                      "EO_RELEASE_LINUX_ROOT": "/srv/linux/release-beta2",
-                      "EO_RELEASE_LINUX_HOST": "builder@linux",
+                      "EO_RELEASE_VENUS_ROOT": "/srv/linux/release-beta2",
+                      "EO_RELEASE_VENUS_HOST": "builder@linux",
                       "EO_RELEASE_PLAYWRIGHT_CORE": "/srv/tools/playwright-core",
                       "EO_RELEASE_NODE": "/srv/tools/bin/node"}
         with patch.dict(os.environ, configured, clear=True):
             args = release.parser().parse_args(base)
             self.assertEqual(args.mac_root, configured["EO_RELEASE_MAC_ROOT"])
-            self.assertEqual(args.linux_host, configured["EO_RELEASE_LINUX_HOST"])
+            self.assertEqual(args.venus_host, configured["EO_RELEASE_VENUS_HOST"])
+            self.assertEqual(args.venus_root, configured["EO_RELEASE_VENUS_ROOT"])
             self.assertEqual(args.playwright_core, Path(configured["EO_RELEASE_PLAYWRIGHT_CORE"]))
-            override = release.parser().parse_args(base + ["--linux-root", "/srv/other/release-beta2",
+            override = release.parser().parse_args(base + ["--venus-root", "/srv/other/release-beta2",
                                                           "--playwright-core", "/srv/other/playwright-core"])
-            self.assertEqual(override.linux_root, "/srv/other/release-beta2")
+            self.assertEqual(override.venus_root, "/srv/other/release-beta2")
             self.assertEqual(override.playwright_core, Path("/srv/other/playwright-core"))
         for root in (None, "", "/", "/home/builder", "/srv/work/../release-beta2"):
             with self.assertRaises(ValueError):
@@ -567,7 +600,9 @@ class ReleaseInputs(unittest.TestCase):
             subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=root, check=True, capture_output=True)
 
     def test_date_label_and_ssh_arguments_are_bounded(self):
-        self.assertEqual(release.output_path("2026-10-12", "D-preview"), Path("/srv/elixiroffice/release/desktop-0.2.0-2026-10-12-D-preview"))
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(release.output_path("2026-10-12", "D-preview"),
+                             Path.cwd() / "release/desktop-0.2.0-2026-10-12-D-preview")
         for label in ["../prod", "x;touch canary", "x/y"]:
             with self.assertRaises(ValueError):
                 release.output_path("2026-10-12", label)

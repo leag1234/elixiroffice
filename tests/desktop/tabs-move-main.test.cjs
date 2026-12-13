@@ -6,7 +6,7 @@ process.env.EO_TEMP_LOCATION_CHECK='0';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),fsp=require('node:fs/promises'),path=require('node:path'),vm=require('node:vm'),{createRequire}=require('node:module'),{randomUUID}=require('node:crypto');
 const helper=path.join(__dirname,'close-recovery.test.cjs'),load=createRequire(helper),scope={exports:{}};
 let point={x:0,y:0};
-const code=fs.readFileSync(helper,'utf8').replace('const electron={clipboard:','const electron={screen:screenFixture,clipboard:')
+const code=fs.readFileSync(helper,'utf8').replace('const electron={','const electron={screen:screenFixture,')
  .replace('getContentSize(){return [1360,960]}',"getContentSize(){return [1360,960]} getBounds(){return this.bounds||{x:0,y:0,width:1360,height:960}} getContentBounds(){return this.getBounds()} setPosition(x,y){this.bounds={...this.getBounds(),x,y}}");
 vm.runInNewContext(code+'\nmodule.exports={boot};',{require:name=>name==='node:test'?()=>{}:load(name),module:scope,__dirname,process,console,Buffer,Uint8Array,URL,setTimeout,clearTimeout,setImmediate,screenFixture:{getCursorScreenPoint:()=>point,getDisplayNearestPoint:()=>({workArea:{x:0,y:0,width:1440,height:1000}})}});
 const {boot}=scope.exports;

@@ -472,3 +472,47 @@ broad PDF fidelity, crash/concurrent-writer recovery, installer/signing and
 platform security qualification remain unverified. Source/runtime identities,
 raw results and limitations are retained in the prototype and D3 work folder.
 The owner decides on integration after W3; D stops here for review.
+
+### Writer word completion
+
+Go to **File > Options > General > Writer word completion** to turn on
+suggestions and choose how many letters must be typed first, then select
+**Save**. Suggestions are
+off by default; the default minimum is four letters. The **Aa+** status-bar
+button can also look up completions manually, even if automatic suggestions
+are off.
+
+While a suggestion is visible, use **↑** or **↓** to choose an alternative and
+**Enter** to accept. **Esc** dismisses it, so **Esc**, then **Enter** starts a
+new paragraph without accepting. The normal editing keys are unchanged when
+suggestions are disabled or hidden.
+
+Suggestions stay on your device. They look for matching words in the bundled
+dictionary for supported interface languages, the spellchecker's personal
+dictionary, and nearby paragraphs of the current document. When a prefix
+has no exact matches, the editor also checks a one-letter typo or a swapped
+pair of neighboring letters. Nearby document words aren't saved to a
+dictionary, preference, or file.
+
+### Interface theme
+
+Open **Options > General** from the start page or an editor and choose
+**Same as system**, **Light** or **Dark** under **Interface theme**. Saving
+updates the start page, title bar and open editors. This uses the same
+profile preference as the editor's theme menu; opening Options without
+changing the theme keeps any existing custom theme. The document's page
+theme setting, document colors and saved contents are unchanged.
+
+In Presentations, **File → Design suggestions** ranks three alternate layouts
+from the active slide's theme by its text and visual placeholders. Choose a
+thumbnail to apply that layout to the selected slide, or press Escape to make
+no change. This uses the editor's normal undoable Change Layout command and
+works offline without sending the document anywhere.
+
+### Ribbon icon style
+
+In **Options → General → Ribbon icon style**, choose **Monochrome** for
+neutral command icons in Writer, Spreadsheets and Presentations, or
+**Standard** to keep the original icon colors. Palette and font-color swatches,
+style previews and document colors are unchanged. The choice follows the
+desktop profile and is shared by open editors.

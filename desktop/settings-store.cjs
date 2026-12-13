@@ -12,6 +12,15 @@ module.exports=function settingsStore(folder){
   },
   flush(){return pending},
   // Installation needs the actual last result, not the error-swallowing drain.
-  async barrier(){for(;;){const observed=latest;await observed;if(observed===latest)return;}}
+  async barrier(){
+   for(;;){
+    const observed=latest;
+    try{await observed;}catch(error){
+     // Direct callers still see their own failure; follow a newer queue tail.
+     if(observed===latest)throw error;
+    }
+    if(observed===latest)return;
+   }
+  }
  };
 };

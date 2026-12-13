@@ -1,21 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const path=require('node:path');
-const STRIP_HEIGHT=44;
+const STRIP_HEIGHT=44,COMPACT_STRIP_HEIGHT=36;
 const {policy,COMPACT_HEIGHT}=require('./window-chrome.cjs');
+const quickAccess=require('./quick-access.cjs');
 function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,root,shellURL,strings,language,direction,actions,navigation=()=>({openInTabs:true}),diagnostics=()=>{},geometry={},interfaceScale=()=>1,platform=process.platform,chrome=()=>({})}){
  let compactDisabled=false,disableReady;const idleWaiters=new Set(),overlayHeights=new WeakMap();
  const reportFailure=owner=>{try{Promise.resolve(actions.failure?.(owner)).catch(()=>{});}catch{}};
  const reportFrameFailure=owner=>{try{Promise.resolve((actions.frameFailure||actions.failure)?.(owner)).catch(()=>{});}catch{}};
  function disableCompact(owner){compactDisabled=true;if(!disableReady)disableReady=Promise.resolve().then(()=>actions.disableCompact?.()).catch(()=>reportFrameFailure(owner));return disableReady;}
+ // Leave the normal native caption overlay alone. A compact full-screen window
+ // can reveal the shell without showing native caption buttons over the editor.
+ const revealedTitleBars=new WeakSet(),htmlFullScreen=new WeakSet();
+ const fullScreen=owner=>owner.window.isFullScreen?.()===true;
+ const canReveal=owner=>owner.frame?.effectiveFrame==='compact'&&fullScreen(owner)&&
+  navigation().autoRevealFullScreenTitleBar===true&&!owner.replacingFrame&&!!registry.active(owner.id)&&
+  registry.documents(owner.id).every(document=>!htmlFullScreen.has(document.contents));
  const stripVisible=owner=>owner.openInTabs&&registry.documents(owner.id).some(document=>document.state.current||document.name);
- const contentTop=owner=>Math.ceil((owner.frame?.effectiveFrame==='compact'?COMPACT_HEIGHT:(stripVisible(owner)?STRIP_HEIGHT:0))*interfaceScale());
+ const compactDocumentTabs=owner=>owner.frame?.effectiveFrame!=='compact'&&navigation().compactDocumentTabs===true;
+ const contentTop=owner=>Math.ceil((owner.frame?.effectiveFrame==='compact'?COMPACT_HEIGHT:(stripVisible(owner)?(compactDocumentTabs(owner)?COMPACT_STRIP_HEIGHT:STRIP_HEIGHT):0))*interfaceScale());
+ const titleBarRevealed=owner=>canReveal(owner)&&revealedTitleBars.has(owner.window);
+ const contentOffset=owner=>!fullScreen(owner)||titleBarRevealed(owner)?contentTop(owner):0;
+ const overlayOffset=owner=>fullScreen(owner)?0:contentTop(owner);
  const snapshot=owner=>{
-  const active=registry.active(owner.id),state=active?.state,quick=state?.current?state.chromeState:null;
+  const active=registry.active(owner.id),state=active?.state,quick=state?.current?state.chromeState:null,commands=quickAccess.read(navigation().quickAccessCommands);
   const ready=!!active&&!owner.replacingFrame&&!owner.closeAllPending&&!active.closing&&active.status==='ready'&&!state.busy&&!state.moving&&!state.closePending;
   return {...registry.snapshot(owner.id),openInTabs:owner.openInTabs,stripVisible:!!stripVisible(owner),showHomeTab:navigation().showHomeTab===true,
-   effectiveFrame:owner.frame?.effectiveFrame||'native',titleHeight:contentTop(owner),
-   quick:quick?Object.fromEntries(Object.entries(quick).map(([name,value])=>[name,{...value,enabled:value.enabled&&ready}])):null};
+   effectiveFrame:owner.frame?.effectiveFrame||'native',compactDocumentTabs:compactDocumentTabs(owner),titleHeight:contentTop(owner),
+   autoRevealFullScreenTitleBar:canReveal(owner),fullScreenTitleBarVisible:titleBarRevealed(owner),
+   quick:quick?Object.fromEntries(Object.entries(quick).map(([name,value])=>[name,{...value,visible:value.visible&&(name==='search'||commands.includes(name)),enabled:value.enabled&&ready&&(name==='search'||commands.includes(name))}])):null};
  };
  const changed=windowId=>{
   const owner=registry.window(windowId);
@@ -32,7 +45,7 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
    if(!['light','dark'].includes(id))throw Error('Invalid shell appearance');
    if(owner.frame?.effectiveFrame==='compact'){
     if(owner.nativeRecoveryPromise){await owner.nativeRecoveryPromise;return true;}
-    try{owner.window.setTitleBarOverlay({height:Math.ceil(COMPACT_HEIGHT*interfaceScale()),color:id==='dark'?'#23252a':'#f2f3f5',symbolColor:id==='dark'?'#f4f4f4':'#252525'});}
+    try{owner.window.setTitleBarOverlay({height:overlayOffset(owner),color:id==='dark'?'#23252a':'#f2f3f5',symbolColor:id==='dark'?'#f4f4f4':'#252525'});}
     catch{await recoverNative(owner);}
    }
    return true;
@@ -46,8 +59,9 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
   if(typeof id!=='string'||!owner.documents.includes(id))throw Error('Document is not in this window');
   const document=registry.document(id);
   if(command==='quick-action'){
-   if(typeof argument!=='string'||!['save','undo','redo','search'].includes(argument))throw Error('Invalid quick action');
-   if(owner.activeId!==id||owner.replacingFrame||owner.closeAllPending||document.closing||document.status!=='ready'||!document.state.current||document.state.busy||document.state.moving||document.state.closePending)return false;
+   if(argument!=='search'&&!quickAccess.commands.includes(argument))throw Error('Invalid quick action');
+   if(owner.frame?.effectiveFrame!=='compact'||(argument!=='search'&&!quickAccess.read(navigation().quickAccessCommands).includes(argument)))return false;
+   if(owner.activeId!==id||owner.replacingFrame||owner.closeAllPending||document.closing||document.status!=='ready'||!document.state.current||document.state.busy||document.state.moving||document.state.closePending||!document.state.chromeState?.[argument]?.visible||!document.state.chromeState[argument].enabled)return false;
    return typeof actions.quickAction==='function'?registry.run(document,()=>{document.contents.focus();return actions.quickAction(document,argument)}):false;
   }
   if(command==='activate'){
@@ -63,13 +77,20 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
  function bounds(owner){
   if(owner.window.isDestroyed())return;
   const [width,height]=owner.window.getContentSize();
-  const top=owner.window.isFullScreen?.()===true?0:contentTop(owner);
-  if(owner.frame?.effectiveFrame==='compact'&&overlayHeights.get(owner.window)!==top&&typeof owner.window.setTitleBarOverlay==='function'){
-   try{owner.window.setTitleBarOverlay({height:top});overlayHeights.set(owner.window,top);}
+  const top=contentOffset(owner),overlay=overlayOffset(owner);
+  if(owner.frame?.effectiveFrame==='compact'&&overlayHeights.get(owner.window)!==overlay&&typeof owner.window.setTitleBarOverlay==='function'){
+   try{owner.window.setTitleBarOverlay({height:overlay});overlayHeights.set(owner.window,overlay);}
    catch{void recoverNative(owner).catch(()=>reportFrameFailure(owner));}
   }
   for(const document of registry.documents(owner.id))document.view.setBounds({x:0,y:top,width,height:Math.max(1,height-top)});
  }
+ function setTitleBarRevealed(owner,show){
+  if(show&&!canReveal(owner)||revealedTitleBars.has(owner.window)===show)return;
+  if(show)revealedTitleBars.add(owner.window);else revealedTitleBars.delete(owner.window);
+  bounds(owner);registry.changed(owner.id);
+ }
+ const focusShortcut=input=>input.type==='keyDown'&&!input.isComposing&&input.alt&&input.shift&&
+  !input.control&&!input.meta&&(input.code==='F6'||input.key==='F6');
  function live(owner){return registry.windows().includes(owner)&&!owner.window.isDestroyed();}
  function idle(owner){return live(owner)&&!owner.closeAllPending&&registry.documents(owner.id).every(document=>!document.closing&&!document.state.busy&&!document.state.moving&&!document.state.closePending&&!['opening','loaded'].includes(document.status));}
  function waitForIdle(owner){
@@ -106,7 +127,19 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
   };
   window.on('resize',()=>{layout();scheduleLayout();});
   for(const event of ['move'])window.on(event,remember);
-  for(const event of ['maximize','unmaximize','enter-full-screen','leave-full-screen','resized'])window.on(event,()=>{layout();scheduleLayout();});
+  for(const event of ['maximize','unmaximize','resized'])window.on(event,()=>{layout();scheduleLayout();});
+  for(const event of ['enter-full-screen','leave-full-screen'])window.on(event,()=>{
+   if(owner.window!==window||window.isDestroyed())return;
+   revealedTitleBars.delete(window);layout();scheduleLayout();registry.changed(owner.id);
+  });
+  window.on('blur',()=>{if(owner.window===window&&!window.isDestroyed())setTitleBarRevealed(owner,false);});
+  window.webContents.on('before-input-event',(event,input)=>{
+   if(owner.window!==window||!titleBarRevealed(owner)||
+     (!focusShortcut(input)&&(input.type!=='keyDown'||input.key!=='Escape'||input.isComposing||input.alt||input.control||input.meta||input.shift)))return;
+   event.preventDefault();
+   if(input.isAutoRepeat)return;
+   setTitleBarRevealed(owner,false);registry.active(owner.id)?.contents.focus();
+  });
   window.on('closed',()=>{for(const timer of deferred)clearTimeout(timer);deferred.length=0;});
   window.on('close',event=>{
    if(owner.window!==window){event.preventDefault();return;}
@@ -217,6 +250,31 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
   owner.window.contentView.addChildView(view);bounds(owner);
   document.contents.setWindowOpenHandler(()=>({action:'deny'}));
   document.contents.on('will-navigate',(event,url)=>{if(url!==registry.documentURL)event.preventDefault();});
+  const currentOwner=()=>document.live?registry.window(document.windowId):null;
+  const documentFullScreen=value=>{
+   if(value)htmlFullScreen.add(document.contents);else htmlFullScreen.delete(document.contents);
+   const owner=currentOwner();if(!owner)return;
+   revealedTitleBars.delete(owner.window);bounds(owner);registry.changed(owner.id);
+  };
+  document.contents.on('enter-html-full-screen',()=>documentFullScreen(true));
+  document.contents.on('leave-html-full-screen',()=>documentFullScreen(false));
+  document.contents.on('before-mouse-event',(_event,input)=>{
+   if(input.type!=='mouseMove'||!Number.isFinite(input.y)||input.y<0||
+     (input.modifiers||[]).some(value=>/buttondown/i.test(value)))return;
+   const owner=currentOwner();
+   if(!owner||owner.activeId!==document.id||!canReveal(owner)||owner.closeAllPending||document.closing)return;
+   if(!titleBarRevealed(owner)&&input.y<=4)setTitleBarRevealed(owner,true);
+   else if(titleBarRevealed(owner)&&input.y>4&&!owner.window.webContents.isFocused?.())setTitleBarRevealed(owner,false);
+  });
+  document.contents.on('before-input-event',(event,input)=>{
+   if(!focusShortcut(input))return;
+   const owner=currentOwner();
+   if(!owner||owner.activeId!==document.id||!canReveal(owner)||owner.closeAllPending||document.closing)return;
+   event.preventDefault();
+   if(input.isAutoRepeat)return;
+   setTitleBarRevealed(owner,true);
+   owner.window.webContents.focus();owner.window.webContents.send('eo:focus-title-bar');
+  });
   document.contents.on('render-process-gone',()=>{if(document.live)registry.status(document.id,'crashed');});
   document.contents.on('destroyed',()=>{
    if(!document.live)return;

@@ -18,3 +18,22 @@
 .files tr:hover .recent-remove,.recent-remove:focus-visible{opacity:1}
 .recent-remove:hover{background:var(--hover);color:var(--text)}
 @media (hover:none){.recent-remove{opacity:1}}
+
+/* Search adds one compact control and uses the same palette as the recent list. */
+.recent-search{box-sizing:border-box;display:block;inline-size:min(100%,22rem);min-block-size:36px;margin-block:4px 12px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit}
+.recent-search::placeholder{color:var(--text-2);opacity:1}
+.recent-search:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.recent-search-empty:not([hidden]){display:block}
+.files[hidden],.files tr[hidden],.recent-search-empty[hidden]{display:none!important}
+
+.personal-templates{margin-block:24px}
+.personal-templates-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-block-end:12px}
+.personal-templates-heading .section-title{margin:0}
+.personal-template-card{position:relative;max-width:100%}
+.personal-template-card .tile-label{overflow-wrap:anywhere;padding-inline-end:25px}
+.personal-template-remove{position:absolute;inset-inline-end:0;inset-block-end:0;font-size:1rem;line-height:1;padding:2px 6px}
+.thumb-personal{background:var(--surface);text-align:start;border-inline-start:3px solid var(--eo-module-word)}
+.thumb-personal img{width:100%;height:100%;object-fit:contain;object-position:top center;display:block}
+.personal-template-preview{color:var(--text-2);padding:12px 9px;font-size:8px;line-height:1.4;overflow-wrap:anywhere;overflow:hidden;height:100%;box-sizing:border-box}
+.personal-template-preview:not([hidden]){display:block}
+.personal-template-preview .ic{display:block;margin:24px auto;color:var(--eo-module-word)}

@@ -1,7 +1,45 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 (function(factory){if(typeof module==='object'&&module.exports)module.exports=factory();else window.EODesktopPdfCompatibility=factory();})(function(){
  'use strict';
- return function(win,main,strings,status){
+ function mountFormTools(win,api,strings,options){
+  const {workspace,canAdd,changed}=options,parent=workspace.ownerDocument;
+  const make=(tag,text)=>{const e=parent.createElement(tag);if(text)e.textContent=text;return e;};
+  const panel=make('form'),label=make('label',strings.pdfFormFieldName),input=make('input'),
+   submit=make('button',strings.pdfFormAddText),hint=make('small',strings.pdfFormHelp),result=make('small');
+  panel.className='pdf-form-tools';panel.setAttribute('aria-label',strings.pdfFormTools);
+  input.type='text';input.id='pdf-form-field-name';input.maxLength=80;label.htmlFor=input.id;
+  hint.id='pdf-form-field-help';input.setAttribute('aria-describedby',hint.id);
+  submit.type='submit';submit.className='btn';result.setAttribute('role','status');result.hidden=true;
+  panel.append(label,input,submit,hint,result);workspace.prepend(panel);workspace.classList.add('pdf-form-workspace');
+  function say(key){result.textContent=strings[key];result.hidden=false;}
+  function add(event){
+   event.preventDefault();
+   if(!canAdd())return;
+   const name=input.value.trim().normalize('NFC');
+   if(!name||Array.from(name).length>40||/[.\u0000-\u001f\u007f-\u009f]/u.test(name)){say('pdfFormInvalidName');input.focus();return;}
+   const doc=api.getPDFDoc(),viewer=api.DocumentRenderer||api.getDocumentRenderer();
+   if(doc.GetPagesCount()!==1||viewer.getPageRotate(0)!==0){say('pdfFormUnavailable');return;}
+   if(doc.GetField(name)){say('pdfFormDuplicateName');input.focus();return;}
+   const widgetCount=doc.widgets.length;
+   if(widgetCount>=12){say('pdfFormPageFull');return;}
+   try{
+    const row=52+widgetCount*57;
+    const added=doc.DoAction(()=>{
+     const widget=doc.CreateTextField();
+     widget.SetPartialName(name);widget.SetTooltip(name);widget.SetRect([52,row,559,row+28]);
+     widget.SetBorderColor([0.26,0.36,0.58]);widget.SetBorderWidth(1);widget.SetBackgroundColor([1,1,1]);
+     // The regular ribbon enters a full PDF edit mode that is not appropriate for
+     // a local draft. Add a standard text widget without requiring that mode.
+     return doc.AddField(widget,0,false);
+    },win.AscDFH.historydescription_Pdf_AddField,doc);
+    if(!added){say('pdfFormUnavailable');return;}
+    api.CheckChangedDocument();changed();input.value='';input.focus();say('pdfFormAdded');
+   }catch{say('pdfFormUnavailable');}
+  }
+  panel.addEventListener('submit',add);
+  return ()=>{panel.removeEventListener('submit',add);panel.remove();workspace.classList.remove('pdf-form-workspace');};
+ }
+ return function(win,main,strings,status,formTools){
   const api=main.api,viewer=api.DocumentRenderer||api.getDocumentRenderer(),parent=viewer.parent;
   if(!api.DocInfo?.get_OfflineApp()||!parent)throw Error('Local PDF scrolling adapter requires an offline viewer');
   const hint=()=>status(strings.pdfTextUnavailable||'Editing the original text of a PDF is not available yet; you can annotate, comment and fill in forms');
@@ -48,7 +86,9 @@
    }
   }
   win.document.addEventListener('keydown',keydown,true);
+  const disposeFormTools=formTools?mountFormTools(win,api,strings,formTools):null;
   return {dispose(){
+   disposeFormTools?.();
    parent.removeEventListener('wheel',wheel,{passive:false,capture:true});if(parent.onmousewheel===null)parent.onmousewheel=originalWheel;
    parent.addEventListener('DOMMouseScroll',viewer.onMouseWhell,false);
    win.document.removeEventListener('keydown',keydown,true);if(api.asc_EditPage===guardedEdit)api.asc_EditPage=editPage;

@@ -8,11 +8,11 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=path.resolve(__dirname,'../../desktop/main.cjs'),hasBuiltLocales=require('node:fs').existsSync(path.resolve(__dirname,'../../desktop/assets/desktop-home/locales.json')),load=createRequire(source),{ORIGIN}=load('./resources.cjs');
 const tick=()=>new Promise(setImmediate);
 const closeCancel=process.platform==='darwin'?1:2,closeDontSave=process.platform==='darwin'?2:1;
-async function boot({extraArgs=[],platform=process.platform,document=false,failRemove=false,safeStorage,systemLanguages=["en"],systemLocale="en",captureLocales,printSentinel=false,fontService,getRendererState,onSend,onShow,onPrint,fontSettings,timerDelay=ms=>ms,queuedPaths=[],releaseTransport,waitForRelease=true,overlayAvailable=false,displayBackend='x11'}={}){
+async function boot({extraArgs=[],platform=process.platform,document=false,failRemove=false,safeStorage,systemLanguages=["en"],systemLocale="en",captureLocales,printSentinel=false,fontService,getRendererState,onSend,onShow,onPrint,fontSettings,timerDelay=ms=>ms,queuedPaths=[],releaseTransport,releaseClock,waitForRelease=true,overlayAvailable=false,personalTemplates=[],displayBackend='x11',fixtureAssets=false}={}){
  // Each VM models a fresh app process; createRequire otherwise shares its write barrier and warnings.
  const sessionFiles=load('./files.cjs');sessionFiles.resumeWrites();for(const warning of sessionFiles.writeWarnings())sessionFiles.acknowledgeWriteWarning(warning.key);
- const directory=await fs.mkdtemp(path.join(os.tmpdir(),'eo-close-recovery-')),handlers=new Map(),dialogs=[],dialogParents=[],saveDialogs=[],responses=[],saveResponses=[],state={dirty:false},sent=[],windows=[],documentContents=[],app=new EventEmitter();
- if(fontSettings)await fs.writeFile(path.join(directory,'desktop-settings.json'),JSON.stringify({recents:[],...fontSettings}));
+ const directory=await fs.mkdtemp(path.join(os.tmpdir(),'eo-close-recovery-')),handlers=new Map(),dialogs=[],dialogParents=[],saveDialogs=[],openDialogs=[],responses=[],saveResponses=[],openResponses=[],state={dirty:false},sent=[],windows=[],documentContents=[],app=new EventEmitter();
+ if(fontSettings||personalTemplates.length)await fs.writeFile(path.join(directory,'desktop-settings.json'),JSON.stringify({recents:[],personalTemplates,...fontSettings}));
  await fs.writeFile(path.join(directory,'desktop-manifest.json'),JSON.stringify({conversion:{artifact_version:'test'}}));
  await fs.mkdir(path.join(directory,'assets'),{recursive:true});await fs.writeFile(path.join(directory,'assets/desktop-manifest.json'),JSON.stringify({conversion:{artifact_version:'test'}}));
  const printSentinelPath=path.join(directory,'print-jobs','job-PUBLIC','document.pdf');
@@ -42,11 +42,15 @@ async function boot({extraArgs=[],platform=process.platform,document=false,failR
  }
  if(overlayAvailable)Window.prototype.setTitleBarOverlay=function(value){this.overlay=value};
  const ses={protocol:{handle(){}},webRequest:{onBeforeRequest(){}},setPermissionCheckHandler(){},setPermissionRequestHandler(){},on(){}};
- const electron={clipboard:{writeText(text){app.copiedDiagnostics=text}},safeStorage,app,BrowserWindow:Window,WebContentsView:View,ipcMain:{handle:(name,fn)=>handlers.set(name,fn)},protocol:{registerSchemesAsPrivileged(){}},session:{fromPartition:()=>ses},net:{fetch(){}},shell:{openExternal(url){externalOpened.push(url)},showItemInFolder(target){onShow?.(target);}},Menu:{buildFromTemplate:x=>x,setApplicationMenu(menu){app.menu=menu}},Tray:class{constructor(){this.destroyed=false}setToolTip(){}setContextMenu(){}destroy(){this.destroyed=true}},nativeImage:{createFromPath:()=>({isEmpty:()=>true}),createEmpty:()=>({})},dialog:{showSaveDialog:async(_win,options)=>{saveDialogs.push(options);const value=saveResponses.shift();return typeof value==='function'?await value():value||{canceled:true}},showErrorBox:(...x)=>{throw Error('Unexpected startup error '+x)},showMessageBox:async(_win,options)=>{dialogs.push(options);dialogParents.push(_win);const response=responses.shift();return typeof response==='function'?await response():{response:response??0}}}};
+ const powerMonitor=new EventEmitter();
+ const electron={powerMonitor,clipboard:{writeText(text){app.copiedDiagnostics=text}},safeStorage,app,BrowserWindow:Window,WebContentsView:View,ipcMain:{handle:(name,fn)=>handlers.set(name,fn)},protocol:{registerSchemesAsPrivileged(){}},session:{fromPartition:()=>ses},net:{fetch(){}},shell:{openExternal(url){externalOpened.push(url)},showItemInFolder(target){onShow?.(target);}},Menu:{buildFromTemplate:x=>x,setApplicationMenu(menu){app.menu=menu}},Tray:class{constructor(){this.destroyed=false}setToolTip(){}setContextMenu(){}destroy(){this.destroyed=true}},nativeImage:{createFromPath:()=>({isEmpty:()=>true}),createEmpty:()=>({})},dialog:{showOpenDialog:async(_win,options)=>{openDialogs.push(options);return openResponses.shift()||{canceled:true}},showSaveDialog:async(_win,options)=>{saveDialogs.push(options);const value=saveResponses.shift();return typeof value==='function'?await value():value||{canceled:true}},showErrorBox:(...x)=>{throw Error('Unexpected startup error '+x)},showMessageBox:async(_win,options)=>{dialogs.push(options);dialogParents.push(_win);const response=responses.shift();return typeof response==='function'?await response():{response:response??0}}}};
  const Base=load('./recovery.cjs').Recovery;
  class Recovery extends Base{remove(id){removeCalls++;if(failRemove)return Promise.reject(Error('Injected recovery cleanup failure'));return super.remove(id)}}
  const filename=path.join(directory,document==='pdf'?'test.pdf':'test.docx');if(document)await fs.writeFile(filename,document==='pdf'?'%PDF-public-source':'PKtest-public-document');
- const context={require:name=>name==='./release-notice.cjs'?{...load(name),create(options){const instance=load(name).create({...options,fetch:async request=>{releaseRequests.push(request);return releaseTransport?releaseTransport(request):[]}});releaseController=instance;return {...instance,check(){releaseDone=instance.check();return releaseDone}}}}:name==='electron'?electron:name==='./fonts.cjs'&&fontService?{Fonts:class{constructor(){return fontService}}}:name==='./locale.cjs'&&!hasBuiltLocales?{load:async()=>({language:'en',strings:{},supported:['en']}),choose:()=>'en',match:()=>'en',region:()=>undefined}:name==='./resources.cjs'?{...load(name),createHandler:async()=>()=>({})}:name==='./tray-icon.cjs'?{create:()=>({})}:name==='./recovery.cjs'?{Recovery}:name==='./capture.cjs'&&captureLocales?{...load(name),run:()=>new Promise(()=>{})}:load(name),module:{exports:{}},exports:{},__dirname:path.dirname(source),process:Object.assign(new EventEmitter(),{platform,resourcesPath:path.join(directory,'assets'),getuid:process.getuid,stdout:new EventEmitter(),stderr:new EventEmitter(),argv:['electron',source,...extraArgs,...(captureLocales?['--capture-screens',path.join(directory,'captures'),'--locales',captureLocales]:[]),...(document?[filename]:[])],env:{XDG_SESSION_TYPE:displayBackend}}),console:{...console},JSON:vm.runInThisContext('JSON'),Buffer,Uint8Array,setTimeout:(fn,ms,...args)=>setTimeout(fn,timerDelay(ms),...args),clearTimeout,URL,performance:require('node:perf_hooks').performance};
+ // Use the synthetic manifest for focused IPC tests that do not need a built editor.
+ const fixtureFs={...fs,readFile:(filename,...args)=>fs.readFile(
+  filename===path.join(path.dirname(source),'assets','desktop-manifest.json')?path.join(directory,'assets','desktop-manifest.json'):filename,...args)};
+ const context={require:name=>name==='node:fs/promises'&&fixtureAssets?fixtureFs:name==='./release-notice.cjs'?{...load(name),create(options){const instance=load(name).create({...options,...releaseClock,fetch:async request=>{releaseRequests.push(request);return releaseTransport?releaseTransport(request):[]}});releaseController=instance;return {...instance,start(){releaseDone=instance.start();return releaseDone},check(){releaseDone=instance.check();return releaseDone}}}}:name==='electron'?electron:name==='./fonts.cjs'&&fontService?{Fonts:class{constructor(){return fontService}}}:name==='./locale.cjs'&&!hasBuiltLocales?{load:async()=>({language:'en',strings:{},supported:['en']}),choose:()=>'en',match:()=>'en',region:()=>undefined}:name==='./resources.cjs'?{...load(name),createHandler:async()=>()=>({})}:name==='./tray-icon.cjs'?{create:()=>({})}:name==='./recovery.cjs'?{Recovery}:name==='./capture.cjs'&&captureLocales?{...load(name),run:()=>new Promise(()=>{})}:load(name),module:{exports:{}},exports:{},__dirname:path.dirname(source),process:Object.assign(new EventEmitter(),{platform,resourcesPath:path.join(directory,'assets'),getuid:process.getuid,stdout:new EventEmitter(),stderr:new EventEmitter(),argv:['electron',source,...extraArgs,...(captureLocales?['--capture-screens',path.join(directory,'captures'),'--locales',captureLocales]:[]),...(document?[filename]:[])],env:{XDG_SESSION_TYPE:displayBackend}}),console:{...console},JSON:vm.runInThisContext('JSON'),Buffer,Uint8Array,setTimeout:(fn,ms,...args)=>setTimeout(fn,timerDelay(ms),...args),clearTimeout,URL,performance:require('node:perf_hooks').performance};
  try{vm.runInNewContext(await fs.readFile(source,'utf8'),context,{filename:source});}catch(error){console.error('BOOT ERROR',error);throw error;}
  for(const file of queuedPaths)app.emit('open-file',{preventDefault(){}},file);
  for(let i=0;i<1000&&!started;i++)await new Promise(resolve=>setTimeout(resolve,10));assert(started,'Main did not initialize');
@@ -64,7 +68,7 @@ async function boot({extraArgs=[],platform=process.platform,document=false,failR
   return {release,reject,get calls(){return calls}};
  })()`,context);
  // Legacy window fault hooks deliberately address the document view, not the trusted shell.
- return {evaluate:code=>vm.runInNewContext(code,context),releaseRequests,externalOpened,releaseSettled:()=>releaseDone,directory,printSentinelPath,shell:window,documents:documentContents,invokeFor:(contents,name,...args)=>handlers.get('eo:'+name)({sender:contents,senderFrame:contents.mainFrame},...args),window:new Proxy(window,{get(target,key){if(key==='webContents')return documentContents[0];const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}}),windows,app,handlers,process:context.process,dialogs,dialogParents,saveDialogs,responses,saveResponses,state,sent,invoke,setFocusedWindow:value=>{focusedWindow=value},holdPreferenceWrites,ownerCloseCompletion:(()=>{const owner=vm.runInNewContext('registry.windows()[0]',context);return ()=>owner.closePromise})(),quit:()=>vm.runInNewContext('quitApplication()',context),pendingCount:()=>vm.runInNewContext('pendingPaths.length+registry.windows().flatMap(owner=>owner.documents).reduce((count,id)=>count+registry.document(id).state.pending.length,0)',context),closeCompletion:()=>vm.runInNewContext('registry.window(registry.authorizeDocument(__testEvent).windowId).closePromise',context),flushSafety:()=>vm.runInNewContext('safety.flush()',context),flushCloseLog:()=>vm.runInNewContext('closeLogWrite',context),logReason:reason=>vm.runInNewContext('closeReason('+JSON.stringify(reason)+')',context),stallPreferences:()=>vm.runInNewContext('preferences.flush=()=>new Promise(()=>{})',context),rejectDialogs:()=>{const original=electron.dialog.showMessageBox;electron.dialog.showMessageBox=()=>Promise.reject(Error('Injected native dialog rejection'));return ()=>{electron.dialog.showMessageBox=original}},selected,discard:()=>vm.runInNewContext('registry.run(registry.authorizeDocument(__testEvent),()=>discard())',context),get removeCalls(){return removeCalls},async cleanup(){releaseController?.dispose();if(waitForRelease)await releaseDone;await vm.runInNewContext('closeLogWrite',context);await vm.runInNewContext('safety.flush()',context);await fs.rm(directory,{recursive:true,force:true})}};
+ return {evaluate:code=>vm.runInNewContext(code,context),releaseRequests,externalOpened,releaseSettled:()=>releaseDone,directory,printSentinelPath,shell:window,documents:documentContents,invokeFor:(contents,name,...args)=>handlers.get('eo:'+name)({sender:contents,senderFrame:contents.mainFrame},...args),window:new Proxy(window,{get(target,key){if(key==='webContents')return documentContents[0];const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}}),windows,app,powerMonitor,handlers,process:context.process,dialogs,dialogParents,saveDialogs,openDialogs,responses,saveResponses,openResponses,state,sent,invoke,setFocusedWindow:value=>{focusedWindow=value},holdPreferenceWrites,ownerCloseCompletion:(()=>{const owner=vm.runInNewContext('registry.windows()[0]',context);return ()=>owner.closePromise})(),quit:()=>vm.runInNewContext('quitApplication()',context),pendingCount:()=>vm.runInNewContext('pendingPaths.length+registry.windows().flatMap(owner=>owner.documents).reduce((count,id)=>count+registry.document(id).state.pending.length,0)',context),closeCompletion:()=>vm.runInNewContext('registry.window(registry.authorizeDocument(__testEvent).windowId).closePromise',context),flushSafety:()=>vm.runInNewContext('safety.flush()',context),flushCloseLog:()=>vm.runInNewContext('closeLogWrite',context),logReason:reason=>vm.runInNewContext('closeReason('+JSON.stringify(reason)+')',context),stallPreferences:()=>vm.runInNewContext('preferences.flush=()=>new Promise(()=>{})',context),rejectDialogs:()=>{const original=electron.dialog.showMessageBox;electron.dialog.showMessageBox=()=>Promise.reject(Error('Injected native dialog rejection'));return ()=>{electron.dialog.showMessageBox=original}},selected,discard:()=>vm.runInNewContext('registry.run(registry.authorizeDocument(__testEvent),()=>discard())',context),get removeCalls(){return removeCalls},async cleanup(){releaseController?.dispose();if(waitForRelease)await releaseDone;await vm.runInNewContext('closeLogWrite',context);await vm.runInNewContext('safety.flush()',context);await fs.rm(directory,{recursive:true,force:true})}};
 }
 test('fresh clean Home closes without a save/recovery error prompt',{timeout:2000},async()=>{
  const env=await boot();try{env.window.close();const completion=env.ownerCloseCompletion();assert(completion&&typeof completion.then==='function');await completion;assert.equal(env.window.closed,true);assert.deepEqual(env.dialogs,[]);assert.equal(env.removeCalls,0)}finally{await env.cleanup()}
@@ -192,6 +196,30 @@ test('desktop font choice consent and revocation persist (native dialog unit inj
   assert.equal(saved.fontConsent,false);assert.equal(saved.fontChoice,'declined');
   assert.deepEqual(Array.from(await env.invoke('fonts')),[]);
   assert.equal(env.dialogs.length,2);assert(env.dialogs.every(d=>d.type==='question'));
+ }finally{await env.cleanup()}
+});
+
+for(const reenable of [false,true])test('the explicit computer-font action retries a failed scan '+(reenable?'after re-enabling':'without a second consent prompt'),async()=>{
+ let attempts=0,failed=false,retries=0;
+ const index={id:'recovered',bundled:[],system:[]};
+ const fontService={
+  configure(){},clear(){},peek(){return attempts===2?index:null;},
+  async index(){if(failed)throw Error('transient font index failure');attempts++;if(attempts===1){failed=true;throw Error('transient font index failure');}return index;},
+  retryFailedDiscovery(){if(!failed)return false;failed=false;retries++;return true;}
+ };
+ const env=await boot({fontService,fontSettings:{fontConsent:true,fontChoice:'granted'}});
+ try{
+  await assert.rejects(env.invoke('font-index',false),/transient font index failure/);
+  if(reenable){
+   await env.invoke('font-disable');
+   await assert.rejects(env.invoke('font-index',false),/Computer fonts are disabled/);
+   env.responses.push(1);
+  }
+  assert.equal(await env.invoke('font-consent'),true);
+  assert.equal((await env.invoke('font-index',false)).id,'recovered');
+  assert.equal(await env.invoke('font-consent'),true);
+  assert.equal(attempts,2);assert.equal(retries,1);assert.equal(env.dialogs.length,reenable?1:0);
+  assert(env.sent.some(([channel,value])=>channel==='eo:action'&&value==='font-index-ready'));
  }finally{await env.cleanup()}
 });
 
@@ -448,4 +476,89 @@ test('ordinary startup print-job root still reaps interrupted jobs in its own pr
   await assert.rejects(fs.stat(env.printSentinelPath),error=>error.code==='ENOENT');
   assert.equal((await fs.stat(path.join(env.directory,'print-jobs'))).isDirectory(),true);
  }finally{await env.cleanup()}
+});
+
+test('Linux desktop reactivation does not raise the editor while its file-in-use dialog is pending',async()=>{
+ const env=await boot({platform:'linux',displayBackend:'wayland',fixtureAssets:true});
+ let resolveWarning,opening;
+ try{
+  const file=path.join(env.directory,'locked.docx');
+  const locks=load('./file-locks.cjs');
+  await fs.writeFile(file,'PKtest-public-document');
+  await fs.writeFile(path.join(env.directory,locks.officeOwnerName(file)),locks.buildOwnerFile('Fixture owner'));
+  env.shell.isFullScreen=()=>true;
+  let focusCalls=0;
+  const focus=env.shell.focus.bind(env.shell);
+  env.shell.focus=()=>{focusCalls++;focus();};
+  env.openResponses.push({canceled:false,filePaths:[file]});
+  env.responses.push(()=>new Promise(resolve=>{resolveWarning=resolve;}));
+  opening=env.invoke('open');
+  for(let i=0;i<100&&!resolveWarning;i++)await new Promise(resolve=>setTimeout(resolve,10));
+  assert(resolveWarning,'The native lock prompt did not open');
+  assert.equal(env.dialogParents[0],env.shell);
+  assert.match(env.dialogs[0].message,/Fixture owner/);
+  const pendingFocus=focusCalls,pendingShow=env.shell.showCalls;
+  env.app.emit('second-instance',{},['/usr/bin/elixiroffice']);
+  assert.equal(env.shell.showCalls,pendingShow,'Do not show the editor over its pending native dialog');
+  assert.equal(focusCalls,pendingFocus,'Do not focus the editor over its pending native dialog');
+  resolveWarning({response:0});
+  const selection=await opening;
+  assert.equal(selection.readOnly,true,'The existing read-only choice still applies');
+  const doneFocus=focusCalls,doneShow=env.shell.showCalls;
+  env.app.emit('second-instance',{},['/usr/bin/elixiroffice']);
+  assert.equal(env.shell.showCalls,doneShow+1);
+  assert.equal(focusCalls,doneFocus+1);
+ }finally{
+  resolveWarning?.({response:2});
+  await opening?.catch(()=>{});
+  await env.cleanup();
+ }
+});
+
+test('editable PDF draft stays in memory and native Save protects the original and its aliases',async()=>{
+ const b=await boot({document:'pdf'});
+ try{
+  const token=b.selected.token,source=path.join(b.directory,'test.pdf'),saved=path.join(b.directory,'test-copy.pdf');
+  const bytes=new Uint8Array(Buffer.from('%PDF-public-edited-copy'));
+  assert.equal(b.selected.autoPdfDraft,undefined);
+  assert.equal((await b.invoke('window-options')).openUnsupportedPdfCopies,false);
+  await assert.rejects(b.invoke('pdf-begin-draft',token),/disabled/);
+  await b.invoke('pdf-draft-setting',true);
+  const stored=JSON.parse(await fs.readFile(path.join(b.directory,'desktop-settings.json'),'utf8'));
+  assert.equal(stored.openUnsupportedPdfCopies,true);
+  assert.equal((await b.invoke('window-options')).openUnsupportedPdfCopies,true);
+  assert.equal((await b.invoke('pdf-begin-draft',token)).name,'test-copy.pdf');
+  assert.deepEqual(b.saveDialogs,[]);assert.deepEqual(b.dialogs,[]);
+  await assert.rejects(fs.stat(saved),{code:'ENOENT'});
+  const alias=path.join(b.directory,'aliased-original.pdf');await fs.link(source,alias);
+  for(const target of [source,alias]){
+   b.saveResponses.push({canceled:false,filePath:target});
+   await assert.rejects(b.invoke('save',token,bytes,false),/different destination/);
+  }
+  b.saveResponses.push({canceled:false,filePath:saved});b.responses.push(0);
+  await assert.rejects(b.invoke('save',token,bytes,false),/cancelled/);
+  await assert.rejects(fs.stat(saved),{code:'ENOENT'});
+  b.saveResponses.push({canceled:false,filePath:saved});b.responses.push(1);
+  assert.equal((await b.invoke('save',token,bytes,false)).name,'test-copy.pdf');
+  assert.equal(await fs.readFile(source,'utf8'),'%PDF-public-source');
+  assert.equal(await fs.readFile(saved,'utf8'),'%PDF-public-edited-copy');
+  // Normal saves now update the copy without asking again; later Save As still protects the source.
+  const takeTwo=new Uint8Array(Buffer.from('%PDF-public-edited-again'));
+  await b.invoke('save',token,takeTwo,false);
+  b.saveResponses.push({canceled:false,filePath:source});
+  await assert.rejects(b.invoke('save',token,takeTwo,true),/different destination/);
+  assert.equal(await fs.readFile(source,'utf8'),'%PDF-public-source');
+  assert.equal(await fs.readFile(saved,'utf8'),'%PDF-public-edited-again');
+ }finally{await b.cleanup();}
+});
+
+test('a PDF opened as a process file argument receives the saved draft preference without writing a copy',async()=>{
+ const b=await boot({document:'pdf',fontSettings:{openUnsupportedPdfCopies:true}});
+ try{
+  assert.equal(b.selected.autoPdfDraft,true);
+  assert.equal((await b.invoke('window-options')).openUnsupportedPdfCopies,true);
+  assert.deepEqual(b.saveDialogs,[]);assert.deepEqual(b.dialogs,[]);
+  assert.equal(await fs.readFile(path.join(b.directory,'test.pdf'),'utf8'),'%PDF-public-source');
+  await assert.rejects(fs.readFile(path.join(b.directory,'test-copy.pdf')),{code:'ENOENT'});
+ }finally{await b.cleanup();}
 });

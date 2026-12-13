@@ -6,8 +6,8 @@ const documentURL='eoapp://desktop.elixiroffice.invalid/index.html',shellURL='eo
 function setup(fault={}){
  const views=[],windows=[],attempts=[],replaced=[];let disabled=0,failures=0,closes=0;const handlers=new Map(),registry=new DocumentRegistry({documentURL,shellURL});
  class Contents extends EventEmitter{
-  constructor(){super();this.mainFrame={url:''};this.dead=false;}
-  isDestroyed(){return this.dead;}send(){}focus(){this.focusCalls=(this.focusCalls||0)+1;}setWindowOpenHandler(){if(this.windowOptions?.titleBarStyle==='hidden'&&fault.compactSetup)throw Error('injected compact setup failure');if(this.document&&fault.setup)throw Error('setup failure');}
+  constructor(){super();this.mainFrame={url:''};this.dead=false;this.messages=[];}
+  isDestroyed(){return this.dead;}send(...args){this.messages.push(args);}focus(){this.focusCalls=(this.focusCalls||0)+1;}setWindowOpenHandler(){if(this.windowOptions?.titleBarStyle==='hidden'&&fault.compactSetup)throw Error('injected compact setup failure');if(this.document&&fault.setup)throw Error('setup failure');}
   async loadURL(url){if((url===shellURL&&fault.shell)||(url===documentURL&&fault.load))throw Error('load failure');this.mainFrame.url=url;}
   close(){this.dead=true;this.emit('destroyed');}
  }
@@ -25,7 +25,7 @@ function setup(fault={}){
   constructor(options){this.options=options;this.webContents=new Contents();this.webContents.document=true;views.push(this);}
   setVisible(value){this.visible=value;}setBounds(value){this.bounds=value;}
  }
- const host=createTabHost({BrowserWindow:Window,WebContentsView:View,ipcMain:{handle(name,fn){handlers.set(name,fn)},removeHandler(name){handlers.delete(name)}},registry,session:{},root:'/trusted/desktop',shellURL,strings:()=>({}),language:()=> 'en',direction:()=> 'ltr',navigation:()=>({openInTabs:fault.openInTabs!==false}),platform:fault.platform||'linux',chrome:()=>({customTitleBar:fault.compact===true,overlayAvailable:true}),geometry:{restore:()=>fault.placement},actions:{create(){},close(){},closeWindow(){closes++;},quickAction:fault.quickAction,disableCompact(){disabled++;return fault.disableCompact?.();},windowReplaced(owner,previous){replaced.push({owner,previous});},failure(){failures++;}}});
+ const host=createTabHost({BrowserWindow:Window,WebContentsView:View,ipcMain:{handle(name,fn){handlers.set(name,fn)},removeHandler(name){handlers.delete(name)}},registry,session:{},root:'/trusted/desktop',shellURL,strings:()=>({}),language:()=> 'en',direction:()=> 'ltr',navigation:()=>({openInTabs:fault.openInTabs!==false,compactDocumentTabs:fault.compactDocumentTabs,autoRevealFullScreenTitleBar:fault.autoRevealFullScreenTitleBar}),interfaceScale:()=>fault.interfaceScale??1,platform:fault.platform||'linux',chrome:()=>({customTitleBar:fault.compact===true,overlayAvailable:true}),geometry:{restore:()=>fault.placement},actions:{create(){},close(){},closeWindow(){closes++;},quickAction:fault.quickAction,disableCompact(){disabled++;return fault.disableCompact?.();},windowReplaced(owner,previous){replaced.push({owner,previous});},failure(){failures++;}}});
  return {host,registry,views,windows,attempts,replaced,disabled:()=>disabled,failures:()=>failures,closes:()=>closes,owner:host.createWindow(),request:(owner,command,...args)=>handlers.get('eo:tabs-shell')({sender:owner.window.webContents,senderFrame:owner.window.webContents.mainFrame},command,...args),from:(event,command,...args)=>handlers.get('eo:tabs-shell')(event,command,...args)};
 }
 test('fullscreen slideshow covers the shell and normal bounds are restored',async()=>{
@@ -37,6 +37,89 @@ test('fullscreen slideshow covers the shell and normal bounds are restored',asyn
  assert.equal(document.view.bounds.width,800);assert.equal(document.view.bounds.height,600);
  owner.window.setFullScreen(false);
  assert.equal(document.view.bounds.y,44);assert.equal(document.view.bounds.height,556);
+});
+
+async function preparedTitleBar(fault){
+ const e=setup(fault);await e.owner.ready;
+ const first=e.host.addDocument(e.owner,{name:'first.docx',state:{current:{token:'first'}}}),
+  active=e.host.addDocument(e.owner,{name:'active.docx',state:{current:{token:'active'}}});
+ for(const document of [first,active]){await e.host.loadDocument(document);e.registry.status(document.id,'ready');}
+ e.registry.activate(active.id);return {...e,first,active};
+}
+const titleBarKey={type:'keyDown',key:'F6',alt:true,shift:true};
+function input(contents,value){let prevented=false;contents.emit('before-input-event',{preventDefault(){prevented=true;}},value);return prevented;}
+function mouse(contents,y,modifiers=[]){contents.emit('before-mouse-event',{}, {type:'mouseMove',y,modifiers});}
+test('compact fullscreen title bar reveals and hides on the active document edge without changing scale',async()=>{
+ const e=await preparedTitleBar({compact:true,interfaceScale:1.25,autoRevealFullScreenTitleBar:true});
+ const {active,first,owner}=e;
+ const overlays=[];owner.window.setTitleBarOverlay=value=>overlays.push(value);
+ const initial=()=>e.request(owner,'initial').then(value=>value.state);
+ assert.equal(active.view.bounds.y,45);mouse(active.contents,2);assert.equal((await initial()).fullScreenTitleBarVisible,false);
+ owner.window.setFullScreen(true);assert.equal(active.view.bounds.y,0);
+ assert.equal((await initial()).autoRevealFullScreenTitleBar,true);
+ mouse(first.contents,2);mouse(active.contents,2,['leftButtonDown']);mouse(active.contents,100);
+ assert.equal(active.view.bounds.y,0);
+ mouse(active.contents,2);assert.deepEqual(active.view.bounds,{x:0,y:45,width:800,height:555});
+ assert.equal((await initial()).fullScreenTitleBarVisible,true);
+ await e.request(owner,'appearance','dark');
+ assert(overlays.every(value=>value.height===0),'no native caption overlay appears in fullscreen');
+ mouse(active.contents,2);assert.equal(active.view.bounds.y,45);
+ mouse(active.contents,12);assert.equal(active.view.bounds.y,0);
+ mouse(active.contents,1);owner.window.setFullScreen(false);assert.equal(active.view.bounds.y,45);
+ owner.window.setFullScreen(true);assert.equal(active.view.bounds.y,0,'a later fullscreen session starts hidden');
+});
+test('compact fullscreen title bar can be navigated and dismissed entirely by keyboard',async()=>{
+ const {active,owner}=await preparedTitleBar({compact:true,autoRevealFullScreenTitleBar:true});
+ const shell=owner.window.webContents;
+ owner.window.setFullScreen(true);
+ assert.equal(input(active.contents,{...titleBarKey,isComposing:true}),false);
+ assert.equal(input(active.contents,{...titleBarKey,control:true}),false);
+ assert.equal(input(active.contents,titleBarKey),true);
+ assert.equal(active.view.bounds.y,36);assert.equal(shell.focusCalls,1);
+ assert(shell.messages.some(([channel])=>channel==='eo:focus-title-bar'));
+ shell.isFocused=()=>true;
+ mouse(active.contents,24);assert.equal(active.view.bounds.y,36,'pointer movement must not hide the keyboard-focused controls');
+ assert.equal(input(shell,{type:'keyDown',key:'Escape'}),true);
+ assert.equal(active.view.bounds.y,0);assert.equal(active.contents.focusCalls,2);
+});
+test('the reveal does not change ordinary fullscreen, native frames, or editor-driven fullscreen',async()=>{
+ for(const fault of [{compact:true},{compact:true,platform:'darwin',autoRevealFullScreenTitleBar:true}]){
+  const {owner,active}=await preparedTitleBar(fault);owner.window.setFullScreen(true);mouse(active.contents,1);
+  assert.equal(input(active.contents,titleBarKey),false);assert.equal(active.view.bounds.y,0);
+ }
+ const {owner,active}=await preparedTitleBar({compact:true,autoRevealFullScreenTitleBar:true});
+ owner.window.setFullScreen(true);mouse(active.contents,1);assert.equal(active.view.bounds.y,36);
+ active.contents.emit('enter-html-full-screen');mouse(active.contents,1);
+ assert.equal(input(active.contents,titleBarKey),false);assert.equal(active.view.bounds.y,0);
+ active.contents.emit('leave-html-full-screen');assert.equal(active.view.bounds.y,0);
+ mouse(active.contents,1);assert.equal(active.view.bounds.y,36);
+ owner.window.emit('blur');assert.equal(active.view.bounds.y,0);
+});
+
+test('opt-in compact strip rescales an existing native document view and does not alter the native frame',async()=>{
+ const preference={interfaceScale:1.25},e=setup(preference);await e.owner.ready;
+ const {host,owner}=e,{view}=host.addDocument(owner,{state:{current:{format:'xlsx'}}});
+ const initial=() => e.request(owner,'initial').then(result=>result.state);
+ assert.equal((await initial()).compactDocumentTabs,false);
+ assert.equal(view.bounds.y,55);
+ preference.compactDocumentTabs=true;host.bounds(owner);
+ assert.equal((await initial()).compactDocumentTabs,true);
+ assert.equal((await initial()).titleHeight,45);
+ assert.deepEqual(view.bounds,{x:0,y:45,width:800,height:555});
+ assert.equal(owner.window.options.titleBarStyle,undefined);
+ owner.window.setFullScreen(true);assert.equal(view.bounds.y,0);
+ owner.window.setFullScreen(false);assert.equal(view.bounds.y,45);
+ host.setTabbed(owner,false);assert.equal(view.bounds.y,0);
+ host.setTabbed(owner,true);assert.equal(view.bounds.y,45);
+ preference.compactDocumentTabs=false;host.bounds(owner);
+ assert.equal(view.bounds.y,55);
+});
+test('strip density does not change the custom window overlay',async()=>{
+ const e=setup({compact:true,compactDocumentTabs:true,interfaceScale:1.25});await e.owner.ready;
+ const {view}=e.host.addDocument(e.owner,{state:{current:{format:'xlsx'}}});
+ const {state}=await e.request(e.owner,'initial');
+ assert.equal(state.effectiveFrame,'compact');assert.equal(state.compactDocumentTabs,false);
+ assert.equal(state.titleHeight,45);assert.equal(view.bounds.y,45);
 });
 
 test('host distinguishes navigation-loaded state from editor-ready state',async()=>{
@@ -140,16 +223,17 @@ test('empty startup uses the full client area even when B is selected; the first
  assert.equal(document.view.bounds.y,44);assert.equal(document.view.bounds.height,556);
 });
 
+const availableQuick=()=>Object.fromEntries(['save','undo','redo','search'].map(name=>[name,{visible:true,enabled:true,label:name}]));
 for(const command of ['save','undo','redo','search'])test('quick action '+command+' binds the expected active ready document and registry context',async()=>{
  let received;
- const e=setup({quickAction:(document,action)=>{received={document,action,context:e.registry.context()};return true}});await e.owner.ready;
- const document=e.host.addDocument(e.owner,{state:{current:{token:'public'}}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
+ const e=setup({compact:true,quickAction:(document,action)=>{received={document,action,context:e.registry.context()};return true}});await e.owner.ready;
+ const document=e.host.addDocument(e.owner,{state:{current:{token:'public'},chromeState:availableQuick()}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
  assert.equal(await e.request(e.owner,'quick-action',document.id,command),true);
  assert.equal(received.document,document);assert.equal(received.context,document);assert.equal(received.action,command);
 });
 for(const state of ['opening','loaded','crashed','closing','busy','moving','closePending','ownerClosing','empty'])test('quick actions refuse '+state+' without dispatch',async()=>{
- let calls=0;const e=setup({quickAction:()=>{calls++;return true}});await e.owner.ready;
- const document=e.host.addDocument(e.owner,{state:{current:{token:'public'}}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
+ let calls=0;const e=setup({compact:true,quickAction:()=>{calls++;return true}});await e.owner.ready;
+ const document=e.host.addDocument(e.owner,{state:{current:{token:'public'},chromeState:availableQuick()}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
  if(['opening','loaded','crashed'].includes(state))e.registry.status(document.id,state);
  else if(state==='closing')document.closing=true;
  else if(state==='ownerClosing')e.owner.closeAllPending=true;
@@ -158,20 +242,20 @@ for(const state of ['opening','loaded','crashed','closing','busy','moving','clos
  assert.equal(await e.request(e.owner,'quick-action',document.id,'save'),false);assert.equal(calls,0);
 });
 test('a stale expected document is never silently retargeted after a tab switch',async()=>{
- let calls=0;const e=setup({quickAction:()=>{calls++;return true}});await e.owner.ready;
- const a=e.host.addDocument(e.owner,{state:{current:{token:'a'}}}),b=e.host.addDocument(e.owner,{state:{current:{token:'b'}}});
+ let calls=0;const e=setup({compact:true,quickAction:()=>{calls++;return true}});await e.owner.ready;
+ const a=e.host.addDocument(e.owner,{state:{current:{token:'a'},chromeState:availableQuick()}}),b=e.host.addDocument(e.owner,{state:{current:{token:'b'},chromeState:availableQuick()}});
  await e.host.loadDocument(a);await e.host.loadDocument(b);e.registry.status(a.id,'ready');e.registry.status(b.id,'ready');e.registry.activate(b.id);
  assert.equal(await e.request(e.owner,'quick-action',a.id,'undo'),false);assert.equal(calls,0);assert.equal(e.registry.active(e.owner.id),b);
 });
 test('quick action names are a bounded whitelist, not arbitrary editor/native operations',async()=>{
- let calls=0;const e=setup({quickAction:()=>{calls++;return true}});await e.owner.ready;
- const document=e.host.addDocument(e.owner,{state:{current:{token:'public'}}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
+ let calls=0;const e=setup({compact:true,quickAction:()=>{calls++;return true}});await e.owner.ready;
+ const document=e.host.addDocument(e.owner,{state:{current:{token:'public'},chromeState:availableQuick()}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
  for(const command of ['executeJavaScript','close','__proto__',null,true,{name:'save'}])await assert.rejects(e.request(e.owner,'quick-action',document.id,command),/quick action/i);
  assert.equal(calls,0);
 });
 test('document frames, nested/spoofed shell frames and foreign documents cannot use quick actions',async()=>{
- let calls=0;const e=setup({quickAction:()=>{calls++;return true}});await e.owner.ready;const other=e.host.createWindow();await other.ready;
- const document=e.host.addDocument(e.owner,{state:{current:{token:'public'}}}),foreign=e.host.addDocument(other,{state:{current:{token:'other'}}});
+ let calls=0;const e=setup({compact:true,quickAction:()=>{calls++;return true}});await e.owner.ready;const other=e.host.createWindow();await other.ready;
+ const document=e.host.addDocument(e.owner,{state:{current:{token:'public'},chromeState:availableQuick()}}),foreign=e.host.addDocument(other,{state:{current:{token:'other'},chromeState:availableQuick()}});
  await e.host.loadDocument(document);await e.host.loadDocument(foreign);e.registry.status(document.id,'ready');e.registry.status(foreign.id,'ready');e.registry.activate(document.id);
  for(const event of [{sender:document.contents,senderFrame:document.contents.mainFrame},{sender:e.owner.window.webContents,senderFrame:{url:shellURL}},{sender:e.owner.window.webContents,senderFrame:other.window.webContents.mainFrame}]){
   await assert.rejects(e.from(event,'quick-action',document.id,'save'),/shell|frame|trusted/i);
@@ -180,9 +264,9 @@ test('document frames, nested/spoofed shell frames and foreign documents cannot 
 });
 
 test('quick actions follow the same live editor after reparenting, never its old shell',async()=>{
- const calls=[];const e=setup({quickAction:(document,action)=>{calls.push({document,action,context:e.registry.context()});return true}});await e.owner.ready;
+ const calls=[];const e=setup({compact:true,quickAction:(document,action)=>{calls.push({document,action,context:e.registry.context()});return true}});await e.owner.ready;
  const target=e.host.createWindow();await target.ready;
- const document=e.host.addDocument(e.owner,{state:{current:{token:'public'}}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
+ const document=e.host.addDocument(e.owner,{state:{current:{token:'public'},chromeState:availableQuick()}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
  const contents=document.contents,generation=document.generation;
  e.host.moveDocument(document,target);
  await assert.rejects(e.request(e.owner,'quick-action',document.id,'save'),/not in this window/);
@@ -192,9 +276,9 @@ test('quick actions follow the same live editor after reparenting, never its old
  assert.equal(document.contents,contents);assert.equal(document.generation,generation);assert.equal(contents.isDestroyed(),false);
 });
 for(const failure of ['attach','bounds'])test('quick action ownership survives failed reparenting at '+failure,async()=>{
- const calls=[];const e=setup({quickAction:(document,action)=>{calls.push({document,action,context:e.registry.context()});return true}});await e.owner.ready;
+ const calls=[];const e=setup({compact:true,quickAction:(document,action)=>{calls.push({document,action,context:e.registry.context()});return true}});await e.owner.ready;
  const target=e.host.createWindow();await target.ready;
- const document=e.host.addDocument(e.owner,{state:{current:{token:'public'}}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
+ const document=e.host.addDocument(e.owner,{state:{current:{token:'public'},chromeState:availableQuick()}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
  if(failure==='attach'){const add=target.window.contentView.addChildView;let once=true;target.window.contentView.addChildView=view=>{add(view);if(once){once=false;throw Error('Injected target attach failure');}};}
  else{let once=true;const size=target.window.getContentSize.bind(target.window);target.window.getContentSize=()=>{if(once){once=false;throw Error('Injected target bounds failure');}return size();};}
  assert.throws(()=>e.host.moveDocument(document,target),/Injected target/);
@@ -222,8 +306,8 @@ for(const platform of ['win32','darwin'])test('unqualified '+platform+' retains 
 
 test('a shell quick action returns native focus to its exact document before dispatch',async()=>{
  let focusedAtDispatch=false;
- const e=setup({quickAction:document=>{focusedAtDispatch=document.contents.focusCalls===2;return true}});await e.owner.ready;
- const document=e.host.addDocument(e.owner,{state:{current:{token:'public'}}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
+ const e=setup({compact:true,quickAction:document=>{focusedAtDispatch=document.contents.focusCalls===2;return true}});await e.owner.ready;
+ const document=e.host.addDocument(e.owner,{state:{current:{token:'public'},chromeState:availableQuick()}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);
  assert.equal(document.contents.focusCalls,1);await e.request(e.owner,'quick-action',document.id,'search');
  assert.equal(focusedAtDispatch,true);
 });

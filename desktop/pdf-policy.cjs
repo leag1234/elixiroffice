@@ -14,4 +14,21 @@ async function assertCopyDestination(current,target){
  const selected=await fs.lstat(target).catch(error=>{if(error.code==='ENOENT')return null;throw error});
  if(selected&&selected.ino===current.inode&&selected.dev===current.device)throw Error('Choose a different destination for the PDF copy');
 }
-module.exports={defaultPath,confirmCopy,assertCopyDestination};
+function beginDraft(current){
+ if(current.format!=='pdf'||current.readOnly||current.protected||!current.target||current.pdfDraftOriginal)throw Error('This PDF cannot start an editable copy');
+ const original={target:current.target,inode:current.inode,device:current.device};
+ const name=path.basename(current.name).replace(/\.pdf$/i,'')+'-copy.pdf';
+ return {...current,target:null,sourceTarget:null,name,temporary:false,pdfDraftOriginal:original};
+}
+async function assertDraftDestination(current,target){
+ const original=current.pdfDraftOriginal;
+ if(!original)return;
+ const refused=()=>Error('Choose a different destination. The original PDF has not changed.');
+ if(path.resolve(target)===path.resolve(original.target))throw refused();
+ const stat=await fs.stat(target).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
+ if(!stat)return;
+ const live=await fs.stat(original.target).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
+ if(stat.ino===original.inode&&stat.dev===original.device||
+    live&&stat.ino===live.ino&&stat.dev===live.dev)throw refused();
+}
+module.exports={defaultPath,confirmCopy,assertCopyDestination,beginDraft,assertDraftDestination};

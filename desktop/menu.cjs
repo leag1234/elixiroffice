@@ -7,7 +7,7 @@ function accelerators(language,platform){
  if(language==='es'&&platform!=='darwin')return {new:'CommandOrControl+U',open:'CommandOrControl+A',save:'CommandOrControl+G',print:'CommandOrControl+P',close:'CommandOrControl+R'};
  return {new:'CommandOrControl+N',open:'CommandOrControl+O',save:'CommandOrControl+S',print:'CommandOrControl+P',close:'CommandOrControl+W'};
 }
-function template(platform,action,help,t=key=>({file:'File',blankDoc:'New document',blankBook:'New spreadsheet',blankSlide:'New presentation',open:'Open',save:'Save',saveAs:'Save As',pdf:'Export PDF',print:'Print',close:'Close',edit:'Edit',about:'About',settings:'Settings',window:'Window',help:'Help',quit:'Quit',...require('./interface-size-strings.json')}[key]||key),{interfaceSize=100,interfaceSizeEnabled=true,language}={}) {
+function template(platform,action,help,t=key=>({file:'File',blankDoc:'New document',blankBook:'New spreadsheet',blankSlide:'New presentation',blankPdfForm:'New PDF form',open:'Open',save:'Save',saveAs:'Save As',pdf:'Export PDF',print:'Print',close:'Close',edit:'Edit',about:'About',settings:'Settings',window:'Window',help:'Help',quit:'Quit',...require('./interface-size-strings.json')}[key]||key),{interfaceSize=100,interfaceSizeEnabled=true,language}={}) {
  // On install-eligible platforms the app-owned command records exit intent.
  // macOS keeps Electron's native Quit role and release-page-only updates.
  const quit=platform==='darwin'?{role:'quit'}:{id:'eo-menu-quit',label:t('quit')+(platform==='darwin'?' ElixirOffice':''),click:action('quit')};
@@ -21,6 +21,7 @@ function template(platform,action,help,t=key=>({file:'File',blankDoc:'New docume
  const file={label:t('file'),submenu:[
   {label:t('blankDoc'),accelerator:keys.new,click:action('new-docx')},
   {label:t('blankBook'),click:action('new-xlsx')},{label:t('blankSlide'),click:action('new-pptx')},
+  {label:t('blankPdfForm'),click:action('new-pdf')},
   {label:t('open'),accelerator:keys.open,click:action('open')},
   {label:t('save'),accelerator:keys.save,click:action('save')},
   {label:t('saveAs'),accelerator:platform==='darwin'?'Command+Shift+S':'F12',click:action('save-as')},

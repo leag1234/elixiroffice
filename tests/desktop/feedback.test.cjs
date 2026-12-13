@@ -83,3 +83,21 @@ test('named opens/crypto stages stay indeterminate and print only describes prep
  assert.equal(Feedback.label({kind:'print',phase:'awaiting-output'}),'Preparing…');
  assert.equal(Feedback.canCancel({kind:'print',phase:'converting'}),true);assert.equal(Feedback.canCancel({kind:'print',phase:'writing'}),false);
 });
+
+test('numeric opening progress is omitted only for a known blank seed, not files or later output',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync(path.join(__dirname,'../../desktop/renderer.js'),'utf8'),updates=[];
+ const start=source.indexOf('function operationEvent('),end=source.indexOf('function outputOutcome(',start);
+ const c={file:{token:'doc',blankStart:true},lastOperation:null,statusOperation:null,feedback:{update:e=>updates.push(e)},backstage:null,
+  window:{dispatchEvent(){}},CustomEvent:class{}};
+ vm.createContext(c);vm.runInContext(source.slice(start,end),c);
+ const pages={scope:'doc',id:'open',kind:'open',phase:'preparing',name:'Untitled.docx',completed:1,total:1};
+ c.operationEvent(pages);
+ assert.equal(updates[0].completed,undefined);
+ assert.equal(Feedback.label(updates[0]),'Opening \u2068Untitled.docx\u2069…');
+ assert.equal(pages.completed,1,'do not mutate the producer event');
+ c.file.blankStart=false;c.operationEvent(pages);
+ assert.equal(updates[1].completed,1);
+ assert.equal(Feedback.label(updates[1]),'Preparing pages: 1 of 1');
+ c.file.blankStart=true;c.operationEvent({...pages,id:'export',kind:'pdf-export'});
+ assert.equal(updates[2].completed,1);
+});

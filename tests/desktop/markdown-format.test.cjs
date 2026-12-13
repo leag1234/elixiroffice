@@ -5,7 +5,7 @@ test('Markdown maps to x2t code 92, canonical DOCX and word Save As',()=>{
  assert.equal(formats.codes.md,92);assert.equal(formats.codes.markdown,92);
  assert.equal(formats.canonical.md,'docx');assert.equal(formats.canonical.markdown,'docx');
  assert.equal(formats.kind('md'),'word');assert.equal(formats.kind('markdown'),'word');
- assert.deepEqual(formats.exports.word,['docx','odt','rtf','txt','md','pdf']);
+ assert.deepEqual(formats.exports.word,['docx','dotx','odt','rtf','txt','md','pdf']);
  assert.equal(saveAs.labels.md,'saveFormatMd');assert.equal(saveAs.warning({format:'docx'},'md'),'saveLossMd');
 });
 test('renderer accepts Markdown drops and package associations register both extensions',async()=>{

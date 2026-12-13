@@ -105,8 +105,8 @@ function normalize(input){
  return {enabled:value.enabled===undefined||value.enabled===true,lastAttempt:timestamp(value.lastAttempt)?value.lastAttempt:null,
   remindUntil:timestamp(value.remindUntil)?value.remindUntil:0,remindVersion:parseVersion(value.remindVersion)?.version||null,skipped:parseVersion(value.skipped)?.version||null,candidate:validCandidate};
 }
-function create({version,state:initial,save,fetch=fetchReleases,now=Date.now,changed=()=>{},open=async()=>{}}){
- let state=normalize(initial),flight=null,controller=null,generation=0,disposed=false;
+function create({version,state:initial,save,fetch=fetchReleases,now=Date.now,changed=()=>{},open=async()=>{},timers={setTimeout,clearTimeout}}){
+ let state=normalize(initial),flight=null,controller=null,generation=0,disposed=false,started=false,timer=null;
  const options=()=>({enabled:state.enabled});
  function notice(){
   const candidate=state.candidate;
@@ -114,10 +114,34 @@ function create({version,state:initial,save,fetch=fetchReleases,now=Date.now,cha
   return {...candidate};
  }
  const persist=()=>save({...state,candidate:state.candidate?{...state.candidate}:null});
- const notify=()=>{try{Promise.resolve(changed(notice())).catch(()=>{});}catch{}};
+ let lastNotice=notice();
+ const notify=(value=notice())=>{lastNotice=value;try{Promise.resolve(changed(value)).catch(()=>{});}catch{}};
+ function notifyIfChanged(){
+  const value=notice();
+  if(value?.version!==lastNotice?.version||value?.url!==lastNotice?.url)notify(value);
+ }
+ function clearTimer(){if(timer!==null){timers.clearTimeout(timer);timer=null;}}
+ function schedule(){
+  clearTimer();
+  if(!started||disposed||!state.enabled||!parseVersion(version))return;
+  const time=now(),candidate=state.candidate;
+  const reminder=candidate&&compareVersions(candidate.version,version)>0&&compareVersions(candidate.version,state.skipped)!==0&&
+   compareVersions(candidate.version,state.remindVersion)===0&&time<state.remindUntil?state.remindUntil:Infinity;
+  const due=flight?reminder:Math.min(state.lastAttempt===null?time:state.lastAttempt+DAY,reminder);
+  if(!Number.isFinite(due))return;
+  timer=timers.setTimeout(()=>{
+   timer=null;
+   if(disposed||!state.enabled)return;
+   void check();
+  },Math.min(DAY,Math.max(0,due-time)));
+  timer?.unref?.();
+ }
  function check(){
+  // A timer or a system resume can advance wall time while Home stays open.
+  // Re-show an expired reminder even offline or with an unchanged release list.
+  if(started)notifyIfChanged();
   if(flight)return flight;
-  if(disposed||!state.enabled||!parseVersion(version)||(state.lastAttempt!==null&&now()-state.lastAttempt<DAY))return Promise.resolve(notice());
+  if(disposed||!state.enabled||!parseVersion(version)||(state.lastAttempt!==null&&now()-state.lastAttempt<DAY)){schedule();return Promise.resolve(notice());}
   const epoch=generation,current=new AbortController();controller=current;
   state={...state,lastAttempt:now()};
   flight=(async()=>{
@@ -131,17 +155,18 @@ function create({version,state:initial,save,fetch=fetchReleases,now=Date.now,cha
     const candidate=selectRelease(releases,version);
     if(candidate?.version===state.candidate?.version&&candidate?.url===state.candidate?.url)return notice();
     state={...state,candidate};
-    await persist();notify();
+    await persist();if(!disposed&&epoch===generation)notifyIfChanged();
    }catch{/* Offline, rate limits, malformed responses and storage errors are silent. */}
-   finally{flight=null;if(controller===current)controller=null;}
+   finally{flight=null;if(controller===current)controller=null;schedule();}
    return notice();
   })();
-  return flight;
+  schedule();return flight;
  }
  async function configure(enabled){
   if(typeof enabled!=='boolean')throw Error('Invalid release-check setting');
   if(enabled===state.enabled)return options();
-  generation++;controller?.abort();state={...state,enabled};await persist();notify();return options();
+  generation++;controller?.abort();state={...state,enabled};clearTimer();
+  try{await persist();notify();return options();}finally{schedule();}
  }
  async function action(name,expectedVersion){
   const candidate=notice();
@@ -153,8 +178,8 @@ function create({version,state:initial,save,fetch=fetchReleases,now=Date.now,cha
    if(name==='later')state={...state,remindUntil:now()+DAY,remindVersion:candidate.version};
    else state={...state,skipped:candidate.version};
    await persist();notify();return true;
-  }catch{return false}
+  }catch{return false}finally{schedule();}
  }
- return {options,notice,check,configure,action,dispose(){disposed=true;generation++;controller?.abort();}};
+ return {options,notice,start(){started=true;return check();},check,configure,action,dispose(){disposed=true;generation++;clearTimer();controller?.abort();}};
 }
 module.exports={DAY,TIMEOUT_MS,MAX_BYTES,API_URL,parseVersion,compareVersions,validReleaseURL,selectRelease,fetchReleases,create};
