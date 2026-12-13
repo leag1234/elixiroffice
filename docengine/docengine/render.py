@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 
 from .errors import EngineError
 
@@ -79,44 +80,36 @@ def render_png(pdf_path, out_dir, pages, dpi=None, width_px=None):
 
     pages_dir = os.path.join(out_dir, "pages")
     os.makedirs(pages_dir, exist_ok=True)
-    prefix = os.path.join(pages_dir, "page")
-    cmd = [_pdftoppm(), "-png", "-r", str(dpi)]
-    if width_px is not None:
-        # scale so the rendered width matches width_px for the first page size
-        w_pt = info["page_sizes_pt"][0][0] if info["page_sizes_pt"] else 612.0
-        cmd = [_pdftoppm(), "-png", "-scale-to-x", str(width_px), "-scale-to-y", "-1"]
-    for p in pages:
-        cmd += ["-f", str(p), "-l", str(p)]
-    # pdftoppm renders a range at once; do it per page to keep numbering simple
+    # -singlefile gives a known output name independent of Poppler's page
+    # number padding. Keep each intermediate out of the final page directory.
     results = []
-    for p in pages:
-        single = [_pdftoppm(), "-png", "-r", str(dpi), "-f", str(p), "-l", str(p)]
-        if width_px is not None:
-            single = [_pdftoppm(), "-png", "-scale-to-x", str(width_px), "-scale-to-y", "-1",
-                      "-f", str(p), "-l", str(p)]
-        single += [pdf_path, prefix]
-        r = subprocess.run(single, capture_output=True, text=True, timeout=120)
-        if r.returncode != 0:
-            raise EngineError("internal_error", "pdftoppm failed: %s" % r.stderr.strip()[:200])
-        produced = os.path.join(pages_dir, "page-%04d.png" % p)
-        if not os.path.isfile(produced):
-            # pdftoppm may zero-pad differently for >9999 pages; find the file
-            cands = [f for f in os.listdir(pages_dir) if f.startswith("page-") and f.endswith(".png")]
-            if not cands:
+    with tempfile.TemporaryDirectory(prefix=".render-", dir=pages_dir) as scratch:
+        prefix = os.path.join(scratch, "page")
+        intermediate = prefix + ".png"
+        for p in pages:
+            single = [_pdftoppm(), "-png", "-singlefile", "-f", str(p), "-l", str(p)]
+            if width_px is None:
+                single += ["-r", str(dpi)]
+            else:
+                single += ["-scale-to-x", str(width_px), "-scale-to-y", "-1"]
+            single += [pdf_path, prefix]
+            r = subprocess.run(single, capture_output=True, text=True, timeout=120)
+            if r.returncode != 0:
+                raise EngineError("internal_error", "pdftoppm failed: %s" % r.stderr.strip()[:200])
+            if not os.path.isfile(intermediate):
                 raise EngineError("internal_error", "pdftoppm produced no output")
-            produced = os.path.join(pages_dir, sorted(cands)[-1])
-            os.replace(produced, os.path.join(pages_dir, "page-%04d.png" % p))
             produced = os.path.join(pages_dir, "page-%04d.png" % p)
-        with open(produced, "rb") as fh:
-            data = fh.read()
-        w, h = _png_size(data)
-        results.append({
-            "page": p,
-            "path": produced,
-            "width_px": w,
-            "height_px": h,
-            "sha256": hashlib.sha256(data).hexdigest(),
-        })
+            os.replace(intermediate, produced)
+            with open(produced, "rb") as fh:
+                data = fh.read()
+            w, h = _png_size(data)
+            results.append({
+                "page": p,
+                "path": produced,
+                "width_px": w,
+                "height_px": h,
+                "sha256": hashlib.sha256(data).hexdigest(),
+            })
     return results
 
 
