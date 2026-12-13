@@ -340,7 +340,7 @@ function enqueueFile(filename){
   source=warm?.session||registry.active(owner.id)||createSession(owner.id);
  }catch(error){return refused(error);}
  const ready=source.status==='opening'?loadSession(source):Promise.resolve();
- return ready.then(()=>registry.run(source,()=>openFile(filename,{reuse:!source.state.busy}))).then(selection=>{
+ return ready.then(()=>registry.run(source,()=>openFile(filename,{fromSystem:true}))).then(selection=>{
   if(selection&&source.live){source.state.initialSelection=selection;source.contents.send('eo:action','pending');}
   scheduleWarmEditor();
   return true;
@@ -465,12 +465,15 @@ async function newBlank(format){
   return {token:documentState().current.token,name:documentState().current.name,format,bytes:new Uint8Array(bytes),runtime:conversionRuntime};
  });
 }
-async function openFile(filename,{reuse=true}={}){
+async function openFile(filename,{fromSystem=false}={}){
  const source=registry.context(),validate=registry.capture(source.id);
+ // A system open can race an unrelated File > New or template operation.
+ // Check Home ownership again after the asynchronous reads and lock prompt.
+ const canReuse=()=>!source.state.current&&(!fromSystem||!source.state.busy);
  let result;
  try{
  result=await documentFiles.open(filename,async file=>{
-  if(!reuse||source.state.current)registry.assertCapacity(t('tabLimit'));
+  if(!canReuse())registry.assertCapacity(t('tabLimit'));
   let opened;
   try{opened=await perfTrace.span('open','file-read',()=>files.read(file.target),{name:path.basename(file.target)});}
   catch(error){await safety.log('file-error');await safety.log(error?.code);throw Error(require('./errors.js').openMessage(error,languageInfo?.strings,process.platform));}
@@ -492,7 +495,7 @@ async function openFile(filename,{reuse=true}={}){
     }
    }
   }
-  const document=reuse&&!source.state.current?source:await routedSession(source);
+  const document=canReuse()?source:await routedSession(source);
   try{
    const selection=await registry.run(document,()=>perfTrace.span('open','select-prepare',()=>select(file.target,opened,{readOnly}),{name:path.basename(file.target)}));validate();
    if(!readOnly&&registry.run(document,()=>documentState().current?.target))await lockFor(document,file.target,stale);
