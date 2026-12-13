@@ -688,6 +688,7 @@ function quitApplication(reason='unknown',{restart=false}={}){
  })().catch(async()=>{appClosing=false;if(restart)try{await restoreAfterExitFailure();}catch{}void safety.log('application-quit-failure');return false;}).finally(()=>{quitPending=null;});
  return quitPending;
 }
+function refreshReleaseNotice(){if(!appClosing&&!systemExiting)void releaseNotice?.check();}
 function broadcastReleaseNotice(){
  let notice=captureOptions?null:releaseNotice?.notice()||null;
  if(notice&&updateController)notice=updateController.decorate(notice);
@@ -1595,7 +1596,7 @@ async function start() {
   documentHandlersReady=true;
   initialDocument.state.pending.push(...pendingPaths.drain());
   await tabHost.loadDocument(initialDocument);registry.activate(initialDocument.id);
-  if(!captureOptions)void releaseNotice.check();
+  if(!captureOptions){void releaseNotice.start();powerMonitor?.on('resume',refreshReleaseNotice);}
   if(!pendingPaths.length)scheduleWarmEditor();
   if(captureOptions){
     (async()=>{
@@ -1618,4 +1619,4 @@ app.on('browser-window-created',(_event,window)=>{window.on('query-session-end',
 app.on('render-process-gone',(_event,_contents,details)=>{if(details?.reason==='clean-exit')return;updateExitSafe=false;void updateController?.cancel();});
 app.on('activate',()=>{if(!tabHost)return;const warm=takeWarmEditor();if(warm){warm.owner.window.show();warm.owner.window.focus();return;}if(!registry.windows().length){const owner=tabHost.createWindow();win=owner.window;owner.ready.then(()=>loadSession(createSession(owner.id))).catch(()=>safety.log('startup-failure'));}});
 
-app.on('will-quit',()=>{releaseLocks();updateController?.dispose();releaseNotice?.dispose();});
+app.on('will-quit',()=>{powerMonitor?.removeListener('resume',refreshReleaseNotice);releaseLocks();updateController?.dispose();releaseNotice?.dispose();});
