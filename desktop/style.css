@@ -29,6 +29,9 @@ button.tile{border:0;background:transparent;padding:0}
 .desktop-preferences .desktop-options-search-status{margin-block-end:16px}
 .desktop-preferences .desktop-options-search-status:empty{position:absolute;width:1px;height:1px;overflow:hidden;margin:0}
 .desktop-preferences select{margin:0;width:100%}
+.desktop-preferences .desktop-quick-commands{border:1px solid var(--border);margin:8px 0 12px;padding:4px 12px 8px}
+.desktop-preferences .desktop-quick-commands legend{padding:0 4px;font-weight:600}
+.desktop-preferences .desktop-quick-commands p{margin:0 0 6px}
 .desktop-preferences .desktop-ai-settings{margin:12px 0 0;padding:0 14px}
 .desktop-preferences p{margin:8px 0 0;color:var(--text-2);font-size:13px;line-height:1.5}
 .desktop-preferences .desktop-privacy{font-size:12px;margin-block-start:20px}
@@ -78,3 +81,7 @@ body{padding-block-end:var(--desktop-release-height,0px);box-sizing:border-box}
 .desktop-release-actions .btn:disabled{opacity:.65;cursor:default}
 
 .eo-office-alert{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px;background:#0006}.eo-office-alert-dialog{width:100%;max-width:440px;max-height:calc(100dvh - 32px);overflow:auto;padding:20px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);box-shadow:var(--shadow-2);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}.eo-office-alert-dialog h2{margin:0 0 8px;font-size:16px}.eo-office-alert-message{margin:0 0 12px;overflow-wrap:anywhere}.eo-office-alert-details-toggle{border:0;background:none;color:var(--accent);cursor:pointer;font:inherit;padding:0;margin:0 0 8px}.eo-office-alert-details{margin:0 0 12px;padding:8px;max-height:160px;overflow:auto;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text-2);font:12px/1.4 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.eo-office-alert-actions{display:flex;justify-content:flex-end;gap:8px}.eo-office-alert-actions button{border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font:inherit;padding:6px 16px;cursor:pointer}.eo-office-alert-ok{background:var(--accent);border-color:var(--accent);color:#fff}.eo-office-alert-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.desktop-envelope form,.desktop-envelope label{display:grid;gap:8px}
+.desktop-envelope textarea{min-width:0;width:100%;box-sizing:border-box;resize:vertical;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);padding:6px}
+.desktop-envelope [role=status]:empty{display:none}

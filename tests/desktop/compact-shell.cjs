@@ -26,6 +26,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await page.getByRole('button',{name:'save',exact:true}).click();assert.deepEqual(await page.evaluate(()=>calls.filter(c=>c[0]==='quick')),[['quick','one','save']]);assert(await page.getByRole('button',{name:'redo',exact:true}).isDisabled());rows.push('real shell gestures send only the displayed expected document and honor disabled state');
   await page.getByRole('button',{name:'Search (Alt+Q)',exact:true}).focus();await page.keyboard.press('Alt+q');assert.deepEqual(await page.evaluate(()=>calls.at(-1)),['quick','one','search']);rows.push('Alt+Q works while native shell controls have focus');
   await page.evaluate(()=>emit({...snapshot,revision:0,activeId:'two'}));await page.getByRole('button',{name:'undo',exact:true}).click();assert.deepEqual(await page.evaluate(()=>calls.at(-1)),['quick','one','undo']);rows.push('stale snapshots cannot retarget quick controls');
+  assert.equal(await page.locator('[data-quick="save-as"]').isVisible(),false);
+  await page.evaluate(()=>emit({...snapshot,revision:2,quick:{...snapshot.quick,undo:{visible:false,enabled:false,label:'Undo'},'save-as':{visible:true,enabled:true,label:'Save as'},print:{visible:true,enabled:false,label:'Print'}}}));
+  assert.equal(await page.locator('[data-quick=undo]').isVisible(),false);
+  await page.getByRole('button',{name:'Save as',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>calls.at(-1)),['quick','one','save-as']);
+  assert(await page.getByRole('button',{name:'Print',exact:true}).isDisabled());rows.push('live Quick Access choices hide old commands and deliver the new labelled action');
   await page.screenshot({path:path.join(out,'compact-A-en-light.png')});
   await page.evaluate(()=>emit({...snapshot,revision:3,activeId:null,documents:[],quick:null,stripVisible:false}));
   assert.equal(await page.locator('#quick-access').isVisible(),false);assert.equal(await page.locator('#single-title .document-icon').isVisible(),false);assert.equal(await page.locator('#single-name').innerText(),'ElixirOffice');

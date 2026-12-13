@@ -5,20 +5,20 @@ function fixture(){
  class Node{
   constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.attributes={};this.hidden=false;const classes=new Set();this.classList={toggle:(name,value)=>{if(value)classes.add(name);else classes.delete(name)},contains:name=>classes.has(name)};}
   setAttribute(key,value){this.attributes[key]=value;}append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}
-  contains(){return false;}querySelector(key){return this.children.find(child=>child.tagName===key)||null;}querySelectorAll(){return [];}scrollIntoView(){}focus(){}
+  contains(){return false;}querySelector(key){return this.children.find(child=>child.tagName===key)||null;}querySelectorAll(){return [];}scrollIntoView(){}focus(){this.focused=true;}
  }
  const elements={'#tab-bar':new Node(),'#move-tab':new Node(),'#tabs':new Node(),'#new-tab':new Node(),'#tab-error':new Node(),'#tab-error-text':new Node(),'#tab-error-dismiss':new Node()};
  for(const name of ['quick-access','single-title','single-name','single-dirty','command-search'])elements['#'+name]=new Node();
  const svg=new Node('svg');svg.append(new Node('use'));elements['#single-title'].append(svg);
- let listener,limitListener,resolve;
+ let listener,limitListener,titleBarFocus,resolve;
  const initial=new Promise(done=>{resolve=done;});
- const window={eoTabs:{appearance:()=>Promise.resolve(),onLimit:callback=>{limitListener=callback},onState:callback=>{listener=callback;},initial:()=>initial}};
+ const window={eoTabs:{appearance:()=>Promise.resolve(),onLimit:callback=>{limitListener=callback},onTitleBarFocus:callback=>{titleBarFocus=callback;},onState:callback=>{listener=callback;},initial:()=>initial}};
  const document={addEventListener(){},body:new Node('body'),querySelectorAll:()=>[],documentElement:{},dir:'ltr',activeElement:null,querySelector:key=>elements[key],createElement:tag=>new Node(tag),createElementNS:(_namespace,tag)=>new Node(tag)};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../desktop/tabs.js'),'utf8'),{window,document,Promise,matchMedia:()=>({matches:false,addEventListener(){}})});
  const state=(revision,id)=>({windowId:'owner',revision,activeId:id,documents:[{id,name:id,dirty:false,closing:false,status:'ready'}]});
  const initialize=state=>resolve({strings:{tabsLabel:'Documents',tabNew:'New document',tabClose:'Close {name}',tabCloseHint:'Delete',tabUntitled:'Untitled',tabModified:'Unsaved changes'},language:'en',direction:'ltr',state});
  elements['#tab-error'].hidden=true;
- return {window,body:document.body,elements,state,initialize,emit:value=>listener(value),limit:()=>limitListener(),label:()=>elements['#tabs'].children[0].children[0].children.find(n=>n.className==='document-name').textContent};
+ return {window,body:document.body,elements,state,initialize,emit:value=>listener(value),focusBar:()=>titleBarFocus(),limit:()=>limitListener(),label:()=>elements['#tabs'].children[0].children[0].children.find(n=>n.className==='document-name').textContent};
 }
 test('tab changes arriving before initialization are queued and newer state wins',async()=>{
  const f=fixture();assert.doesNotThrow(()=>f.emit(f.state(2,'newer')));
@@ -77,4 +77,16 @@ test('native compact density changes only the strip class and leaves tab control
  f.emit({...state,revision:4,effectiveFrame:'compact',compactDocumentTabs:true});
  assert.equal(f.body.classList.contains('compact-tabs'),false);
  assert.equal(f.body.classList.contains('compact'),true);
+});
+
+test('fullscreen reveal removes the hidden toolbar from focus and exposes a keyboard target when revealed',async()=>{
+ const f=fixture(),state={...f.state(1,'document'),effectiveFrame:'compact',autoRevealFullScreenTitleBar:true,fullScreenTitleBarVisible:false};
+ f.initialize(state);await new Promise(setImmediate);
+ const bar=f.elements['#tab-bar'];assert.equal(bar.hidden,true);
+ assert.equal(f.body.classList.contains('compact-full-screen'),true);
+ f.focusBar();assert.equal(bar.focused,undefined);
+ f.emit({...state,revision:2,fullScreenTitleBarVisible:true});
+ assert.equal(bar.hidden,false);f.focusBar();assert.equal(bar.focused,true);
+ f.emit({...state,revision:3,effectiveFrame:'native',openInTabs:true,stripVisible:true});
+ assert.equal(f.body.classList.contains('compact-full-screen'),false);assert.equal(bar.hidden,false);
 });

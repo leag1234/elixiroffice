@@ -36,7 +36,7 @@ for(const name of ['keydown','beforeinput','click','drop'])document.addEventList
 let fontRefreshRequested=false,fontRefreshRunning=false,fontRefreshNotify=false;
 let compactChrome,compactMode=false,showQuickAccess=true;
 let info,operationBusy=false,backstage,recoveryBusy=false,pdfCompatibility,recoveryNotified=false,feedback,lastOperation,statusOperation;
-const t=key=>info?.strings[key]||({recoveryFailed:'AutoRecover could not keep a recovery copy. Save your document manually.',pdfRecoveryOff:'AutoRecover is not available for PDF files. Save manually; these settings apply to Office files.',optionsSearch:'Search settings',optionsSearchEmpty:'No matching settings.'})[key]||key;
+const t=key=>info?.strings[key]||({recoveryFailed:'AutoRecover could not keep a recovery copy. Save your document manually.',pdfRecoveryOff:'AutoRecover is not available for PDF files. Save manually; these settings apply to Office files.',optionsSearch:'Search settings',optionsSearchEmpty:'No matching settings.',autoRevealFullScreenTitleBar:'Reveal the compact title bar in full screen',autoRevealFullScreenTitleBarDesc:'On Linux/X11 with a custom title bar, move the pointer to the top edge or press Alt+Shift+F6. Press Escape to return to the document.',quickAccessCommands:'Quick Access buttons',quickAccessCommandsDesc:'Choose the buttons shown in the compact title bar.'})[key]||key;
 $('message').querySelector('.eo-message-close').addEventListener('click',()=>{$('message').hidden=true;messageHeight();});
 const status=(text,operationId)=>{statusOperation=operationId||null;const recovery=controller?.isRecoveryLocked?.()?'AutoRecover is disabled for this session because password protection was used':'';const message=[...new Set([text,recovery,frame?.EOComputerFontWarning].filter(Boolean))].join(' — ');const bar=$('message');if(!message){bar.hidden=true;delete bar.dataset.text;messageHeight();return}if(bar.dataset.text===message)return;bar.dataset.text=message;bar.querySelector('.eo-message-text').textContent=message;bar.hidden=false;messageHeight();};
 function messageHeight(){const bar=$('message');document.body.style.setProperty('--eo-message-height',bar.hidden?'0px':bar.offsetHeight+'px');}
@@ -52,7 +52,7 @@ async function returnHome(){
   compactChrome?.dispose();compactChrome=null;pdfCompatibility?.dispose();pdfCompatibility=null;controller?.dispose();controller=null;feedback?.dispose();feedback=null;lastOperation=null;lastRecovery=null;editor?.destroyEditor();editor=null;file=null;frame=null;main=null;window.EOLocalSession=null;$('workspace').hidden=true;$('home').hidden=false;status('');await refreshHome();
  }catch(error){fail(error)}
 }
-function desktopAction(action,value){if(choosingSaveAs)return;return ({open:()=>run(()=>eoDesktop.choose()),new:()=>run(()=>eoDesktop.create(value)),template:()=>run(()=>eoDesktop.template(value)),'personal-template-open':()=>run(()=>eoDesktop.personalTemplateOpen(value)),'personal-template-import':()=>eoDesktop.personalTemplateImport().catch(fail),'personal-template-remove':()=>eoDesktop.personalTemplateRemove(value).catch(fail),recent:()=>run(()=>eoDesktop.recent(value)),'recent-remove':()=>eoDesktop.removeRecent(value).then(()=>refreshHome()).catch(fail),'recents-clear':()=>eoDesktop.clearRecents().then(()=>refreshHome()).catch(fail),save:()=>save(),'save-as':()=>save(true),export:()=>exportCopy(),rename:()=>rename(value),pdf:()=>openPrint(false),print:()=>openPrint(true),'pdf-now':()=>pdf(false,undefined,value),'print-now':()=>pdf(true,undefined,value),help:()=>eoDesktop.help(),about:()=>eoDesktop.about(),quit:()=>eoDesktop.quit(),settings:()=>showOptions(),fonts:()=>fontConsent(),'move-menu':()=>eoDesktop.moveMenu().catch(fail),close:()=>info?.capture?returnHome():eoDesktop.closeTab().catch(fail),home:()=>returnHome(),cancel:()=>abort?.abort()}[action]||(()=>{}))();}
+function desktopAction(action,value){if(choosingSaveAs)return;return ({open:()=>run(()=>eoDesktop.choose()),new:()=>run(()=>eoDesktop.create(value)),envelope:()=>showEnvelope(value),template:()=>run(()=>eoDesktop.template(value)),'personal-template-open':()=>run(()=>eoDesktop.personalTemplateOpen(value)),'personal-template-import':()=>eoDesktop.personalTemplateImport().catch(fail),'personal-template-remove':()=>eoDesktop.personalTemplateRemove(value).catch(fail),recent:()=>run(()=>eoDesktop.recent(value)),'recent-remove':()=>eoDesktop.removeRecent(value).then(()=>refreshHome()).catch(fail),'recents-clear':()=>eoDesktop.clearRecents().then(()=>refreshHome()).catch(fail),save:()=>save(),'save-as':()=>save(true),export:()=>exportCopy(),rename:()=>rename(value),pdf:()=>openPrint(false),print:()=>openPrint(true),'pdf-now':()=>pdf(false,undefined,value),'print-now':()=>pdf(true,undefined,value),help:()=>eoDesktop.help(),about:()=>eoDesktop.about(),quit:()=>eoDesktop.quit(),settings:()=>showOptions(),fonts:()=>fontConsent(),'move-menu':()=>eoDesktop.moveMenu().catch(fail),close:()=>info?.capture?returnHome():eoDesktop.closeTab().catch(fail),home:()=>returnHome(),cancel:()=>abort?.abort()}[action]||(()=>{}))();}
 
 const fail=(error,saveError=false)=>{if(EODesktopErrors.cancelled(error)){window.EOLocalFailure=null;status('');return}const reason=EODesktopErrors.message(error,info?.strings);window.EOLocalFailure=reason;status('');EOOfficeAlert.show(document,{message:reason,detail:typeof error==='string'?error:error?.reason||error?.message||'',error:error instanceof Error?error:null,strings:info?.strings,name:file?.name,diagnostics:saveError?()=>eoDesktop.copySaveDiagnostics().catch(()=>{}):null});};
 function buttons(busy) {
@@ -223,13 +223,6 @@ async function warmEditor() {
               script(frame,'/example/local-assets/sdkjs/common/wasm-convert/api.js'),
               frame.Common?.ElixirLocal?Promise.resolve():new Promise((resolve,reject)=>frame.require(['common/main/lib/elixir-local/Controller'],resolve,reject))
             ]);
-            const NativeWorker=frame.Worker;
-            frame.Worker=function(url,options){
-              const parsed=new frame.URL(url,frame.location.href);
-              if(parsed.pathname.endsWith('/wasm-convert/worker.js'))return preparedWorker;
-              return new NativeWorker(url,options);
-            };
-            frame.Worker.prototype=NativeWorker.prototype;
             Object.assign(frame.EOWasmConvert.formats,{doc:66,xls:258,ppt:130,rtf:68,txt:69,md:92,markdown:92,docm:75,dotx:76,csv:260,xlsm:261,xltx:262,ppsx:132,potx:135});
             eoDesktop.perfTrace({phase:'warm-editor',name:'imports-done',ms:0});main=frame.DE.getController('Main');
             frame.Common.ElixirLocal.prepare(main.api,main,{mailMerge:true});
@@ -259,7 +252,10 @@ async function open(selected) {
     const warm=window.EOWarmEditor;window.EOWarmEditor=null;idleWorker=warm?.worker;
     const format=selected.format,kind={pdf:'pdf',docx:'word',odt:'word',xlsx:'cell',ods:'cell',pptx:'slide',odp:'slide'}[format];
     const warmUsable=!!warm?.frame&&warm.kind===kind&&warm.frame===document.querySelector('#workspace iframe')?.contentWindow;
-    if(!warmUsable||format==='pdf'||warm.runtime!==selected.runtime){idleWorker?.terminate();idleWorker=null;}
+    // The preparation worker lives in this renderer, not in the Word iframe. It
+    // has only compiled the matching converter; a spreadsheet or slide can use it
+    // after replacing the warm Word UI. Never keep it for PDF or a different runtime.
+    if(!kind||format==='pdf'||warm?.runtime!==selected.runtime){idleWorker?.terminate();idleWorker=null;}
     if(!kind)throw Error('Unsupported local format');
     if(!warmUsable){
       compactChrome?.dispose();compactChrome=null;pdfCompatibility?.dispose();pdfCompatibility=null;controller?.dispose();controller=null;editor?.destroyEditor();
@@ -346,18 +342,24 @@ async function open(selected) {
         frame.document.addEventListener('drop',drop,true);
         // F6 moves focus to the status-bar message (Office convention); Escape in it returns to the document.
         frame.document.addEventListener('keydown',event=>{if(event.key==='F6'&&!event.ctrlKey&&!event.altKey&&!event.shiftKey&&feedback?.focus()){event.preventDefault();event.stopPropagation();}},true);
-        if(file.recovered){
-        // A recovered copy has no saved destination; preserve this state across SDK recalculation.
+        if(file.recovered||file.newContent){
+        // Staged or recovered content has no saved destination; keep it dirty across SDK recalculation.
         frame.AscCommon.History.ForceSave=true;main.api.SetDocumentModified(true);
         }
         await updateDirty();backstage=await EODesktopBackstage(frame,main,info,desktopAction);
-        compactChrome=EOCompactChrome.create({win:frame,main,bridge:eoDesktop,isBusy:()=>opening||operationBusy||choosingSaveAs||closeCheck});compactChrome.configure(compactMode);await applyQuickAccess(true);
+        compactChrome=EOCompactChrome.create({win:frame,main,bridge:eoDesktop,isBusy:()=>opening||operationBusy||choosingSaveAs||closeCheck,
+         extraActions:info.capture?{}:{'save-as':{label:t('saveAs'),run:()=>chooseExport()},print:{label:t('print'),run:()=>openPrint(true)}}});
+        compactChrome.configure(compactMode);await applyQuickAccess(true);
         frame.requestAnimationFrame(()=>frame.requestAnimationFrame(()=>openPerformance('first-paint',performance.now()-timings.contentReady)));
         // Report readiness only after the native file actions have been installed.
         openPerformance('document-ready',performance.now()-timings.selected);
         const lastEditPosition=kind==='word'&&!file.readOnly&&!info.capture&&
           (!file.sourceFormat||file.sourceFormat===format)?window.EOEditLocation?.watch(frame,main.api,file.editLocation):undefined;
         window.EOLocalSession={controller,format,stats,api:main.api,file,win:frame,timings,editableMs:performance.now(),lastEditPosition};
+        if(kind==='word'&&!file.readOnly&&!info.capture){
+          const session=window.EOLocalSession;
+          try{window.EOWordCompletion?.mount(frame,main.api,{language:info.language,allowed:()=>window.EOLocalSession===session&&!file.readOnly&&!opening&&!closeCheck&&!operationBusy&&!choosingSaveAs})}catch{}
+        }
         status(kind==='pdf'&&!controller.canSave()?controller.readOnlyMessage():file.readOnly?t('readOnlySave'):'');
         if(file.temporary){
         status(t('temporaryLocation'));
@@ -605,6 +607,43 @@ function modal(title){
  const heading=document.createElement('h2');heading.id='desktop-dialog-title-'+(++dialogSerial);heading.textContent=title;box.setAttribute('aria-labelledby',heading.id);box.append(heading);
  document.body.append(box);box.addEventListener('close',()=>box.remove(),{once:true});box.showModal();return box;
 }
+function showEnvelope(sizes){
+ if(!Array.isArray(sizes)||!sizes.length||opening||operationBusy||closeCheck||info?.capture)return;
+ const box=modal(t('envelope')),form=document.createElement('form'),hint=document.createElement('p');
+ box.className+=' desktop-envelope';
+ const label=(key,control)=>{const row=document.createElement('label'),span=document.createElement('span');span.textContent=t(key);row.append(span,control);form.append(row);};
+ const size=document.createElement('select');
+ for(const item of sizes){const option=document.createElement('option');option.value=item.id;option.textContent=item.label+' · '+item.dimensions;size.append(option);}
+ if(info.region&&!/-(?:US|CA)$/i.test(info.region)&&sizes.some(item=>item.id==='dl'))size.value='dl';
+ label('envelopeSize',size);
+ const delivery=document.createElement('textarea'),sender=document.createElement('textarea');
+ for(const control of [delivery,sender]){control.dir='auto';control.autocomplete='off';control.spellcheck=false;control.maxLength=600;}
+ delivery.required=true;delivery.rows=5;sender.rows=3;
+ label('envelopeDelivery',delivery);label('envelopeReturn',sender);
+ hint.id='desktop-envelope-status-'+dialogSerial;hint.setAttribute('role','status');
+ delivery.setAttribute('aria-describedby',hint.id);sender.setAttribute('aria-describedby',hint.id);form.append(hint);
+ const buttons=document.createElement('div');buttons.className='desktop-dialog-actions';
+ const cancel=document.createElement('button');cancel.type='button';cancel.textContent=t('cancel');cancel.onclick=()=>box.close();
+ const create=document.createElement('button');create.type='submit';create.textContent=t('envelopeCreate');buttons.append(cancel,create);form.append(buttons);
+ box.addEventListener('cancel',event=>{if(create.disabled)event.preventDefault();});
+ form.addEventListener('submit',event=>{
+  event.preventDefault();if(create.disabled||opening||operationBusy||closeCheck)return;
+  const tooLong=(value,lines)=>{value=value.trim();return value.split('\n').length>lines||value.split('\n').some(line=>Array.from(line.trim()).length>48);};
+  if(!delivery.value.trim()||tooLong(delivery.value,6)||tooLong(sender.value,4)){
+   hint.textContent=t('envelopeInvalid');return;
+  }
+  const request={size:size.value,deliveryAddress:delivery.value,returnAddress:sender.value};
+  const controls=[size,delivery,sender,cancel,create];
+  for(const control of controls)control.disabled=true;
+  form.setAttribute('aria-busy','true');hint.textContent='';
+  void run(async()=>{
+   try{const document=await eoDesktop.createEnvelope(request);box.close();return document;}
+   catch(error){hint.textContent=EODesktopErrors.message(error,info.strings);}
+   finally{for(const control of controls)control.disabled=false;form.removeAttribute('aria-busy');}
+  });
+ });
+ box.append(form);delivery.focus();
+}
 function modalButton(box,label,action){
  const button=document.createElement('button');button.type='button';button.textContent=label;button.addEventListener('click',()=>Promise.resolve(action()).catch(fail));box.append(button);return button;
 }
@@ -693,7 +732,20 @@ async function showOptions(){
  const placementLabel=document.createElement('label'),placement=document.createElement('input');
  placement.type='checkbox';placement.id='remember-window-placement';placement.checked=windowOptions.rememberWindowPlacement!==false;
  placementLabel.append(placement,document.createTextNode(t('rememberWindowPlacement')));
- windowGroup.append(quickLabel,placementLabel,tabsLabel,homeLabel,homeNote,densityLabel,densityNote,readyLabel);
+ const quickCommands=[];
+ windowGroup.append(quickLabel);
+ if(windowOptions.customTitleBarAvailable){
+  const controls=document.createElement('fieldset'),title=document.createElement('legend'),description=document.createElement('p');
+  controls.className='desktop-quick-commands';title.textContent=t('quickAccessCommands');description.textContent=t('quickAccessCommandsDesc');controls.append(title,description);
+  const selected=new Set(windowOptions.quickAccessCommands||['save','undo','redo']);
+  for(const [name,labelKey] of [['save','save'],['undo','undo'],['redo','redo'],['save-as','saveAs'],['print','print']]){
+   const item=document.createElement('label'),checkbox=document.createElement('input');
+   checkbox.type='checkbox';checkbox.id='quick-access-'+name;checkbox.checked=selected.has(name);
+   item.append(checkbox,document.createTextNode(t(labelKey)));controls.append(item);quickCommands.push({name,checkbox});
+  }
+  windowGroup.append(controls);
+ }
+ windowGroup.append(placementLabel,tabsLabel,homeLabel,homeNote,densityLabel,densityNote,readyLabel);
  const customFrameLabel=document.createElement('label'),customFrame=document.createElement('input'),customFrameDescription=document.createElement('p'),customFrameNote=document.createElement('p');
  customFrame.type='checkbox';customFrame.id='custom-title-bar';customFrame.checked=windowOptions.customTitleBar;
  customFrame.disabled=!windowOptions.customTitleBarAvailable&&!customFrame.checked;
@@ -701,6 +753,12 @@ async function showOptions(){
  customFrameDescription.id='custom-title-bar-description';customFrameDescription.textContent=t('customTitleBarDesc');
  customFrameNote.id='custom-title-bar-note';customFrameNote.textContent=windowOptions.customTitleBarAvailable?t('customTitleBarRestart'):t('nativeTitleBarUnavailable');
  customFrame.setAttribute('aria-describedby',customFrameDescription.id+' '+customFrameNote.id);customFrameLabel.append(customFrame,document.createTextNode(t('customTitleBar')));windowGroup.append(customFrameLabel,customFrameDescription,customFrameNote);
+ const revealLabel=document.createElement('label'),reveal=document.createElement('input'),revealNote=document.createElement('p');
+ reveal.type='checkbox';reveal.id='auto-reveal-full-screen-title-bar';reveal.checked=windowOptions.autoRevealFullScreenTitleBar===true;
+ revealNote.id='auto-reveal-full-screen-title-bar-note';revealNote.textContent=t('autoRevealFullScreenTitleBarDesc');
+ reveal.setAttribute('aria-describedby',revealNote.id);revealLabel.append(reveal,document.createTextNode(t('autoRevealFullScreenTitleBar')));
+ const refreshReveal=()=>{reveal.disabled=!windowOptions.customTitleBarAvailable||!customFrame.checked;};
+ customFrame.addEventListener('change',refreshReveal);refreshReveal();windowGroup.append(revealLabel,revealNote);
  const gpuLabel=document.createElement('label'),gpu=document.createElement('input'),gpuNote=document.createElement('p'),gpuRestart=document.createElement('p');
  gpu.type='checkbox';gpu.id='hardware-acceleration';gpu.checked=windowOptions.hardwareAcceleration!==false;
  gpuNote.id='hardware-acceleration-note';gpuNote.textContent=t('hardwareAccelerationNote');
@@ -732,7 +790,9 @@ async function showOptions(){
  displayLanguage.addEventListener('change',refreshRestart);gpu.addEventListener('change',refreshRestart);refreshRestart();
  async function saveOptions(restart=false){
   if(savingOptions)return;savingOptions=true;saveButton.disabled=true;restartButton.disabled=true;
-  try{await eoDesktop.releaseSettings({enabled:releaseEnabled.checked,automatic:automatic.checked});await eoDesktop.windowSettings({showQuickAccess:quick.checked,customTitleBar:customFrame.checked,openInTabs:tabs.checked,showHomeTab:home.checked,compactDocumentTabs:density.checked,rememberWindowPlacement:placement.checked,hardwareAcceleration:gpu.checked,keepReadyInBackground:ready.checked});await eoDesktop.recoverySettings({enabled:enabled.checked,seconds:Number(interval.value)});const name=await eoDesktop.authorSave(author.value);if(main?.api){main.api.User?.setUserName(name);main.api.DocInfo?.get_UserInfo()?.put_FullName(name);frame.AscCommon.UserInfoParser.setCurrentName(name);if(main.appOptions.user)main.appOptions.user.fullname=name;if(main.editorConfig.user)main.editorConfig.user.name=name;(frame.DE||frame.SSE||frame.PE||frame.PDFE).getController('Viewport').getView('Common.Views.Header')?.setUserName(frame.AscCommon.UserInfoParser.getParsedName(name));}await eoDesktop.interfaceSizeSet(Number(interfaceSelect.value));await eoDesktop.languageSettings(displayLanguage.value);await eoDesktop.defaultSaveFormatSet(formatSelect.value);box.close();if(restart)await eoDesktop.restart();}
+  try{
+   if(reveal.checked!==(windowOptions.autoRevealFullScreenTitleBar===true))await eoDesktop.autoRevealFullScreenTitleBarSet(reveal.checked);
+    await eoDesktop.releaseSettings({enabled:releaseEnabled.checked,automatic:automatic.checked});await eoDesktop.windowSettings({showQuickAccess:quick.checked,customTitleBar:customFrame.checked,openInTabs:tabs.checked,showHomeTab:home.checked,compactDocumentTabs:density.checked,rememberWindowPlacement:placement.checked,hardwareAcceleration:gpu.checked,keepReadyInBackground:ready.checked,...(quickCommands.length?{quickAccessCommands:quickCommands.filter(({checkbox})=>checkbox.checked).map(({name})=>name)}:{})});await eoDesktop.recoverySettings({enabled:enabled.checked,seconds:Number(interval.value)});const name=await eoDesktop.authorSave(author.value);if(main?.api){main.api.User?.setUserName(name);main.api.DocInfo?.get_UserInfo()?.put_FullName(name);frame.AscCommon.UserInfoParser.setCurrentName(name);if(main.appOptions.user)main.appOptions.user.fullname=name;if(main.editorConfig.user)main.editorConfig.user.name=name;(frame.DE||frame.SSE||frame.PE||frame.PDFE).getController('Viewport').getView('Common.Views.Header')?.setUserName(frame.AscCommon.UserInfoParser.getParsedName(name));}await eoDesktop.interfaceSizeSet(Number(interfaceSelect.value));await eoDesktop.languageSettings(displayLanguage.value);await eoDesktop.defaultSaveFormatSet(formatSelect.value);box.close();if(restart)await eoDesktop.restart();}
   finally{savingOptions=false;saveButton.disabled=false;restartButton.disabled=false;}
  }
  const saveButton=modalButton(actions,t('save'),()=>saveOptions());
@@ -795,7 +855,7 @@ eoDesktop.onAction(async (action,details)=>{
   if(closeCheck && action!=='save-close')return;
   if(choosingSaveAs)return;
   if(action==='save-close'){const attemptId=details?.attemptId;if(typeof attemptId!=='string')return;try{if(await save())await eoDesktop.closeSaved(attemptId);}catch(error){fail(error)}finally{closeCheck=false;await eoDesktop.closeCancelled(attemptId).catch(()=>{});if(pendingRequested)setTimeout(drainPending,0);if(fontRefreshRequested)setTimeout(refreshFonts,0)}return}
-  if(/^quick-(save|undo|redo|search)$/.test(action)){compactChrome?.perform(action.slice(6));return;}
+  if(/^quick-(save|undo|redo|search|save-as|print)$/.test(action)){compactChrome?.perform(action.slice(6));return;}
   ({'tab-limit':()=>status(t('tabLimit')),'backstage-home':()=>backstage?.open().catch(fail),'external-error':()=>status(t('error')),settings:()=>showOptions(),fonts:()=>fontConsent(),'move-menu':()=>eoDesktop.moveMenu().catch(fail),close:()=>info?.capture?returnHome():eoDesktop.closeTab().catch(fail),home:()=>returnHome(),cancel:()=>abort?.abort(),'new-docx':()=>run(()=>eoDesktop.create('docx')),'new-xlsx':()=>run(()=>eoDesktop.create('xlsx')),'new-pptx':()=>run(()=>eoDesktop.create('pptx')),open:()=>run(()=>eoDesktop.choose()),save:()=>save(),'save-as':()=>save(true),export:()=>exportCopy(),pdf:()=>openPrint(false),print:()=>openPrint(true)}[action]||(()=>{}))();
 });
 document.addEventListener('dragover',event=>{if(event.dataTransfer?.types.includes('Files')){event.preventDefault();document.body.classList.add('drag')}});

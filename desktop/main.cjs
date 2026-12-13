@@ -28,8 +28,10 @@ protocol.registerSchemesAsPrivileged([{scheme:resources.SCHEME,privileges:{stand
 const assets = app.isPackaged ? path.join(process.resourcesPath,'assets') : path.join(__dirname,'assets');
 let conversionRuntime;
 const personalTemplates=require('./personal-templates.cjs');
+const envelopes=require('./envelope.cjs');
 const defaultSaveFormat=require('./default-save-format.cjs');
 const editLocation=require('./edit-location.js');
+const quickAccess=require('./quick-access.cjs');
 let win, settings={recents:[],personalTemplates:[],fontConsent:false},tabHost,appClosing=false,documentHandlersReady=false,updateController,systemExiting=false,updateExitSafe=true,residentTray=null,warmEditorManager=null;
 const {DocumentRegistry,MAX_DOCUMENTS}=require('./document-registry.cjs');
 const registry=new DocumentRegistry({documentURL:resources.ORIGIN+'/index.html',shellURL:resources.ORIGIN+'/tabs.html',report:()=>safety.log('tab-notification-failure')});
@@ -84,7 +86,7 @@ let captureOptions,captureStartupError;
 let languageInfo,defaultDocumentLanguage;
 function documentLanguage(){return captureOptions?languageInfo.language:defaultDocumentLanguage;}
 const fatalFallback={fatalMessage:'ElixirOffice encountered an unexpected problem and needs to close.',fatalDetail:'Changes not yet saved may be lost. Open the app again to continue.',close:'Close'};
-const tabEnglish={...defaultSaveFormat.strings,...require('./personal-template-strings.cjs'),...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
+const tabEnglish={...defaultSaveFormat.strings,...envelopes.strings,...require('./personal-template-strings.cjs'),...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
 function localizedStrings(){
  const strings={...languageInfo?.strings};
  for(const [key,value] of Object.entries(tabEnglish))if(typeof strings[key]!=='string'||!strings[key].trim())strings[key]=value;
@@ -469,15 +471,15 @@ async function prepareDocument(prepare){
   const owner=registry.window(document.windowId);win=owner.window;owner.window.show();owner.window.focus();return null;
  }catch(error){documentFiles.forget(document.id);removeFailedSession(document);throw error;}
 }
-function newFromBuiltIn(source,bytes,name){
- const format=defaultSaveFormat.forNewDocument(source,captureOptions?'office':settings.defaultSaveFormat);
+function newFromBuiltIn(source,bytes,name,{envelope=false}={}){
+ const format=defaultSaveFormat.forNewDocument(source,captureOptions||envelope?'office':settings.defaultSaveFormat);
  const current={token:crypto.randomUUID(),name:name+'.'+format,format,target:null};
- clearDestination();documentState().current=current;documentState().dirty=false;title();
+ clearDestination();documentState().current=current;documentState().dirty=envelope;title();
  // These shipped inputs are still OOXML and preserve their localized content.
  // Only the renderer's open payload carries the seed format for local conversion;
  // the working document and its first Save already have the selected format.
  return {token:current.token,name:current.name,format,bytes:new Uint8Array(bytes),runtime:conversionRuntime,
-   ...(source===format?{}:{sourceFormat:source})};
+   ...(source===format?{}:{sourceFormat:source}),...(envelope?{newContent:true}:{})};
 }
 async function newBlank(format){
  return prepareDocument(async()=>{
@@ -1002,7 +1004,7 @@ async function start() {
    BrowserWindow,WebContentsView,ipcMain,registry,platform:process.platform,session:ses,root:__dirname,shellURL:resources.ORIGIN+'/tabs.html',
    geometry:{restore:restoreGeometry,changed:rememberGeometry},
    interfaceScale:()=>interfaceOptions().value/100,
-   navigation:()=>({openInTabs:settings.openInTabs===true,showHomeTab:settings.showHomeTab===true,compactDocumentTabs:!captureOptions&&settings.compactDocumentTabs===true}),
+   navigation:()=>({openInTabs:settings.openInTabs===true,showHomeTab:settings.showHomeTab===true,compactDocumentTabs:!captureOptions&&settings.compactDocumentTabs===true,autoRevealFullScreenTitleBar:!captureOptions&&settings.autoRevealFullScreenTitleBar===true,quickAccessCommands:quickAccess.read(settings.quickAccessCommands)}),
    chrome:chromeOptions,
    strings:localizedStrings,language:()=>languageInfo.language,direction:()=>['ar','he','ur'].includes(languageInfo.language)?'rtl':'ltr',
    actions:{
@@ -1105,7 +1107,7 @@ async function start() {
     });
     const templates=JSON.parse(await fs.readFile(path.join(assets,'desktop-home/templates.json'),'utf8'));
     const fontOptions=await templateFonts(templates,documentLanguage(),documentState().pending.length>0||!!documentState().initialSelection);
-    return {templates:templates.map(item=>require('./templates.cjs').resolve(item,documentLanguage(),fontOptions)),personalTemplates:captureOptions?undefined:personalList(),recents};
+    return {templates:templates.map(item=>require('./templates.cjs').resolve(item,documentLanguage(),fontOptions)),personalTemplates:captureOptions?undefined:personalList(),envelopeSizes:captureOptions?undefined:envelopes.sizes.map(({id,label,dimensions})=>({id,label,dimensions})),recents};
   });
   handle('return-home',()=>operation(async()=>{
     const decision=await discard(true);if(decision!==true)return decision;
@@ -1172,6 +1174,14 @@ async function start() {
   });
   handle('recent',id=>operation(async()=>{if(captureOptions)throw Error('Capture mode uses generated documents only');const file=settings.recents.find(item=>item.id===id);if(!file)throw Error('Unknown recent file');return openFile(file.target)}));
   handle('new',format=>operation(()=>newBlank(format)));
+  handle('new-envelope',request=>operation(()=>{
+    if(captureOptions)throw Error('Envelope creation is unavailable in capture mode');
+    let bytes;
+    try{bytes=envelopes.create(request,documentLanguage());}catch(error){
+      if(error?.code==='ENVELOPE_INVALID')throw Error(t('envelopeInvalid'));throw error;
+    }
+    return prepareDocument(()=>newFromBuiltIn('docx',bytes,t('envelope'),{envelope:true}));
+  }));
   handle('state',(token,modified)=>{if(!documentState().current||token!==documentState().current.token)return false;documentState().dirty=modified===true;title();return true});
   handle('rename',(token,name)=>operation(async()=>{
     active(token);if(captureOptions)throw Error('Rename is unavailable in capture mode');
@@ -1385,7 +1395,8 @@ async function start() {
   });
   handle('window-options',()=>({
     customTitleBar:settings.customTitleBar===true,
-    showQuickAccess:settings.showQuickAccess!==false,
+    autoRevealFullScreenTitleBar:!captureOptions&&settings.autoRevealFullScreenTitleBar===true,
+    showQuickAccess:settings.showQuickAccess!==false,quickAccessCommands:quickAccess.read(settings.quickAccessCommands),
     rememberWindowPlacement:settings.rememberWindowPlacement!==false,
     openInTabs:settings.openInTabs===true,showHomeTab:settings.showHomeTab===true,
     compactDocumentTabs:!captureOptions&&settings.compactDocumentTabs===true,
@@ -1394,11 +1405,23 @@ async function start() {
     customTitleBarAvailable:tabHost.compactAvailable(),
     effectiveFrame:registry.window(registry.context().windowId).frame?.effectiveFrame||'native'
   }));
+  handle('auto-reveal-full-screen-title-bar',value=>{
+   if(typeof value!=='boolean'||captureOptions)throw Error('Invalid full-screen title bar setting');
+   if(quitPending||appClosing||systemExiting)throw Error('Application close is pending');
+   return preferenceWrite(async()=>{
+    if(value===(settings.autoRevealFullScreenTitleBar===true))return value;
+    await preferences.save({...settings,autoRevealFullScreenTitleBar:value});
+    settings.autoRevealFullScreenTitleBar=value;
+    for(const owner of registry.windows()){tabHost.bounds(owner);registry.changed(owner.id);}
+    return value;
+   });
+  });
   handle('window-settings',async value=>{
     if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid window settings');
     const windowKeys=['showQuickAccess','customTitleBar','openInTabs','showHomeTab','rememberWindowPlacement','keepReadyInBackground','hardwareAcceleration','compactDocumentTabs'];
     for(const key of windowKeys)if(key in value&&typeof value[key]!=='boolean')throw Error('Invalid window settings');
-    if(!windowKeys.some(key=>key in value))throw Error('Invalid window settings');
+    const commands='quickAccessCommands' in value?quickAccess.validate(value.quickAccessCommands):undefined;
+    if(commands===undefined&&!windowKeys.some(key=>key in value))throw Error('Invalid window settings');
     if(value.customTitleBar&&settings.customTitleBar!==true&&!tabHost.compactAvailable())throw Error(t('nativeTitleBarUnavailable'));
     for(const key of windowKeys)if(key!=='compactDocumentTabs'&&key in value)settings[key]=value[key];
     if('rememberWindowPlacement' in value){
@@ -1409,12 +1432,16 @@ async function start() {
         if(placement)settings.windowState=placement;
       }
     }
-    if('compactDocumentTabs' in value&&!captureOptions){
+    if(!captureOptions&&('compactDocumentTabs' in value||commands!==undefined)){
+     const next={
+      ...('compactDocumentTabs' in value?{compactDocumentTabs:value.compactDocumentTabs}:{}),
+      ...(commands===undefined?{}:{quickAccessCommands:commands})
+     };
      await preferenceWrite(async()=>{
-      await preferences.save({...settings,compactDocumentTabs:value.compactDocumentTabs});
-      settings.compactDocumentTabs=value.compactDocumentTabs;
+      await preferences.save({...settings,...next});
+      Object.assign(settings,next);
      });
-     for(const owner of registry.windows())tabHost.bounds(owner);
+     if('compactDocumentTabs' in next)for(const owner of registry.windows())tabHost.bounds(owner);
     }else await persist();
     for(const owner of registry.windows())registry.changed(owner.id);if('showQuickAccess' in value)broadcastQuickAccess();if('keepReadyInBackground' in value){refreshResidentTray();if(!value.keepReadyInBackground)disposeWarmEditor();else if(!visibleWindows().length)scheduleWarmEditor();}return true;
   });

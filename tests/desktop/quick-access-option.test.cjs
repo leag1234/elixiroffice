@@ -68,3 +68,61 @@ test('every desktop locale defines the label and the translated ones are not Eng
  assert.equal(translations.en.showQuickAccess,'Show Quick Access Toolbar');
  for(const language of ['fr','de','es','it','pt','pt-pt','nl','pl','ru','ja','zh'])assert.notEqual(translations[language].showQuickAccess,translations.en.showQuickAccess,language);
 });
+
+test('compact toolbar command changes are durable, validated, and independent of its visibility',async()=>{
+ const e=await boot({platform:'linux',overlayAvailable:true});let saved;
+ try{
+  const commands=async()=>Array.from((await e.invoke('window-options')).quickAccessCommands);
+  assert.deepEqual(await commands(),['save','undo','redo']);
+  for(const invalid of ['print',['print','print'],['search'],[null],Array(2)])await assert.rejects(e.invoke('window-settings',{quickAccessCommands:invalid}),/Invalid quick access commands/);
+  assert.deepEqual(await commands(),['save','undo','redo']);
+  await e.invoke('window-settings',{showQuickAccess:false,quickAccessCommands:['print','save-as']});
+  assert.deepEqual(await commands(),['save-as','print']);
+  saved=await disk(e);assert.deepEqual(saved.quickAccessCommands,['save-as','print']);assert.equal(saved.showQuickAccess,false);
+ }finally{await e.cleanup();}
+ const reopened=await boot({platform:'linux',overlayAvailable:true,fontSettings:saved});
+ try{
+  const options=await reopened.invoke('window-options');
+  assert.deepEqual(Array.from(options.quickAccessCommands),['save-as','print']);assert.equal(options.showQuickAccess,false);
+  await reopened.invoke('window-settings',{showQuickAccess:true,quickAccessCommands:[]});
+  assert.deepEqual((await disk(reopened)).quickAccessCommands,[]);
+ }finally{await reopened.cleanup();}
+});
+
+test('a pending or failed quick access write does not publish the tentative buttons',async()=>{
+ const e=await boot({platform:'linux',overlayAvailable:true});
+ try{
+  const hold=e.holdPreferenceWrites();
+  const pending=e.invoke('window-settings',{quickAccessCommands:['print']});
+  const rejected=assert.rejects(pending,/Injected quick access write failure/);
+  while(!hold.calls)await new Promise(setImmediate);
+  assert.deepEqual(Array.from((await e.invoke('window-options')).quickAccessCommands),['save','undo','redo']);
+  hold.reject(Error('Injected quick access write failure'));await rejected;
+  assert.deepEqual(Array.from((await e.invoke('window-options')).quickAccessCommands),['save','undo','redo']);
+ }finally{await e.cleanup();}
+});
+
+test('live compact shell only sends selected and enabled actions to the active document',async()=>{
+ const e=await boot({platform:'linux',overlayAvailable:true,document:true,fontSettings:{customTitleBar:true}});
+ try{
+  const shell=(...args)=>e.invokeFor(e.shell.webContents,'tabs-shell',...args);
+  const snapshot=async()=> (await shell('initial')).state;
+  await e.invoke('desktop-ready');
+  const id=(await snapshot()).activeId,button=name=>({visible:true,enabled:true,label:name});
+  const controls=Object.fromEntries(['save','undo','redo','search','save-as','print'].map(name=>[name,button(name)]));
+  await e.invoke('chrome-state',controls);
+  assert.equal((await snapshot()).quick.print.visible,false);
+  assert.equal(await shell('quick-action',id,'print'),false);
+  await e.invoke('window-settings',{quickAccessCommands:['save-as','print']});
+  const updated=await snapshot();
+  assert.equal(updated.quick.undo.visible,false);assert.equal(updated.quick.search.visible,true);
+  assert.equal(updated.quick['save-as'].visible,true);assert.equal(updated.quick.print.visible,true);
+  assert.equal(await shell('quick-action',id,'undo'),false);
+  await assert.rejects(shell('quick-action',id,'arbitrary'),/Invalid quick action/);
+  assert.equal(await shell('quick-action',id,'save-as'),true);
+  assert(e.sent.some(event=>event[0]==='eo:action'&&event[1]==='quick-save-as'));
+  await e.invoke('chrome-state',{...controls,print:{...button('print'),enabled:false}});
+  assert.equal(await shell('quick-action',id,'print'),false);
+  assert(!e.sent.some(event=>event[0]==='eo:action'&&event[1]==='quick-print'));
+ }finally{await e.cleanup();}
+});

@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('eoTabs',Object.freeze({
  detach:id=>ipcRenderer.invoke('eo:tabs-shell','detach',id),
  moveMenu:id=>ipcRenderer.invoke('eo:tabs-shell','move-menu',id),
  create:()=>ipcRenderer.invoke('eo:tabs-shell','new'),
+ onTitleBarFocus:callback=>{const listener=()=>callback();ipcRenderer.on('eo:focus-title-bar',listener);return ()=>ipcRenderer.removeListener('eo:focus-title-bar',listener);},
  onLimit:callback=>{const listener=()=>callback();ipcRenderer.on('eo:tabs-limit',listener);return ()=>ipcRenderer.removeListener('eo:tabs-limit',listener);},
  onState:callback=>{const listener=(_event,state)=>callback(state);ipcRenderer.on('eo:tabs-state',listener);return ()=>ipcRenderer.removeListener('eo:tabs-state',listener);}
 }));

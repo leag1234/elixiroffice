@@ -7,7 +7,7 @@ const start=source.indexOf('async function showOptions(){'),end=source.indexOf('
 assert(start>=0&&end>start,'Load the complete production Options function');
 
 function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false,customTitleBar=false,customTitleBarAvailable=false,openInTabs=false,showHomeTab=false,defaultSaveFormat='office'}={}){
- const focused=[],boxes=[],windowSaved=[],languageSaved=[],interfaceSaved=[],defaultFormatSaved=[],restarts=[];let release,opened;const opening=new Promise(r=>opened=r);
+ const focused=[],boxes=[],windowSaved=[],revealSaved=[],languageSaved=[],interfaceSaved=[],defaultFormatSaved=[],restarts=[];let release,opened;const opening=new Promise(r=>opened=r);
  const document={documentElement:{lang:'fr'},activeElement:null,createTextNode:text=>({textContent:text}),createElement:tag=>element(tag),querySelector:selector=>selector==='dialog[open]'?boxes.find(b=>b.open)||null:null};
  function element(tag,doc=document){
   let ownText='';const e={tagName:tag.toUpperCase(),ownerDocument:doc,isConnected:true,children:[],listeners:{},parentElement:null,
@@ -29,14 +29,14 @@ function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false
  if(closedInvoker){const old=element('dialog');old.className='desktop-options';old.open=false;invoker=element('button');old.append(invoker);}
  document.activeElement=invoker;
  const context={document,frame:originalFrame,file:originalFile,controller:originalController,main:null,
-  t:x=>x,eoDesktop:{defaultSaveFormat:async()=>defaultSaveFormat,defaultSaveFormatSet:async value=>defaultFormatSaved.push(value),interfaceSize:async()=>({value:100,levels:require('../../desktop/interface-size.cjs').levels}),interfaceSizeSet:async value=>{interfaceSaved.push(require('../../desktop/interface-size.cjs').validate(value));return {value};},languageOptions:async()=>({value:'',active:'en',system:'en',locales:[{language:'en',name:'English'},{language:'de',name:'Deutsch'},{language:'fr',name:'français'}]}),languageSettings:async value=>languageSaved.push(value),restart:async()=>restarts.push(true),releaseOptions:async()=>({enabled:true}),releaseSettings:async()=>{},windowOptions:async()=>({customTitleBar,customTitleBarAvailable,openInTabs,showHomeTab,effectiveFrame:'native'}),windowSettings:async value=>windowSaved.push(value),recoveryOptions:async()=>({enabled:false,seconds:30}),author:()=>pending?new Promise(r=>release=r):Promise.resolve('Public author'),recoverySettings:async()=>{},authorSave:async v=>v},
+  t:x=>x,eoDesktop:{defaultSaveFormat:async()=>defaultSaveFormat,defaultSaveFormatSet:async value=>defaultFormatSaved.push(value),interfaceSize:async()=>({value:100,levels:require('../../desktop/interface-size.cjs').levels}),interfaceSizeSet:async value=>{interfaceSaved.push(require('../../desktop/interface-size.cjs').validate(value));return {value};},languageOptions:async()=>({value:'',active:'en',system:'en',locales:[{language:'en',name:'English'},{language:'de',name:'Deutsch'},{language:'fr',name:'français'}]}),languageSettings:async value=>languageSaved.push(value),restart:async()=>restarts.push(true),releaseOptions:async()=>({enabled:true}),releaseSettings:async()=>{},windowOptions:async()=>({customTitleBar,customTitleBarAvailable,openInTabs,showHomeTab,effectiveFrame:'native'}),windowSettings:async value=>windowSaved.push(value),autoRevealFullScreenTitleBarSet:async value=>revealSaved.push(value),recoveryOptions:async()=>({enabled:false,seconds:30}),author:()=>pending?new Promise(r=>release=r):Promise.resolve('Public author'),recoverySettings:async()=>{},authorSave:async v=>v},
   modal:()=>{const box=element('dialog');box.className='desktop-options';box.open=true;boxes.push(box);document.activeElement=document.body;opened();return box;},
   addFontOptions:async()=>{},modalButton:(box,label,fn)=>{const b=element('button');b.textContent=label;b.action=fn;box.append(b);return b;}
  };
  vm.createContext(context);vm.runInContext(source.slice(start,end)+'\nthis.runOptions=showOptions;',context);
  const open=async()=>{const result=context.runOptions();await opening;return {box:boxes.at(-1),result};};
  const clear=()=>focused.splice(0);const close=box=>{box.close();clear();box.dispatchClose();};
- return {windowSaved,languageSaved,interfaceSaved,defaultFormatSaved,restarts,document,inner,child,target,context,boxes,focused,originalFrame,originalFile,originalController,element,open,clear,close,release:()=>release('Public delayed author')};
+ return {windowSaved,revealSaved,languageSaved,interfaceSaved,defaultFormatSaved,restarts,document,inner,child,target,context,boxes,focused,originalFrame,originalFile,originalController,element,open,clear,close,release:()=>release('Public delayed author')};
 }
 
 test('Options focuses its attached search field before delayed author IPC',async()=>{
@@ -174,4 +174,36 @@ test('Options search matches localized text, keeps edits intact, and clears with
  escape(false);assert.equal(prevented,1,'Escape with no query remains available to close the dialog');
  await nodes.find(n=>n.className==='btn btn-primary').action();
  assert.deepEqual(f.defaultFormatSaved,['opendocument']);
+});
+
+test('Options stages compact Quick Access buttons only on supported desktops',async()=>{
+ const f=fixture({customTitleBarAvailable:true}),{box,result}=await f.open();await result;
+ const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box);
+ const find=id=>nodes.find(node=>node.id===id);
+ assert.equal(find('quick-access-save').checked,true);
+ assert.equal(find('quick-access-print').checked,false);
+ find('quick-access-undo').checked=false;find('quick-access-save-as').checked=true;find('quick-access-print').checked=true;
+ assert.deepEqual(f.windowSaved,[]);
+ await nodes.find(n=>n.className==='btn btn-primary').action();
+ assert.deepEqual(Array.from(f.windowSaved[0].quickAccessCommands),['save','redo','save-as','print']);
+ const unsupported=fixture(),opened=await unsupported.open();await opened.result;
+ const controls=all(opened.box);
+ assert.equal(controls.some(n=>n.id==='quick-access-print'),false);
+ await controls.find(n=>n.className==='btn btn-primary').action();
+ assert.equal(Object.hasOwn(unsupported.windowSaved[0],'quickAccessCommands'),false);
+});
+
+test('Options stages the fullscreen reveal separately and requires a supported custom frame',async()=>{
+ for(const customTitleBarAvailable of [false,true]){
+  const f=fixture({customTitleBar:false,customTitleBarAvailable}),{box,result}=await f.open();await result;
+  const controls=node=>[node,...node.children.flatMap(child=>child.children?controls(child):[])];
+  const all=controls(box),custom=all.find(item=>item.id==='custom-title-bar'),reveal=all.find(item=>item.id==='auto-reveal-full-screen-title-bar');
+  const save=all.find(item=>item.tagName==='BUTTON'&&item.textContent==='save');
+  assert.equal(reveal.checked,false);assert.equal(reveal.disabled,true);
+  custom.checked=true;for(const onChange of custom.listeners.change||[])onChange();
+  assert.equal(reveal.disabled,!customTitleBarAvailable);
+  if(!customTitleBarAvailable)continue;
+  reveal.checked=true;assert.deepEqual(f.revealSaved,[]);
+  await save.action();assert.deepEqual(f.revealSaved,[true]);
+ }
 });

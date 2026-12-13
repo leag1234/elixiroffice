@@ -13,7 +13,7 @@ const conversionUrl='/sdkjs/common/wasm-convert/worker.js';
 
 function setup(){
  const workers=[],failures=[];
- let state,ready,readRuntime=0,handoff,paint,activeFrame,currentWorker;
+ let state,ready,readRuntime=0,handoff,paint,activeFrame,loadedFrame,loadedKind,currentWorker;
  const window={};
  const buttonState={};
  class Worker{
@@ -21,12 +21,14 @@ function setup(){
   postMessage(message){this.messages.push(message);}
   terminate(){this.terminated++;}
  }
- function makeFrame(){
+ function makeFrame(kind){
   const frame={Worker,URL,location:{href:'https://example.invalid/editor/'},
    EOWasmConvert:{formats:{},convert(){}},
    Common:{ElixirLocal:{prepare(){}}},
   };
   const main={api:{},loadDocument(){
+   loadedFrame=frame;loadedKind=kind;
+   if(kind==='pdf')throw Error('Fixture reached PDF loading without conversion');
    const candidate=new frame.Worker(conversionUrl);
    currentWorker=candidate;
    // Stand in for the conversion client that disposes its consumed worker.
@@ -51,7 +53,7 @@ function setup(){
    warmReady:async()=>{ready=window.EOWarmEditor;handoff?.();},author:async()=>'',
   },
   DocsAPI:{DocEditor:class{
-   constructor(_,opts){activeFrame=makeFrame();queueMicrotask(()=>opts.events.onAppReady());}
+   constructor(_,opts){activeFrame=makeFrame(opts.documentType);queueMicrotask(()=>opts.events.onAppReady());}
    destroyEditor(){activeFrame=null;}
   }},
   EOOperationFeedback:{mount:()=>feedback,paint:()=>paint?.(),isolate:x=>x},
@@ -60,7 +62,7 @@ function setup(){
  };
  ctx=vm.createContext(context);
  state=vm.runInContext(renderer+'\n;({warmEditor,open,cancel:()=>abort.abort()})',ctx);
- return {state,workers,failures,readRuntime:()=>readRuntime,ready:()=>ready,
+ return {state,workers,failures,readRuntime:()=>readRuntime,ready:()=>ready,Worker,loadedFrame:()=>loadedFrame,loadedKind:()=>loadedKind,
   onReady:fn=>{handoff=fn;},onPaint:fn=>{paint=fn;},currentWorker:()=>currentWorker};
 }
 const input=(format='docx',location=runtime)=>({format,runtime:location,token:'fixture',name:'Fixture.'+format});
@@ -100,11 +102,25 @@ test('an early cancelled open frees the idle worker without starting another',as
  assert.equal(e.failures[0]?.name,'AbortError');
 });
 
-test('an incompatible document type does not inherit a word editor worker',async()=>{
+test('a spreadsheet replaces the warm Word frame but uses its precompiled runtime',async()=>{
+ const e=setup();
+ assert.equal(await e.state.warmEditor(),true);
+ const wordFrame=e.ready().frame;
+ assert.equal(wordFrame.Worker, e.Worker, 'idle Word frame cannot consume the preparation worker');
+ await e.state.open(input('ods'));
+ assert.equal(e.workers.length,1);
+ assert.equal(e.currentWorker(),e.workers[0]);
+ assert.equal(e.loadedKind(),'cell');
+ assert.notEqual(e.loadedFrame(),wordFrame);
+ assert.equal(e.workers[0].terminated,1);
+});
+
+test('opening a PDF discards the unused conversion preparation',async()=>{
  const e=setup();
  await e.state.warmEditor();
- await e.state.open(input('xlsx'));
- assert.equal(e.workers.length,2);
+ await e.state.open(input('pdf'));
+ assert.equal(e.loadedKind(),'pdf');
+ assert.equal(e.workers.length,1);
  assert.equal(e.workers[0].terminated,1);
- assert.equal(e.currentWorker(),e.workers[1]);
+ assert.equal(e.currentWorker(),undefined);
 });

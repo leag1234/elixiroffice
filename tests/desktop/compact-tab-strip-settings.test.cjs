@@ -11,13 +11,13 @@ function setup({initial={},save=async()=>{},capture=false}={}){
  const start=source.indexOf("  handle('window-options',"),end=source.indexOf("  handle('recovery-options',",start);
  vm.runInNewContext(source.slice(start,end),{
   handle:(name,callback)=>handlers.set(name,callback),
-  settings,captureOptions,graphicsState:{disabled:false},
+  settings,captureOptions,quickAccess:require('../../desktop/quick-access.cjs'),quitPending:false,appClosing:false,systemExiting:false,graphicsState:{disabled:false},
   tabHost:{compactAvailable:()=>false,bounds(owner){calls.push(['layout',owner.id,settings.compactDocumentTabs]);}},
   registry:{context:()=>({windowId:'first'}),window:()=>({frame:{effectiveFrame:'native'}}),windows:()=>windows,changed(id){calls.push(['publish',id,settings.compactDocumentTabs]);}},
   preferences:{save},preferenceWrite:callback=>Promise.resolve().then(callback),
   persist:()=>save({...settings})
  });
- return {options:handlers.get('window-options'),set:handlers.get('window-settings'),calls};
+ return {options:handlers.get('window-options'),set:handlers.get('window-settings'),reveal:handlers.get('auto-reveal-full-screen-title-bar'),calls};
 }
 test('density is an ordinary Window option, independent of custom title bar support',async()=>{
  const saved=[],e=setup({save:async value=>saved.push(value)});
@@ -56,4 +56,21 @@ test('drop hit-testing uses the currently scaled strip and does not accept fulls
  assert.equal(context.inTabStrip(owner,{x:20,y:75}),false);
  owner.window.isFullScreen=()=>true;
  assert.equal(context.inTabStrip(owner,{x:20,y:30}),false);
+});
+
+test('fullscreen title reveal applies only after persistence and is unavailable in capture mode',async()=>{
+ const saved=[],e=setup({save:async value=>saved.push(value)});
+ assert.equal(e.options().autoRevealFullScreenTitleBar,false);
+ for(const value of ['true',1,null])assert.throws(()=>e.reveal(value),/Invalid full-screen title bar setting/);
+ await e.reveal(true);
+ assert.equal(saved[0].autoRevealFullScreenTitleBar,true);
+ assert.equal(e.options().autoRevealFullScreenTitleBar,true);
+ assert.deepEqual(e.calls.map(entry=>entry.slice(0,2)),[['layout','first'],['publish','first'],['layout','second'],['publish','second']]);
+ const reopened=setup({initial:saved[0],save:()=>Promise.reject(Error('disk unavailable'))});
+ await assert.rejects(reopened.reveal(false),/disk unavailable/);
+ assert.equal(reopened.options().autoRevealFullScreenTitleBar,true);
+ assert.deepEqual(reopened.calls,[]);
+ const capture=setup({capture:true,initial:saved[0]});
+ assert.equal(capture.options().autoRevealFullScreenTitleBar,false);
+ assert.throws(()=>capture.reveal(true),/Invalid full-screen title bar setting/);
 });

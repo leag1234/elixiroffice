@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
-window.EOCompactChrome=Object.freeze({create({win,main,bridge,isBusy=()=>false}){
+window.EOCompactChrome=Object.freeze({create({win,main,bridge,isBusy=()=>false,extraActions={}}){
  const app=main.getApplication(),viewport=app.getController('Viewport'),header=viewport?.header||viewport?.getView?.('Common.Views.Header');
  const bar=app.getController('ElixirChrome')?.titleBar,doc=win.document,title=doc.getElementById('app-title'),layout=viewport?.viewport?.vlayout;
  let compact=false,disposed=false,last='',saved,observer,searchFrame,quickAccess=true;
@@ -11,6 +11,10 @@ window.EOCompactChrome=Object.freeze({create({win,main,bridge,isBusy=()=>false})
    if(bar)return {visible:!!bar.$input?.[0],enabled:!!bar.$input?.[0]&&!isBusy(),label:clean(bar.$input?.[0]?.placeholder||bar.txtSearch||'Search')};
    const button=header?.btnSearch,element=node(button),visible=!!element&&element.nodeType===1&&!element.classList.contains('hidden')&&win.getComputedStyle(element).display!=='none';
    return {visible,enabled:visible&&!button.isDisabled()&&!isBusy(),label:clean(button?.hint||header?.tipSearch||'Search')};
+  }
+  if(name==='save-as'||name==='print'){
+   const action=Object.hasOwn(extraActions,name)?extraActions[name]:undefined,visible=quickAccess&&typeof action?.run==='function';
+   return {visible,enabled:visible&&!isBusy(),label:clean(action?.label||'')};
   }
   const button=header?.[{save:'btnSave',undo:'btnUndo',redo:'btnRedo'}[name]],element=node(button);
   const visible=quickAccess&&!!element&&element.nodeType===1&&!element.classList.contains('hidden')&&win.getComputedStyle(element).display!=='none';
@@ -26,7 +30,7 @@ window.EOCompactChrome=Object.freeze({create({win,main,bridge,isBusy=()=>false})
  }
  function publish(){
   if(disposed)return;attachSearch();
-  const state=Object.fromEntries(['save','undo','redo','search'].map(name=>[name,control(name)])),key=JSON.stringify(state);
+  const state=Object.fromEntries(['save','undo','redo','search','save-as','print'].map(name=>[name,control(name)])),key=JSON.stringify(state);
   if(key===last)return;last=key;void bridge.chromeState(state).catch(()=>{last=''});
  }
  function setQuickAccess(value){quickAccess=value!==false;publish();}
@@ -62,7 +66,7 @@ window.EOCompactChrome=Object.freeze({create({win,main,bridge,isBusy=()=>false})
  return Object.freeze({
   configure,setQuickAccess,refresh:publish,
   perform(name){
-   if(disposed||!compact||!['save','undo','redo','search'].includes(name))return false;
+   if(disposed||!compact||!['save','undo','redo','search','save-as','print'].includes(name))return false;
    attachSearch();const state=control(name);if(!state.visible||!state.enabled)return false;
    if(name==='search'){
     // Moving focus between native WebContents lets the SDK focus its canvas.
@@ -73,6 +77,7 @@ window.EOCompactChrome=Object.freeze({create({win,main,bridge,isBusy=()=>false})
      if(bar?.focusSearch)bar.focusSearch();else (header.btnSearch.cmpEl?.[0]||node(header.btnSearch)?.querySelector('button')||node(header.btnSearch))?.click();
     })});
    }
+   else if(name==='save-as'||name==='print')void extraActions[name].run();
    else header.fireEvent(name,header);
    return true;
   },

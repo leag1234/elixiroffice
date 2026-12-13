@@ -30,6 +30,10 @@ button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
 
 /* The native Window Controls Overlay paints its window buttons; only this safe area is interactive. */
 .compact #tab-bar{height:36px;position:fixed;top:0;left:env(titlebar-area-x,0px);width:env(titlebar-area-width,calc(100vw - 144px));padding:3px 8px;gap:6px;app-region:drag}
+/* A full-screen reveal is app chrome only; no native caption controls overlap it. */
+.compact-full-screen #tab-bar{left:0;width:100%;app-region:no-drag}
+.compact-full-screen #drag-space,.compact-full-screen #single-title{app-region:no-drag}
+.compact-full-screen #tab-bar:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
 .compact button,.compact #tabs{app-region:no-drag}
 .compact #tabs{flex:1}.compact .document-tab{max-width:230px;min-width:90px;border-radius:6px;border-color:transparent}.compact .document-tab.selected{border-color:var(--tab-border)}
 #quick-access{display:flex;gap:2px;align-items:center;flex:none}#quick-access button{width:28px;height:28px;padding:4px}#quick-access svg{width:20px;height:20px;fill:currentColor}
