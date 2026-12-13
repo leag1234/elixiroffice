@@ -28,7 +28,7 @@ test('New PDF form enters the real main draft flow and uses the standard PDF des
  try{
   assert.equal((await e.invoke('locale')).strings.blankPdfForm,strings.blankPdfForm);
   const draft=await e.invoke('new','pdf');
-  assert.equal(draft.newPdfForm,true);assert.equal(draft.format,'pdf');assert.equal(path.extname(draft.name),'.pdf');
+  assert.equal(draft.newPdfForm,true);assert.equal(draft.blankStart,true);assert.equal(draft.format,'pdf');assert.equal(path.extname(draft.name),'.pdf');
   assert.deepEqual(Buffer.from(draft.bytes),blank());
   assert.equal((await e.invoke('save-as-info',draft.token)).defaultFormat,'pdf');
   const dest=path.join(e.directory,'Public synthetic draft.pdf');
@@ -38,6 +38,6 @@ test('New PDF form enters the real main draft flow and uses the standard PDF des
   assert.deepEqual(Array.from(e.saveDialogs.at(-1).filters[0].extensions),['pdf']);
   await e.invoke('return-home');
   const reopened=await e.invoke('drop',dest);
-  assert.equal(reopened.format,'pdf');assert.equal(reopened.newPdfForm,undefined);
+  assert.equal(reopened.format,'pdf');assert.equal(reopened.newPdfForm,undefined);assert.equal(reopened.blankStart,undefined);
  }finally{await e.cleanup();}
 });

@@ -124,3 +124,15 @@ test('opening a PDF discards the unused conversion preparation',async()=>{
  assert.equal(e.workers[0].terminated,1);
  assert.equal(e.currentWorker(),undefined);
 });
+
+test('a known blank document does not wait for the progress overlay to paint',async()=>{
+ const e=setup();let paints=0;
+ e.onPaint(()=>{paints++});
+ await e.state.open({...input(),blankStart:true});
+ assert.equal(paints,0);
+ assert.equal(e.loadedKind(),'word');
+ assert.equal(e.workers.length,1);
+ const existing=setup();existing.onPaint(()=>{paints++});
+ await existing.state.open(input());
+ assert.equal(paints,1,'opening a nonblank file keeps responsive progress feedback');
+});

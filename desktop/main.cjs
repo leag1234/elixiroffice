@@ -488,11 +488,11 @@ async function newBlank(format){
   if(format==='pdf'&&!captureOptions){
    const current={token:crypto.randomUUID(),name:t('untitled')+'.pdf',format,target:null};
    clearDestination();documentState().current=current;documentState().dirty=false;title();
-   return {token:current.token,name:current.name,format,bytes:new Uint8Array(blankPdfForm.blank()),newPdfForm:true};
+   return {token:current.token,name:current.name,format,bytes:new Uint8Array(blankPdfForm.blank()),newPdfForm:true,blankStart:true};
   }
   defaultSaveFormat.forNewDocument(format,'office');
   const bytes=await fs.readFile(format==='docx'?path.join(assets,'desktop-home/blanks',documentLanguage()+'.docx'):path.join(assets,'templates','new.'+format));
-  return newFromBuiltIn(format,bytes,t('untitled'));
+  return {...newFromBuiltIn(format,bytes,t('untitled')),blankStart:true};
  });
 }
 async function openFile(filename,{reuse=true}={}){

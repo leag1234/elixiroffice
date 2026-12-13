@@ -262,7 +262,8 @@ async function open(selected) {
     }
     file=selected;feedback?.dispose();lastOperation=null;feedback=EOOperationFeedback.mount(document,document.body,info.strings,{diagnostics:()=>eoDesktop.copySaveDiagnostics(),open:id=>run(()=>eoDesktop.savedOpen(id)),show:id=>eoDesktop.savedShow(id),error:operationEvent,cancel:id=>{if(lastOperation?.id===id&&EOOperationFeedback.canCancel(lastOperation))abort?.abort();}});feedback.reset(file.token);
     const openingTracker=Common.ElixirLocalOperation.create(operationEvent,file.token,'desktop-open');openingOperation=openingTracker.begin('open',{name:file.name});
-    await EOOperationFeedback.paint(window);
+    // Known blank seeds open immediately; ordinary documents still paint the opening feedback first.
+    if(!file.blankStart)await EOOperationFeedback.paint(window);
     const timings={selected:performance.now()};
     // Compile for this opening while the editor UI loads; never reuse a document FS.
     if(abort.signal.aborted)throw Object.assign(Error('Opening cancelled'),{name:'AbortError',code:'cancelled'});
@@ -385,7 +386,7 @@ async function open(selected) {
 }
 window.addEventListener('eo:backstage-visibility',event=>feedback?.obscure(event.detail));
 window.addEventListener('eo:saved-open',event=>run(()=>eoDesktop.savedOpen(event.detail)));
-function operationEvent(event){if(event.scope!==file?.token||lastOperation&&event.phase!=='preparing'&&event.id!==lastOperation.id)return;if(event.phase==='error')event={...event,reason:EODesktopErrors.message(event.reason,info?.strings)};lastOperation=event;if(['ready','warning','complete','error','cancelled'].includes(event.phase)&&statusOperation===event.id)status('');if(event.phase==='error')fail(event,!['open','print'].includes(event.kind));feedback?.update(event);backstage?.operation?.(event);window.dispatchEvent(new CustomEvent('eo:local-operation',{detail:event}));}
+function operationEvent(event){if(event.scope!==file?.token||lastOperation&&event.phase!=='preparing'&&event.id!==lastOperation.id)return;if(file.blankStart&&event.kind==='open'&&('completed' in event||'total' in event)){event={...event};delete event.completed;delete event.total;}if(event.phase==='error')event={...event,reason:EODesktopErrors.message(event.reason,info?.strings)};lastOperation=event;if(['ready','warning','complete','error','cancelled'].includes(event.phase)&&statusOperation===event.id)status('');if(event.phase==='error')fail(event,!['open','print'].includes(event.kind));feedback?.update(event);backstage?.operation?.(event);window.dispatchEvent(new CustomEvent('eo:local-operation',{detail:event}));}
 function outputOutcome(saved,print=false){
  if(!saved)return {kind:'cancelled'};
  if(print){if(saved.printed)return {kind:'print-started'};if(saved.reason&&!['cancelled','canceled','Print job cancelled','Print job canceled'].includes(saved.reason))throw Error(saved.reason);return {kind:'cancelled'};}

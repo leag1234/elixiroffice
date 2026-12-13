@@ -27,6 +27,7 @@ test('real main persists the chosen default and starts new blanks and built-in t
   const original=await e.invoke('new','docx');
   assert.equal(original.sourceFormat,undefined);
   assert.equal(original.format,'docx');
+  assert.equal(original.blankStart,true);
   assert.equal(await e.invoke('default-save-format-set','opendocument'),'opendocument');
   assert.equal((await e.invoke('save-as-info',original.token)).defaultFormat,'docx','an existing editor keeps its format');
   const existingDest=path.join(e.directory,'keep-office.docx');
@@ -37,7 +38,7 @@ test('real main persists the chosen default and starts new blanks and built-in t
   await e.invoke('return-home');
   for(const [source,destination] of pairs){
    const selection=await e.invoke('new',source);
-   assert.equal(selection.sourceFormat,source);assert.equal(selection.format,destination);
+   assert.equal(selection.sourceFormat,source);assert.equal(selection.format,destination);assert.equal(selection.blankStart,true);
    assert.equal(path.extname(selection.name),'.'+destination);
    const options=await e.invoke('save-as-info',selection.token);
    assert.equal(options.defaultFormat,destination);assert.equal(options.formats[0].value,destination);
@@ -45,7 +46,7 @@ test('real main persists the chosen default and starts new blanks and built-in t
    await e.invoke('return-home');
   }
   const data=await e.invoke('home'),template=await e.invoke('template',data.templates[0].id);
-  assert.equal(template.format,'odt');assert.equal(template.sourceFormat,'docx');
+  assert.equal(template.format,'odt');assert.equal(template.sourceFormat,'docx');assert.equal(template.blankStart,undefined);
   await e.invoke('return-home');
   const stored=JSON.parse(await fsp.readFile(path.join(e.directory,'desktop-settings.json'),'utf8'));
   assert.equal(stored.defaultSaveFormat,'opendocument');
@@ -53,7 +54,7 @@ test('real main persists the chosen default and starts new blanks and built-in t
   try{
    assert.equal(await restarted.invoke('default-save-format'),'opendocument');
    const reopened=await restarted.invoke('drop',existingDest);
-   assert.equal(reopened.format,'docx');await restarted.invoke('return-home');
+   assert.equal(reopened.format,'docx');assert.equal(reopened.blankStart,undefined);await restarted.invoke('return-home');
    const personal=path.join(restarted.directory,'Public template.dotx');await fsp.writeFile(personal,word());
    restarted.openResponses.push({canceled:false,filePaths:[personal]});
    const [entry]=await restarted.invoke('personal-template-import');
