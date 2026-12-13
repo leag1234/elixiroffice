@@ -1101,7 +1101,15 @@ async function start() {
   });
   handle('recent',id=>operation(async()=>{if(captureOptions)throw Error('Capture mode uses generated documents only');const file=settings.recents.find(item=>item.id===id);if(!file)throw Error('Unknown recent file');return openFile(file.target)}));
   handle('new',format=>operation(()=>newBlank(format)));
-  handle('state',(token,modified)=>{if(!documentState().current||token!==documentState().current.token)return false;documentState().dirty=modified===true;title();return true});
+  handle('state',(token,modified)=>{
+   const document=registry.context(),state=document.state;
+   if(!state.current||token!==state.current.token)return false;
+   const dirty=modified===true;
+   state.dirty=dirty;
+   // Close checks can update internal state without publishing a tab change.
+   if(document.dirty!==dirty)title();
+   return true;
+  });
   handle('rename',(token,name)=>operation(async()=>{
     active(token);if(captureOptions)throw Error('Rename is unavailable in capture mode');
     if(documentState().current.readOnly)throw Error(t('readOnlySave'));
