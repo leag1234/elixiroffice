@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {dictionaryPath,dictionaryWords,suggestions,caret,same}=require('../../desktop/word-completion.js');
+const {dictionaryPath,dictionaryWords,suggestions,automaticAction,caret,same}=require('../../desktop/word-completion.js');
 const delimiter='/example/local-assets/dictionaries/';
 test('dictionary paths are bundled and allowlisted, never based on typed words',()=>{
  assert.equal(dictionaryPath('es'),delimiter+'es_ES/es_ES.dic');
@@ -15,6 +15,16 @@ test('Hunspell stems produce bounded exact-prefix suggestions and preserve typin
  assert.deepEqual(suggestions(words,'COMPLE','en'),['COMPLETE','COMPLETION']);
  assert.deepEqual(suggestions(words,'comp','en').length,6);
  for(const invalid of ['col','coMple','comple ','com.ple','../../comple','complete'])assert.deepEqual(suggestions(words,invalid,'en'),[]);
+});
+test('automatic shortcuts preserve plain Enter, Tab, arrows, IME and modifier combinations',()=>{
+ const key=(key,overrides={})=>({key,...overrides});
+ assert.equal(automaticAction(key('Enter',{altKey:true})),'accept');
+ assert.equal(automaticAction(key('Escape')),'dismiss');
+ for(const event of [key('Enter'),key('Tab'),key('ArrowLeft'),key('Escape',{altKey:true}),key('Escape',{isComposing:true}),
+  key('Enter',{altKey:true,repeat:true}),key('Enter',{altKey:true,keyCode:229}),key('Enter',{altKey:true,shiftKey:true}),
+  key('Enter',{altKey:true,metaKey:true}),key('Enter',{altKey:true,ctrlKey:true}),key('Enter',{altKey:true,getModifierState:()=>true})]){
+  assert.equal(automaticAction(event),null);
+ }
 });
 test('a matching prefix cannot be applied to a changed selection, caret, paragraph or document',()=>{
  let before='comple',after='',selected=false,composing=false,body=1,index=5;

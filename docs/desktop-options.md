@@ -472,3 +472,17 @@ broad PDF fidelity, crash/concurrent-writer recovery, installer/signing and
 platform security qualification remain unverified. Source/runtime identities,
 raw results and limitations are retained in the prototype and D3 work folder.
 The owner decides on integration after W3; D stops here for review.
+
+### Writer word completion
+
+In an editable Writer document, choose **Aa+** on the status bar to look up
+words that start with at least four letters already typed. To see a suggestion
+while typing, check **Suggest words as I type (this document)** in the same
+dialog. This is off by default, and the choice only lasts while that document
+is open. **Alt+Enter** accepts the visible suggestion, **Esc** dismisses it, and
+regular **Enter**, **Tab**, and the arrow keys keep their usual behavior.
+Continue typing to ignore any suggestion.
+
+Completion uses the bundled spelling dictionary for supported interface
+languages. It matches the exact prefix and never sends typed text to a service.
+It does not use the current document's vocabulary or the personal dictionary.
