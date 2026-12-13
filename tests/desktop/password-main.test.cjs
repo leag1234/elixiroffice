@@ -73,6 +73,6 @@ test('verified post-replacement disk error acknowledges the new bytes with a dur
  try{
   fsp.open=async(filename,...args)=>{const handle=await original(filename,...args);if(filename===env.directory)handle.sync=async()=>{throw Error('Injected directory durability failure')};return handle;};
   const result=await env.invoke('save',env.selected.token,new Uint8Array(Buffer.from('PKreplacement-public-document')),false,{protected:false,remove:false});
-  assert.equal(result.durabilityUnconfirmed,true);assert.match(result.backupName,/^test\.docx\.eo-[a-f0-9-]+\.bak$/);assert(!result.backupName.includes(path.sep));assert.equal(await fsp.readFile(path.join(env.directory,'test.docx'),'utf8'),'PKreplacement-public-document');
+  assert.equal(result.durabilityUnconfirmed,true);assert.match(result.backupName,process.platform==='win32'?/^\.eo-[a-f0-9]{32}\.bak$/:/^test\.docx\.eo-[a-f0-9-]+\.bak$/);assert(!result.backupName.includes(path.sep));assert.equal(await fsp.readFile(path.join(env.directory,'test.docx'),'utf8'),'PKreplacement-public-document');
  }finally{fsp.open=original;await env.cleanup();}
 });

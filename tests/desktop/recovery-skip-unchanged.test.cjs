@@ -64,3 +64,34 @@ test('the undo history decides whether a document changed since the last recover
  assert.equal(recoveryUnchanged(last,'t',1,historyMark(win),11*60*1000),false,'refreshed after 10 minutes');
  assert.equal(recoveryUnchanged(last,'t',1,historyMark({}),1000),false,'no history: never skipped by history');
 });
+
+test('a large snapshot never passes more than one MiB to Web Crypto',async()=>{
+ const source=fs.readFileSync(process.env.EO_RECOVERY_RENDERER_TEST_SOURCE||path.join(__dirname,'../../desktop/renderer.js'),'utf8');
+ const match=source.match(/async function recoveryDigest\(snap\)\{[\s\S]*?\n\}/);
+ const counts=[];
+ const crypto={subtle:{digest(algorithm,bytes){counts.push(bytes.byteLength);return globalThis.crypto.subtle.digest(algorithm,bytes)}}};
+ const context={crypto,TextEncoder,Uint8Array,ArrayBuffer,DataView};
+ const digest=vm.runInNewContext(match[0]+';recoveryDigest',context);
+ const bytes=new Uint8Array(3*1024*1024+4);bytes[0]=1;
+ const first=await digest(snap({bytes}));bytes[bytes.length-1]=1;
+ assert.notEqual(await digest(snap({bytes})),first);
+ assert.ok(counts.length>4&&counts.every(size=>size<=1024*1024),JSON.stringify(counts));
+});
+
+test('equal periodic recheck does not snapshot or convert again on the next recovery tick',async()=>{
+ const source=fs.readFileSync(process.env.EO_RECOVERY_RENDERER_TEST_SOURCE||path.join(__dirname,'../../desktop/renderer.js'),'utf8');
+ const start=source.indexOf('let lastRecovery=null;'),end=source.indexOf('function scheduleRecovery()');
+ let now=0,snapshots=0,conversions=0,saves=0,errors=0;
+ const context={
+  file:{format:'docx',token:'fixture',recoveryVersion:1},controller:{isModified:()=>true,snapshot:async()=>{snapshots++;return snap()}},
+  frame:{AscCommon:{History:{Points:[{}],Index:0}},EOWasmConvert:{convert:async()=>{conversions++;return new Uint8Array([80,75])}}},
+  opening:false,operationBusy:false,choosingSaveAs:false,recoveryBusy:false,closeCheck:false,info:{capture:false},recoveryNotified:false,
+  eoDesktop:{recoverySave:async()=>{saves++},recoveryFailure:async()=>{errors++}},
+  Date:{now:()=>now},crypto:globalThis.crypto,TextEncoder,Uint8Array,ArrayBuffer,DataView,
+ };
+ const copy=vm.runInNewContext(source.slice(start,end)+';recoveryCopy',context);
+ await copy();
+ now=11*60*1000;await copy();
+ now+=30000;await copy();
+ assert.deepEqual({snapshots,conversions,saves,errors},{snapshots:2,conversions:1,saves:1,errors:0});
+});

@@ -11,6 +11,22 @@ const writes=require('./write-scope.cjs')();
 const {validatePath,saveFailure}=require('./file-policy.cjs');
 const deferredBackups=new Map();
 let diagnostic=()=>{};
+const documentPath=filename=>validatePath(filename,process.platform);
+const windowsBackupLeaf=/^\.eo-[0-9a-f]{32}\.bak$/;
+const backupLeaf=/^\.eo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.bak$/;
+function saveSibling(target,suffix){
+  // The selected Windows path has already passed its policy check. Internal
+  // siblings don't repeat its filename or inherit its user-facing path limit.
+  if(process.platform==='win32')return path.join(path.dirname(target),'.eo-'+crypto.randomBytes(16).toString('hex')+'.'+suffix);
+  const prefix=(suffix==='tmp'?'.':'')+path.basename(target);
+  return documentPath(path.join(path.dirname(target),prefix+'.eo-'+crypto.randomUUID()+'.'+suffix));
+}
+function isSaveBackup(filename,target){
+  if(!target||path.dirname(filename)!==path.dirname(target))return false;
+  const leaf=path.basename(filename);
+  return process.platform==='win32'?windowsBackupLeaf.test(leaf):
+    leaf.startsWith(path.basename(target))&&backupLeaf.test(leaf.slice(path.basename(target).length));
+}
 const modeUnsupported=error=>process.platform!=='win32'&&['EPERM','ENOTSUP','EOPNOTSUPP','ENOSYS'].includes(error?.code);
 function report(step,error,retries=0,outcome='failure'){
   try{diagnostic({step,code:error?.code,retries,outcome});}catch{}
@@ -19,7 +35,7 @@ async function cleanupBackups(run=(_step,work)=>work(),fresh){
   for(const [filename,selected] of deferredBackups){
     if(fresh&&filename!==fresh)continue;
     try{
-      if(!selected.target||path.dirname(filename)!==path.dirname(selected.target)||!filename.startsWith(selected.target+'.eo-')||!/^.+\.eo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.bak$/.test(filename)){deferredBackups.delete(filename);continue;}
+      if(!isSaveBackup(filename,selected.target)){deferredBackups.delete(filename);continue;}
       let actual;
       if(filename===fresh){
         // This copy was hashed before replacement; unchanged metadata binds that
@@ -27,7 +43,7 @@ async function cleanupBackups(run=(_step,work)=>work(),fresh){
         const stat=await run('cleanup-backup-check',()=>fs.lstat(filename),true);
         if(!stat.isFile()||stat.isSymbolicLink()){deferredBackups.delete(filename);continue;}
         actual={inode:stat.ino,device:stat.dev,size:stat.size,mtimeMs:stat.mtimeMs,ctimeMs:stat.ctimeMs,hash:selected.hash};
-      }else actual=await run('cleanup-backup-check',()=>fingerprint(filename),true);
+      }else actual=await run('cleanup-backup-check',()=>fingerprintPath(filename),true);
       if(actual.inode!==selected.inode||actual.device!==selected.device||actual.hash!==selected.hash||actual.size!==selected.size||actual.mtimeMs!==selected.mtimeMs||actual.ctimeMs!==selected.ctimeMs){deferredBackups.delete(filename);continue;}
       await run('backup-cleanup',()=>fs.unlink(filename),true);deferredBackups.delete(filename);
       report('backup-cleanup',null,0,'success');
@@ -50,7 +66,7 @@ async function realDirectory(directory) {
   return resolved;
 }
 async function read(filename,options={}) {
-  const target = validatePath(path.resolve(filename));
+  const target = documentPath(path.resolve(filename));
   if (!formats.includes(extension(target))) throw Error('Unsupported document format');
   const maxBytes=options.maxBytes===undefined?512*1024*1024:options.maxBytes;
   if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>512*1024*1024)throw Error('Invalid document read limit');
@@ -93,7 +109,7 @@ async function atomic(target,bytes,expected,options={},access) {
 async function atomicWrite(target, bytes, expected,options,access) {
   const privateFile=access==='private';
   retryWindow.check(options);
-  target = validatePath(path.resolve(target));
+  target = documentPath(path.resolve(target));
   if (!(bytes instanceof Uint8Array) || bytes.length > 512 * 1024 * 1024) throw Error('Invalid output size');
   // All existing-file operations share one transient-error deadline.
   const retry=retryWindow(process.platform,retryWindow.saveBudget(process.env),options);
@@ -105,7 +121,7 @@ async function atomicWrite(target, bytes, expected,options,access) {
   // Old deferred work gets one attempt, never this save's retry budget.
   await cleanupBackups();
   const parent = await run('parent-check',()=>realDirectory(path.dirname(target)));
-  target=validatePath(path.join(parent,path.basename(target)));
+  target=documentPath(path.join(parent,path.basename(target)));
   let original;
   try {
     const stat = await run('target-stat',()=>fs.lstat(target));
@@ -113,15 +129,14 @@ async function atomicWrite(target, bytes, expected,options,access) {
     original = await run('target-fingerprint',()=>fingerprint(target));
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
   if (expected && (expected.absent ? !!original : !original || original.hash !== expected.hash || original.inode !== expected.inode || expected.device !== undefined && original.device !== expected.device)) throw Error('The original changed on disk. Use Save As to preserve both versions.');
-  let backup = original ? target + '.eo-' + crypto.randomUUID() + '.bak' : null;
-  if(backup)validatePath(backup);
+  let backup = original ? saveSibling(target,'bak') : null;
   const temporaries=[],staleBackups=[],outputHash=hash(bytes);
   let temporary,handle,backed=false,replaced=false,retained,staged;
   const unchanged=(actual,selected)=>actual.hash===selected.hash&&actual.inode===selected.inode&&actual.device===selected.device;
   try {
     handle = await run('temporary-open',async()=>{
       // A refused exclusive open may leave a quarantined file: use a fresh name.
-      temporary=validatePath(path.join(parent,'.'+path.basename(target)+'.eo-'+crypto.randomUUID()+'.tmp'));
+      temporary=saveSibling(target,'tmp');
       temporaries.push(temporary);
       // A new document gets the OS default permissions (0o666 minus the user umask), like Microsoft Office; an existing file keeps its own mode.
       return fs.open(temporary,'wx',(original?original.mode&0o777:privateFile?0o600:0o666));
@@ -149,12 +164,11 @@ async function atomicWrite(target, bytes, expected,options,access) {
         try {
           await run('backup-copy-fallback',async()=>{
             // Remove a partial backup only when the name is this save's own random one.
-            if (/^.+\.eo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.bak$/.test(backup))
+            if(isSaveBackup(backup,target))
               await fs.unlink(backup).catch(unlinkError=>{if(unlinkError.code!=='ENOENT')throw unlinkError;});
             // GVfs mounts can still expose the removed name to an exclusive create
             // (EEXIST), so the fallback copy must use a fresh random name.
-            const fresh=target + '.eo-' + crypto.randomUUID() + '.bak';
-            validatePath(fresh);
+            const fresh=saveSibling(target,'bak');
             staleBackups.push(backup);
             backup=fresh;
             const source=await fs.open(target,'r');
@@ -173,7 +187,7 @@ async function atomicWrite(target, bytes, expected,options,access) {
       backed = true;
       // Windows FlushFileBuffers requires a write-capable handle.
       const copy = await run('backup-open',()=>fs.open(backup, process.platform==='win32'?'r+':'r')); try { await run('backup-sync',()=>copy.sync()); } finally { await run('backup-close',()=>copy.close()); }
-      retained=await run('backup-fingerprint',()=>fingerprint(backup));
+      retained=await run('backup-fingerprint',()=>fingerprintPath(backup));
       if(retained.hash!==original.hash)throw Error('Destination changed while its backup was being saved');
     }
     retryWindow.check(options);
@@ -226,7 +240,7 @@ async function atomicWrite(target, bytes, expected,options,access) {
     // Remove only our still-verified backup when the original is confirmed intact.
     if(process.platform==='win32'&&backed&&!replaced&&!e.rollbackUncertain){
       try{
-        const targetState=await run('cleanup-target-check',()=>fingerprint(target),true),copyState=await run('cleanup-backup-check',()=>fingerprint(backup),true);
+        const targetState=await run('cleanup-target-check',()=>fingerprint(target),true),copyState=await run('cleanup-backup-check',()=>fingerprintPath(backup),true);
         if(unchanged(targetState,original)&&(!retained||unchanged(copyState,retained))&&copyState.hash===original.hash){await run('failed-save-cleanup',()=>fs.unlink(backup),true);backed=false;e.originalBackup=null;}
       }catch{e.backupCleanupFailed=true;}
     }
@@ -251,8 +265,9 @@ function renameName(name,ext) {
     throw Error('Choose a valid file name without a folder path');
   return result;
 }
-async function fingerprint(filename) {
-  const target=validatePath(path.resolve(filename)), selected=await fs.lstat(target,{bigint:true});
+async function fingerprint(filename) {return fingerprintPath(documentPath(path.resolve(filename)));}
+async function fingerprintPath(target) {
+  const selected=await fs.lstat(target,{bigint:true});
   if(!selected.isFile()||selected.isSymbolicLink())throw Error('Choose a regular document, not a symbolic link');
   const handle=await fs.open(target,constants.O_RDONLY|(process.platform==='win32'?0:(constants.O_NOFOLLOW||0)));
   try{
@@ -276,7 +291,7 @@ async function rename(expected, name) {
   if (!expected || typeof expected.target !== 'string') throw Error('Save this document before renaming its file');
   name = renameName(name,path.extname(expected.target));
   const parent = await realDirectory(path.dirname(expected.target));
-  const target = validatePath(path.join(parent, name));
+  const target = documentPath(path.join(parent, name));
   const selected = await fingerprint(expected.target);
   if (selected.hash !== expected.hash || selected.inode !== expected.inode || selected.device !== expected.device)
     throw Error('The original changed on disk. Reopen it before renaming.');

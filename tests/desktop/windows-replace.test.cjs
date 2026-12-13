@@ -10,7 +10,7 @@ function modules(proxy,{platform='win32',fakeTime=true,env={...process.env,EO_WI
   if(cache.has(name))return cache.get(name);
   const filename=path.join(root,'desktop',name),real=createRequire(filename),scope={exports:{}};
   const requireModule=n=>n==='node:fs/promises'?proxy:n==='node:perf_hooks'&&fakeTime?{performance:{now:()=>clock.time}}:
-   ['./files.cjs','./windows-io.cjs','./replace-fallback.cjs','./settings-store.cjs','./recovery.cjs'].includes(n)?load(n.slice(2)):real(n);
+   ['./files.cjs','./file-policy.cjs','./windows-io.cjs','./replace-fallback.cjs','./settings-store.cjs','./recovery.cjs'].includes(n)?load(n.slice(2)):real(n);
   vm.runInNewContext(fs.readFileSync(filename,'utf8'),{module:scope,require:requireModule,process:{platform,env,getuid:process.getuid},Buffer,Uint8Array,TextDecoder,
    setTimeout:fakeTime?(fn,ms)=>{clock.waits.push(ms);clock.time+=ms;return setImmediate(async()=>{await clock.onWait?.();fn()})}:setTimeout,clearTimeout});
   cache.set(name,scope.exports);return scope.exports;
@@ -188,4 +188,31 @@ test('exhausted access failures use translated save guidance without exposing fi
   assert.equal(message,code==='EACCES'?'Translated permission guidance':'Translated busy guidance');
   assert(!message.includes('private'));
  }
+});
+
+test('a valid deep Windows document path is not rejected just to make room for siblings',async()=>{
+ const f=await fixture();try{
+  let parent=f.directory;
+  while(parent.length<216){// Use short components like a real deeply nested folder.
+   parent=path.join(parent,'d'.repeat(Math.min(22,215-parent.length)||1));
+   await io.mkdir(parent);
+  }
+  const selected=path.join(parent,'x'.repeat(240-parent.length-1-5)+'.docx');
+  assert.equal(selected.length,240);
+  await io.writeFile(selected,'PKoriginal');
+  const tmp=[],backups=[],open=f.proxy.open,copy=f.proxy.copyFile;
+  f.proxy.open=async(filename,...args)=>{if(filename.endsWith('.tmp'))tmp.push(filename);return open(filename,...args)};
+  f.proxy.copyFile=async(from,to,...args)=>{if(from===selected)backups.push(to);return copy(from,to,...args)};
+  await f.files.atomic(selected,Buffer.from('PKupdated'),await f.files.read(selected));
+  assert.equal(await io.readFile(selected,'utf8'),'PKupdated');
+  assert.equal(tmp.length,1);assert.equal(backups.length,1);
+  for(const helper of [...tmp,...backups]){
+   assert.equal(path.dirname(helper),parent);assert.match(path.basename(helper),/^\.eo-[a-f0-9]{32}\.(tmp|bak)$/);
+  }
+  assert.deepEqual(await io.readdir(parent),[path.basename(selected)]);
+  const tooLong=path.join(parent,'x'.repeat(260-parent.length-1-5)+'.docx');
+  assert.equal(tooLong.length,260);
+  await assert.rejects(f.files.atomic(tooLong,Buffer.from('PKuntouched')),e=>e.code==='ENAMETOOLONG');
+  assert.deepEqual(await io.readdir(parent),[path.basename(selected)]);
+ }finally{await f.cleanup()}
 });

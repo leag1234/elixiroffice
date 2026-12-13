@@ -106,7 +106,7 @@ test('actual main force-close waits for cancelled write cleanup before destroyin
   env=await scope.exports.bootMain(f);env.state.dirty=true;const token=env.selected.token,target=path.join(env.directory,'test.docx'),original=await io.readFile(target);let attempts=0,cleaning=false,settled=false;
   const gate=new Promise(resolve=>{release=resolve});
   f.proxy.rename=async(a,b)=>{if(b===target){attempts++;throw fault('EPERM')}return io.rename(a,b)};
-  f.proxy.unlink=async filename=>{if(String(filename).startsWith(target)&&String(filename).endsWith('.bak')){cleaning=true;await gate}return io.unlink(filename)};
+  f.proxy.unlink=async filename=>{if(path.dirname(filename)===path.dirname(target)&&/^\.eo-[a-f0-9]{32}\.bak$/.test(path.basename(filename))){cleaning=true;await gate}return io.unlink(filename)};
   const saving=env.invoke('save',token,new Uint8Array(Buffer.from('PKclose cancelled output')),false,{protected:false,remove:false},'local-operation-73').then(()=>assert.fail('Cancelled native save must fail'),e=>{settled=true;return e});
   await until(()=>attempts>0);env.responses.push(1);env.window.close();await until(()=>cleaning);
   assert.notEqual(env.window.closed,true);assert.equal(settled,false);
@@ -123,7 +123,7 @@ test('final-document File Close waits for cancelled write cleanup and blocks new
   env=await scope.exports.bootMain(f);env.state.dirty=true;const token=env.selected.token,target=path.join(env.directory,'test.docx'),original=await io.readFile(target);let attempts=0,cleaning=false,settled=false;
   const gate=new Promise(resolve=>{release=resolve});
   f.proxy.rename=async(a,b)=>{if(b===target){attempts++;throw fault('EPERM')}return io.rename(a,b)};
-  f.proxy.unlink=async filename=>{if(String(filename).startsWith(target)&&String(filename).endsWith('.bak')){cleaning=true;await gate}return io.unlink(filename)};
+  f.proxy.unlink=async filename=>{if(path.dirname(filename)===path.dirname(target)&&/^\.eo-[a-f0-9]{32}\.bak$/.test(path.basename(filename))){cleaning=true;await gate}return io.unlink(filename)};
   const saving=env.invoke('save',token,new Uint8Array(Buffer.from('PKclose cancelled output')),false,{protected:false,remove:false},'local-operation-73').then(()=>assert.fail('Cancelled native save must fail'),e=>{settled=true;return e});
   await until(()=>attempts>0);env.responses.push(1);const closing=env.invoke('close-tab');closing.catch(()=>{});await until(()=>cleaning);
   assert.notEqual(env.window.closed,true);assert.equal(settled,false);
@@ -153,7 +153,7 @@ test('force-close acknowledges one sanitized retained-backup warning; a failed w
    env.responses.push(1,()=>{warningShown=true;if(!acknowledge)return Promise.reject(Error('Injected warning display failure'));return new Promise(resolve=>{releaseWarning=resolve})});
    env.window.close();await until(()=>env.dialogs.length>0);releaseWrite();await until(()=>warningShown);
    const error=await saving;assert.equal(error.rollbackUncertain,true);
-   const name=(await io.readdir(env.directory)).find(value=>value.startsWith('test.docx')&&value.endsWith('.bak'));assert(name);
+   const name=(await io.readdir(env.directory)).find(value=>/^\.eo-[a-f0-9]{32}\.bak$/.test(value));assert(name);
    const warning=env.dialogs[1];assert(warning.message.includes(name));assert(!warning.message.includes(env.directory));assert.equal(env.dialogs.length,2);
    assert.notEqual(env.window.closed,true);assert.equal(f.files.writeWarnings().length,1);
    if(acknowledge){releaseWarning({response:0});await until(()=>env.window.closed);assert.equal(f.files.writeWarnings().length,0);}

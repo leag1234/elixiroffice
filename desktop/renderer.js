@@ -32,7 +32,7 @@ for(const name of ['keydown','beforeinput','click','drop'])document.addEventList
 let fontRefreshRequested=false,fontRefreshRunning=false,fontRefreshNotify=false;
 let compactChrome,compactMode=false,showQuickAccess=true;
 let info,operationBusy=false,backstage,recoveryBusy=false,pdfCompatibility,recoveryNotified=false,feedback,lastOperation,statusOperation;
-const t=key=>info?.strings[key]||({recoveryFailed:'AutoRecover could not keep a recovery copy. Save your document manually.',pdfRecoveryOff:'AutoRecover is not available for PDF files. Save manually; these settings apply to Office files.'})[key]||key;
+const t=key=>info?.strings[key]||({recoveryFailed:'AutoRecover could not keep a recovery copy. Save your document manually.',pdfRecoveryOff:'AutoRecover is not available for PDF files. Save manually; these settings apply to Office files.',optionsSearch:'Search settings',optionsSearchEmpty:'No matching settings.'})[key]||key;
 $('message').querySelector('.eo-message-close').addEventListener('click',()=>{$('message').hidden=true;messageHeight();});
 const status=(text,operationId)=>{statusOperation=operationId||null;const recovery=controller?.isRecoveryLocked?.()?'AutoRecover is disabled for this session because password protection was used':'';const message=[...new Set([text,recovery,frame?.EOComputerFontWarning].filter(Boolean))].join(' — ');const bar=$('message');if(!message){bar.hidden=true;delete bar.dataset.text;messageHeight();return}if(bar.dataset.text===message)return;bar.dataset.text=message;bar.querySelector('.eo-message-text').textContent=message;bar.hidden=false;messageHeight();};
 function messageHeight(){const bar=$('message');document.body.style.setProperty('--eo-message-height',bar.hidden?'0px':bar.offsetHeight+'px');}
@@ -529,7 +529,7 @@ async function pdf(print=false,ticket,printOptions){
 let lastRecovery=null;
 // The editor's undo history tells whether the document changed since the last recovery copy: the same current
 // history point at the same position means no edit, undo or redo happened. A .docx snapshot cannot be compared
-// by bytes because it carries a new modification date each time. A copy is still refreshed every 10 minutes.
+// by bytes because it carries a new modification date each time. Recheck the content at least every 10 minutes.
 const RECOVERY_REFRESH_MS=10*60*1000;
 function historyMark(win){
  try{const h=win?.AscCommon?.History;if(!h||!Array.isArray(h.Points)||typeof h.Index!=='number')return null;return {point:h.Points[h.Index]||null,index:h.Index,length:h.Points.length};}catch{return null}
@@ -540,9 +540,26 @@ function recoveryUnchanged(last,token,version,mark,now){
 async function recoveryDigest(snap){
  const view=part=>typeof part==='string'?new TextEncoder().encode(part):ArrayBuffer.isView(part)?new Uint8Array(part.buffer,part.byteOffset,part.byteLength):new Uint8Array(part||0);
  const parts=[snap.format||'',snap.bytes];for(const resource of snap.resources||[])parts.push(resource.path||'',resource.bytes);
- const views=parts.map(view),data=new Uint8Array(views.reduce((size,bytes)=>size+8+bytes.length,0)),lengths=new DataView(data.buffer);let offset=0;
- for(const bytes of views){lengths.setFloat64(offset,bytes.length);data.set(bytes,offset+8);offset+=8+bytes.length;}
- const hash=await crypto.subtle.digest('SHA-256',data);return [...new Uint8Array(hash)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+ const views=parts.map(view),total=views.reduce((size,bytes)=>size+8+bytes.length,0);
+ // Hash the length-framed snapshot in fixed chunks. The digest is only an
+ // in-memory equality check; the stored recovery file and its SHA stay unchanged.
+ const blockSize=1024*1024,block=new Uint8Array(Math.min(total,blockSize));
+ const hashes=new Uint8Array(32*Math.ceil(total/blockSize)),header=new DataView(new ArrayBuffer(8));
+ let used=0,hashed=0;
+ const flush=async()=>{hashes.set(new Uint8Array(await crypto.subtle.digest('SHA-256',block.subarray(0,used))),hashed);hashed+=32;used=0};
+ for(const bytes of views){
+  header.setFloat64(0,bytes.length);
+  for(const part of [new Uint8Array(header.buffer),bytes]){
+   let offset=0;
+   while(offset<part.byteLength){
+    const take=Math.min(block.length-used,part.byteLength-offset);
+    block.set(part.subarray(offset,offset+take),used);used+=take;offset+=take;
+    if(used===block.length)await flush();
+   }
+  }
+ }
+ if(used)await flush();
+ const hash=await crypto.subtle.digest('SHA-256',hashes);return [...new Uint8Array(hash)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
 }
 async function recoveryCopy(){
  if(!controller||file?.format==='pdf'||opening||operationBusy||choosingSaveAs||recoveryBusy||closeCheck||info.capture||controller.isRecoveryLocked?.()||!controller.isModified())return;
@@ -552,7 +569,7 @@ async function recoveryCopy(){
   if(recoveryUnchanged(lastRecovery,selected.token,version,mark,Date.now()))return;
   const snap=await local.snapshot();
   const digest=await recoveryDigest(snap);
-  if(lastRecovery&&lastRecovery.token===selected.token&&lastRecovery.version===version&&lastRecovery.digest===digest){lastRecovery.mark=mark;return;}
+  if(lastRecovery&&lastRecovery.token===selected.token&&lastRecovery.version===version&&lastRecovery.digest===digest){lastRecovery.mark=mark;lastRecovery.at=Date.now();return;}
   const result=selected.format==='pdf'?snap.bytes:await editorWindow.EOWasmConvert.convert(snap.bytes,snap.format,selected.format,{resources:snap.resources});
   if(controller===local&&file===selected){await eoDesktop.recoverySave(selected.token,version,result);lastRecovery={token:selected.token,version,digest,mark,at:Date.now()};}
  }catch(error){await eoDesktop.recoveryFailure().catch(()=>{});if(!recoveryNotified){recoveryNotified=true;status(t('recoveryFailed'));}}finally{recoveryBusy=false}
@@ -591,11 +608,33 @@ async function showOptions(){
  const returnTarget=returnFrame&&(invoker===document.body||invoker?.closest('dialog.desktop-options:not([open])'))?returnFrame.frameElement:invoker;
  const returnDocument=returnTarget?.tagName==='IFRAME'?returnTarget.contentDocument:null,returnChild=returnDocument?.activeElement;
  const box=modal(t('options')),label=document.createElement('label'),enabled=document.createElement('input');
+ const searchLabel=document.createElement('label'),search=document.createElement('input'),searchStatus=document.createElement('p');
  const generalGroup=document.createElement('section'),recoveryGroup=document.createElement('section'),recoveryRow=document.createElement('div'),authorGroup=document.createElement('section'),windowGroup=document.createElement('section'),fontGroup=document.createElement('section'),releaseGroup=document.createElement('section'),languageGroup=document.createElement('section'),actions=document.createElement('div');
  box.className+=' desktop-preferences';
- for(const group of [generalGroup,recoveryGroup,authorGroup,windowGroup,fontGroup,releaseGroup,languageGroup])group.className='desktop-setting-section';
+ const groups=[generalGroup,recoveryGroup,authorGroup,languageGroup,windowGroup,fontGroup,releaseGroup];
+ for(const group of groups)group.className='desktop-setting-section';
+ searchLabel.className='desktop-options-search';searchLabel.textContent=t('optionsSearch');
+ search.type='search';search.id='options-search';search.maxLength=150;search.autocomplete='off';search.spellcheck=false;
+ searchStatus.className='desktop-options-search-status';searchStatus.setAttribute('role','status');
+ const searchable=text=>text.normalize('NFKC').toLocaleLowerCase(document.documentElement?.lang||undefined)
+  .normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu,'$1');
+ function filterOptions(){
+  const terms=searchable(search.value||'').trim().split(/\s+/).filter(Boolean);
+  let matched=0;
+  for(const group of groups){
+   const text=terms.length?searchable(group.textContent||''):'';
+   group.hidden=terms.some(term=>!text.includes(term));
+   if(!group.hidden)matched++;
+  }
+  searchStatus.textContent=matched?'':t('optionsSearchEmpty');
+ }
+ search.addEventListener('input',filterOptions);
+ search.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||event.isComposing||!search.value)return;
+  event.preventDefault();event.stopPropagation();search.value='';filterOptions();
+ });
  recoveryRow.className='desktop-recovery-row';actions.className='desktop-dialog-actions';
- recoveryGroup.append(recoveryRow);box.append(generalGroup,recoveryGroup,authorGroup,languageGroup,windowGroup,fontGroup,releaseGroup);
+ searchLabel.append(search);recoveryGroup.append(recoveryRow);box.append(searchLabel,searchStatus,...groups);
  const generalHeading=document.createElement('h3'),interfaceLabel=document.createElement('label'),interfaceSelect=document.createElement('select'),interfaceNote=document.createElement('p');
  generalHeading.textContent=t('generalSettings');interfaceLabel.textContent=t('interfaceSize');interfaceSelect.id='interface-size';interfaceNote.id='interface-size-description';interfaceNote.textContent=t('interfaceSizeDescription');interfaceSelect.setAttribute('aria-describedby',interfaceNote.id);
  for(const size of interfaceOptions.levels){const option=document.createElement('option');option.value=size;option.textContent=size+'%';interfaceSelect.append(option);}
@@ -623,7 +662,7 @@ async function showOptions(){
   }
   returnTarget.focus();returnChild?.focus();
  },{once:true});
- enabled.type='checkbox';enabled.checked=options.enabled;enabled.id='recovery-enabled';label.append(enabled,document.createTextNode(t('autoRecover')));recoveryRow.append(label);interfaceSelect.focus();
+ enabled.type='checkbox';enabled.checked=options.enabled;enabled.id='recovery-enabled';label.append(enabled,document.createTextNode(t('autoRecover')));recoveryRow.append(label);search.focus();
  const interval=document.createElement('select');interval.id='recovery-interval';interval.setAttribute('aria-label',t('autoRecover'));
  if(file?.format==='pdf'){const pdfNote=document.createElement('p');pdfNote.textContent=t('pdfRecoveryOff');recoveryGroup.append(pdfNote);}
  for(const seconds of [15,30,60,120,300]){const option=document.createElement('option');option.value=seconds;option.textContent=String(seconds)+' s';option.selected=seconds===options.seconds;interval.append(option)}recoveryRow.append(interval);
@@ -692,7 +731,7 @@ async function showOptions(){
  }
  const saveButton=modalButton(actions,t('save'),()=>saveOptions());
  saveButton.className='btn btn-primary';
- modalButton(actions,t('cancel'),()=>box.close()).className='btn';box.append(actions);
+ modalButton(actions,t('cancel'),()=>box.close()).className='btn';box.append(actions);filterOptions();
 }
 async function offerRecovery(){
  const entries=await eoDesktop.recoveryOffer();if(!entries.length)return;

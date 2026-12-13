@@ -1,5 +1,7 @@
 {
   "en": {
+    "optionsSearch": "Search settings",
+    "optionsSearchEmpty": "No matching settings.",
     "tabActionFailed": "Could not finish the document action. Try again.",
     "tabMoveHint": "Press Shift+F10 to move this document to another window.",
     "tabMove": "Move document",
@@ -201,6 +203,8 @@
     "keepReadyInBackground": "Keep ElixirOffice ready in the background after the last window is closed"
   },
   "fr": {
+    "optionsSearch": "Rechercher dans les paramètres",
+    "optionsSearchEmpty": "Aucun paramètre correspondant.",
     "privacy": "Les documents restent sur cet ordinateur",
     "fontAsk": "Utiliser les polices installées sur cet ordinateur ?",
     "fontDetail": "Lire les polices dans les dossiers système et utilisateur et les fichiers de polices locaux enregistrés dans Windows. Aucun fichier n’est envoyé.",
@@ -405,6 +409,8 @@
     "keepReadyInBackground": "Garder ElixirOffice prêt en arrière-plan après la fermeture de la dernière fenêtre"
   },
   "de": {
+    "optionsSearch": "Einstellungen durchsuchen",
+    "optionsSearchEmpty": "Keine passenden Einstellungen gefunden.",
     "privacy": "Dokumente bleiben auf diesem Computer",
     "fontAsk": "Auf diesem Computer installierte Schriftarten verwenden?",
     "fontDetail": "Schriftarten aus System- und Benutzerordnern sowie einzelne lokal in Windows registrierte Schriftdateien lesen. Nichts wird hochgeladen.",
@@ -601,6 +607,8 @@
     "keepReadyInBackground": "ElixirOffice nach dem Schließen des letzten Fensters im Hintergrund bereithalten"
   },
   "es": {
+    "optionsSearch": "Buscar ajustes",
+    "optionsSearchEmpty": "No se encontraron ajustes que coincidan.",
     "privacy": "Los documentos permanecen en este equipo",
     "fontAsk": "¿Usar las fuentes instaladas en este equipo?",
     "fontDetail": "Leer fuentes de las carpetas del sistema y del usuario y archivos de fuentes locales registrados en Windows. No se sube nada.",
@@ -797,6 +805,8 @@
     "keepReadyInBackground": "Mantener ElixirOffice listo en segundo plano tras cerrar la última ventana"
   },
   "it": {
+    "optionsSearch": "Cerca nelle impostazioni",
+    "optionsSearchEmpty": "Nessuna impostazione corrispondente.",
     "privacy": "I documenti restano su questo computer",
     "fontAsk": "Usare i caratteri installati su questo computer?",
     "fontDetail": "Leggere i caratteri dalle cartelle di sistema e dell’utente e dai singoli file di caratteri locali registrati in Windows. Nessun file viene caricato.",
@@ -993,6 +1003,8 @@
     "keepReadyInBackground": "Mantieni ElixirOffice pronto in background dopo la chiusura dell'ultima finestra"
   },
   "pt": {
+    "optionsSearch": "Pesquisar configurações",
+    "optionsSearchEmpty": "Nenhuma configuração correspondente.",
     "privacy": "Os documentos ficam neste computador",
     "fontAsk": "Usar as fontes instaladas neste computador?",
     "fontDetail": "Ler fontes das pastas do sistema e do usuário e dos arquivos de fontes locais registrados no Windows. Nada é enviado.",
@@ -1189,6 +1201,8 @@
     "keepReadyInBackground": "Manter o ElixirOffice pronto em segundo plano após fechar a última janela"
   },
   "pt-pt": {
+    "optionsSearch": "Pesquisar definições",
+    "optionsSearchEmpty": "Nenhuma definição correspondente.",
     "privacy": "Os documentos ficam neste computador",
     "fontAsk": "Utilizar os tipos de letra instalados neste computador?",
     "fontDetail": "Ler tipos de letra das pastas do sistema e do utilizador e dos ficheiros de tipos de letra locais registados no Windows. Nada é enviado.",
@@ -1973,6 +1987,8 @@
     "keepReadyInBackground": "Держать ElixirOffice наготове в фоне после закрытия последнего окна"
   },
   "ja": {
+    "optionsSearch": "設定を検索",
+    "optionsSearchEmpty": "一致する設定がありません。",
     "privacy": "文書はこのコンピューターに保存されます",
     "fontAsk": "このコンピューターのフォントを使用しますか？",
     "fontDetail": "システムとユーザーのフォントフォルダー、およびWindowsに登録された個別のローカルフォントファイルを読み取ります。アップロードは行いません。",
@@ -2169,6 +2185,8 @@
     "keepReadyInBackground": "最後のウィンドウを閉じた後も ElixirOffice をバックグラウンドで待機させる"
   },
   "zh": {
+    "optionsSearch": "搜索设置",
+    "optionsSearchEmpty": "未找到匹配的设置。",
     "privacy": "文档保留在此计算机上",
     "fontAsk": "使用此计算机上安装的字体吗？",
     "fontDetail": "从系统和用户字体文件夹以及在 Windows 中注册的本地字体文件读取字体。不上传任何内容。",
@@ -2365,6 +2383,8 @@
     "keepReadyInBackground": "关闭最后一个窗口后在后台保持 ElixirOffice 就绪"
   },
   "zh-tw": {
+    "optionsSearch": "搜尋設定",
+    "optionsSearchEmpty": "找不到符合的設定。",
     "privacy": "文件保留在此電腦上",
     "fontAsk": "使用此電腦上安裝的字型嗎？",
     "fontDetail": "從系統與使用者字型資料夾及在 Windows 中註冊的本機字型檔案讀取字型。不會上傳任何內容。",
@@ -2564,6 +2584,8 @@
     "keepReadyInBackground": "關閉最後一個視窗後在背景保持 ElixirOffice 就緒"
   },
   "ar": {
+    "optionsSearch": "البحث في الإعدادات",
+    "optionsSearchEmpty": "لا توجد إعدادات مطابقة.",
     "privacy": "تبقى المستندات على هذا الكمبيوتر",
     "fontAsk": "هل تريد استخدام الخطوط المثبتة على هذا الكمبيوتر؟",
     "fontDetail": "تُقرأ الخطوط من مجلدات النظام والمستخدم وملفات الخطوط المحلية المسجلة في Windows فقط. لا يُرفع أي محتوى.",

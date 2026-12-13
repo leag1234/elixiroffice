@@ -23,8 +23,11 @@ button.tile{border:0;background:transparent;padding:0}
 .desktop-preferences .desktop-recovery-row{display:grid;grid-template-columns:minmax(0,1fr) 88px;align-items:center;gap:16px}
 .desktop-preferences label:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:8px}
 .desktop-preferences input[type=checkbox]{flex:none;width:16px;height:16px;margin:2px 0 0;accent-color:var(--accent-fill)}
-.desktop-preferences input[type=text],.desktop-preferences select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:4px;min-height:34px;padding:5px 8px}
-.desktop-preferences input[type=text]{display:block;width:100%;margin-block-start:6px}
+.desktop-preferences :is(input[type=text],input[type=search],select){font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:4px;min-height:34px;padding:5px 8px}
+.desktop-preferences :is(input[type=text],input[type=search]){display:block;width:100%;margin-block-start:6px}
+.desktop-preferences .desktop-options-search{margin-block-end:16px}
+.desktop-preferences .desktop-options-search-status{margin-block-end:16px}
+.desktop-preferences .desktop-options-search-status:empty{position:absolute;width:1px;height:1px;overflow:hidden;margin:0}
 .desktop-preferences select{margin:0;width:100%}
 .desktop-preferences .desktop-ai-settings{margin:12px 0 0;padding:0 14px}
 .desktop-preferences p{margin:8px 0 0;color:var(--text-2);font-size:13px;line-height:1.5}

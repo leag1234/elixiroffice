@@ -2,7 +2,7 @@
 'use strict';
 function validatePath(filename,platform=process.platform) {
   if(platform==='win32' && (filename.length>=260 || filename.split(/[\\/]/).some(part=>part.length>255))) {
-    const error=Error('This Windows path is too long. Use a shorter folder or filename (including space for save backup names).');
+    const error=Error('This Windows path is too long. Use a shorter folder or filename.');
     error.code='ENAMETOOLONG';throw error;
   }
   return filename;

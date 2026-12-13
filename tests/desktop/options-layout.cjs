@@ -26,7 +26,7 @@ const {launch,stop,editable,fixture}=require('./harness.cjs');
     });
     const luminance=rgb=>rgb.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
     const a=luminance(data.foreground),b=luminance(data.fill);data.primaryContrast=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
-    assert.equal(data.sections,4);assert.equal(await box.locator('#custom-title-bar').count(),1);assert.equal(await box.locator('#custom-title-bar-description').count(),1);assert.equal(data.active,'recovery-enabled');
+    assert.equal(data.sections,7);assert.equal(await box.locator('#custom-title-bar').count(),1);assert.equal(await box.locator('#custom-title-bar-description').count(),1);assert.equal(data.active,'options-search');
     assert(data.input.y>=data.labelBottom+4,'The author label and field must not touch');
     assert(data.rect.x>=0&&data.rect.right<=data.viewport.width&&data.rect.y>=0&&data.rect.bottom<=data.viewport.height,'Dialog must fit the viewport');
     assert(data.primaryContrast>=4.5,'Primary button text contrast');
@@ -41,6 +41,15 @@ const {launch,stop,editable,fixture}=require('./harness.cjs');
    // Exercise the actual relocated footer handlers: Save persists; Cancel does not.
    async function options(){await frame.locator('#file[role=tab]').click();await frame.locator('#fm-btn-settings').click();const box=env.page.locator('dialog.desktop-preferences[open]');await box.locator('.desktop-dialog-actions').waitFor();return box;}
    const savedName='Public reviewer '+language;let dialog=await options();
+   const search=dialog.getByRole('searchbox');
+   await search.fill(await env.page.evaluate(()=>EODesktopStrings.hardwareAcceleration));
+   await dialog.locator('#hardware-acceleration').waitFor({state:'visible'});
+   assert.equal(await dialog.locator('#author-name').isVisible(),false);
+   await search.fill('unmatched-public-options-test-932');
+   await dialog.locator('.desktop-options-search-status').waitFor({state:'visible'});
+   assert.equal(await dialog.locator('.desktop-setting-section:visible').count(),0);
+   await search.press('Escape');assert(await dialog.isVisible());assert.equal(await search.inputValue(),'');
+   await dialog.locator('#author-name').waitFor({state:'visible'});
    await dialog.locator('#author-name').fill(savedName);await dialog.locator('#recovery-interval').selectOption('120');await dialog.locator('#recovery-enabled').check();
    await dialog.locator('.desktop-dialog-actions .btn-primary').click();await dialog.waitFor({state:'detached'});
    dialog=await options();assert.equal(await dialog.locator('#author-name').inputValue(),savedName);assert.equal(await dialog.locator('#recovery-interval').inputValue(),'120');

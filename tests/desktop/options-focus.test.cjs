@@ -8,9 +8,10 @@ assert(start>=0&&end>start,'Load the complete production Options function');
 
 function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false,customTitleBar=false,customTitleBarAvailable=false,openInTabs=false,showHomeTab=false,defaultSaveFormat='office'}={}){
  const focused=[],boxes=[],windowSaved=[],languageSaved=[],interfaceSaved=[],defaultFormatSaved=[],restarts=[];let release,opened;const opening=new Promise(r=>opened=r);
- const document={activeElement:null,createTextNode:text=>({text}),createElement:tag=>element(tag),querySelector:selector=>selector==='dialog[open]'?boxes.find(b=>b.open)||null:null};
+ const document={documentElement:{lang:'fr'},activeElement:null,createTextNode:text=>({textContent:text}),createElement:tag=>element(tag),querySelector:selector=>selector==='dialog[open]'?boxes.find(b=>b.open)||null:null};
  function element(tag,doc=document){
-  const e={tagName:tag.toUpperCase(),ownerDocument:doc,isConnected:true,children:[],listeners:{},parentElement:null,
+  let ownText='';const e={tagName:tag.toUpperCase(),ownerDocument:doc,isConnected:true,children:[],listeners:{},parentElement:null,
+   get textContent(){return ownText+this.children.map(c=>c.textContent||'').join('');},set textContent(value){ownText=value;this.children=[];},
    append(...children){for(const c of children){this.children.push(c);c.parentElement=this;}},
    setAttribute(){},contains(other){return other===this||this.children.some(c=>c.contains?.(other));},
    closest(selector){if(selector!=='dialog.desktop-options:not([open])')throw Error('Unsupported fixture selector: '+selector);let n=this;while(n){if(n.tagName==='DIALOG'&&!n.open&&n.className?.split(/\s+/).includes('desktop-options'))return n;n=n.parentElement;}return null;},
@@ -38,11 +39,11 @@ function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false
  return {windowSaved,languageSaved,interfaceSaved,defaultFormatSaved,restarts,document,inner,child,target,context,boxes,focused,originalFrame,originalFile,originalController,element,open,clear,close,release:()=>release('Public delayed author')};
 }
 
-test('Options focuses its attached first General control before delayed author IPC',async()=>{
+test('Options focuses its attached search field before delayed author IPC',async()=>{
  const f=fixture({pending:true}),{box,result}=await f.open();
  const controls=node=>(node.children||[]).flatMap(child=>['INPUT','SELECT','BUTTON'].includes(child.tagName)?[child]:controls(child));
  const first=controls(box)[0];
- assert.equal(first.id,'interface-size');assert.equal(f.document.activeElement,first);assert(box.contains(first));
+ assert.equal(first.id,'options-search');assert.equal(f.document.activeElement,first);assert(box.contains(first));
  f.close(box);f.clear();f.release();await result;
  assert.deepEqual(f.focused,[],'Late detached content must not retake focus');
 });
@@ -140,7 +141,7 @@ test('General options lets the user choose the default format and commits it onl
  const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box);
  const field=nodes.find(n=>n.id==='default-save-format');
  assert(field);assert.equal(field.value,'opendocument');
- assert.equal(field.parentElement.textContent,'defaultSaveFormat');
+ assert.match(field.parentElement.textContent,/^defaultSaveFormat/);
  assert.deepEqual(field.children.map(n=>[n.value,n.textContent]),[['office','defaultSaveFormatOffice'],['opendocument','defaultSaveFormatOpenDocument']]);
  assert(nodes.some(n=>n.id==='default-save-format-description'));
  field.value='office';assert.deepEqual(f.defaultFormatSaved,[]);
@@ -150,4 +151,27 @@ test('General options lets the user choose the default format and commits it onl
  all(dialog.box).find(n=>n.id==='default-save-format').value='opendocument';
  all(dialog.box).find(n=>n.textContent==='cancel').action();
  assert.deepEqual(cancelled.defaultFormatSaved,[]);
+});
+
+
+test('Options search matches localized text, keeps edits intact, and clears with Escape',async()=>{
+ const f=fixture({defaultSaveFormat:'office'});f.context.t=key=>({hardwareAcceleration:'Accélération matérielle',optionsSearchEmpty:'Aucun résultat'})[key]||key;
+ const {box,result}=await f.open();await result;
+ const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box);
+ const field=nodes.find(node=>node.id==='options-search'),status=nodes.find(node=>node.className==='desktop-options-search-status');
+ const gpu=nodes.find(node=>node.id==='hardware-acceleration'),format=nodes.find(node=>node.id==='default-save-format'),restart=nodes.find(node=>node.id==='display-language-restart-now');
+ const section=node=>{for(let n=node;n;n=n.parentElement){if(n.tagName==='SECTION')return n;}};
+ const apply=query=>{field.value=query;field.listeners.input[0]();};
+ format.value='opendocument';apply('  ACCELERATION   materielle  ');
+ assert.equal(section(gpu).hidden,false);assert.equal(section(format).hidden,true);
+ assert.equal(format.value,'opendocument');assert.equal(status.textContent,'');assert.equal(restart.hidden,true);
+ apply('zzzzzz');assert(box.children.filter(c=>c.tagName==='SECTION').every(c=>c.hidden));assert.equal(status.textContent,'Aucun résultat');
+ let prevented=0,stopped=0;
+ const escape=isComposing=>field.listeners.keydown[0]({key:'Escape',isComposing,preventDefault(){prevented++;},stopPropagation(){stopped++;}});
+ escape(true);assert.equal(field.value,'zzzzzz');assert.equal(prevented,0);
+ escape(false);assert.equal(field.value,'');assert.equal(prevented,1);assert.equal(stopped,1);
+ assert(box.children.filter(c=>c.tagName==='SECTION').every(c=>!c.hidden));assert.equal(restart.hidden,true);
+ escape(false);assert.equal(prevented,1,'Escape with no query remains available to close the dialog');
+ await nodes.find(n=>n.className==='btn btn-primary').action();
+ assert.deepEqual(f.defaultFormatSaved,['opendocument']);
 });
