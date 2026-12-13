@@ -508,3 +508,11 @@ from the active slide's theme by its text and visual placeholders. Choose a
 thumbnail to apply that layout to the selected slide, or press Escape to make
 no change. This uses the editor's normal undoable Change Layout command and
 works offline without sending the document anywhere.
+
+### Ribbon icon style
+
+In **Options → General → Ribbon icon style**, choose **Monochrome** for
+neutral command icons in Writer, Spreadsheets and Presentations, or
+**Standard** to keep the original icon colors. Palette and font-color swatches,
+style previews and document colors are unchanged. The choice follows the
+desktop profile and is shared by open editors.

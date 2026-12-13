@@ -355,6 +355,7 @@ async function open(selected) {
         // Staged or recovered content has no saved destination; keep it dirty across SDK recalculation.
         frame.AscCommon.History.ForceSave=true;main.api.SetDocumentModified(true);
         }
+        EOAppearance.applyIcons(window,frame);
         await updateDirty();backstage=await EODesktopBackstage(frame,main,info,desktopAction);
         compactChrome=EOCompactChrome.create({win:frame,main,bridge:eoDesktop,isBusy:()=>opening||operationBusy||choosingSaveAs||closeCheck,
          onPreferenceError:fail,extraActions:info.capture?{}:{'save-as':{label:t('saveAs'),run:()=>chooseExport()},print:{label:t('print'),run:()=>openPrint(true)}}});
@@ -731,6 +732,8 @@ async function showOptions(){
   const choice=document.createElement('option');choice.value=mode;choice.textContent=t('appearance'+mode[0].toUpperCase()+mode.slice(1));appearanceSelect.append(choice);
  }
  appearanceSelect.value=appearance.value;appearanceLabel.append(appearanceSelect);generalGroup.append(appearanceLabel);
+ const iconStyle=EOAppearance.iconControl?.(window,document.documentElement.lang);
+ if(iconStyle)generalGroup.append(iconStyle.label);
  const completionSettings=globalThis.EOWordCompletion?.settingsControls(globalThis,info.language);
  if(completionSettings)generalGroup.append(completionSettings.group);
  const formatLabel=document.createElement('label'),formatSelect=document.createElement('select'),formatNote=document.createElement('p');
@@ -843,6 +846,7 @@ async function showOptions(){
     await eoDesktop.releaseSettings({enabled:releaseEnabled.checked,automatic:automatic.checked});await eoDesktop.windowSettings({showQuickAccess:quick.checked,customTitleBar:customFrame.checked,openInTabs:tabs.checked,showHomeTab:home.checked,compactDocumentTabs:density.checked,rememberWindowPlacement:placement.checked,hardwareAcceleration:gpu.checked,keepReadyInBackground:ready.checked,...(quickCommands.some(({checkbox,initial})=>checkbox.checked!==initial)?{quickAccessCommands:quickCommands.filter(({checkbox})=>checkbox.checked).map(({name})=>name)}:{})});await eoDesktop.recoverySettings({enabled:enabled.checked,seconds:Number(interval.value)});const name=await eoDesktop.authorSave(author.value);if(main?.api){main.api.User?.setUserName(name);main.api.DocInfo?.get_UserInfo()?.put_FullName(name);frame.AscCommon.UserInfoParser.setCurrentName(name);if(main.appOptions.user)main.appOptions.user.fullname=name;if(main.editorConfig.user)main.editorConfig.user.name=name;(frame.DE||frame.SSE||frame.PE||frame.PDFE).getController('Viewport').getView('Common.Views.Header')?.setUserName(frame.AscCommon.UserInfoParser.getParsedName(name));}await eoDesktop.interfaceSizeSet(Number(interfaceSelect.value));await eoDesktop.languageSettings(displayLanguage.value);await eoDesktop.defaultSaveFormatSet(formatSelect.value);
    if(appearance.available&&appearanceSelect.value!==appearance.value&&appearanceSelect.value!=='current')EOAppearance.set(window,appearanceSelect.value,frame);
    if(completionSettings&&!completionSettings.save())throw Error(t('error'));
+   iconStyle?.save(frame);
    box.close();if(restart)await eoDesktop.restart();}
   finally{savingOptions=false;saveButton.disabled=false;restartButton.disabled=false;}
  }

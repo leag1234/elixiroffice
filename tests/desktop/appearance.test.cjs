@@ -56,3 +56,21 @@ test('saving on Home updates storage without an editor, and other editors follow
  x.win.dispatchEvent(new x.win.StorageEvent('storage',{key,storageArea:x.win.localStorage}));
  assert.equal(x.calls.at(-1).id,'custom-theme');
 });
+
+test('ribbon icon style uses one profile setting and never changes the editor theme',()=>{
+ const x=fixture({[key]:'theme-dark','content-theme':'dark'}),styles=new Map();
+ x.f.document={head:{append:node=>styles.set(node.id,node)},getElementById:id=>styles.get(id),
+  createElement:()=>({remove(){styles.delete(this.id);}})};
+ const dispose=appearance.observe(x.win,()=>x.f);
+ assert.equal(appearance.readIcons(x.win).value,'standard');
+ appearance.setIcons(x.win,'mono',x.f);appearance.applyIcons(x.win,x.f);
+ assert.equal(styles.size,1);assert.equal(x.calls.length,0);
+ const style=[...styles.values()][0];assert.match(style.textContent,/forced-colors: none/);assert.match(style.textContent,/filter:grayscale\(1\)/);
+ const iconKey='eo-ribbon-icon-style';
+ x.data.set(iconKey,'standard');
+ x.win.dispatchEvent(new x.win.StorageEvent('storage',{key:iconKey,newValue:'mono',storageArea:x.win.localStorage}));
+ assert.equal(styles.size,0);
+ assert.equal(x.data.get(key),'theme-dark');assert.equal(x.data.get('content-theme'),'dark');
+ assert.throws(()=>appearance.setIcons(x.win,'arbitrary',x.f),/Invalid ribbon icon style/);
+ dispose();
+});
