@@ -195,6 +195,29 @@ test('desktop font choice consent and revocation persist (native dialog unit inj
  }finally{await env.cleanup()}
 });
 
+test('explicit computer-font request retries a failed scan without prompting or retrying on refresh',async()=>{
+ const catalogue={id:'fixture-font-catalogue'},failure=Error('fixture transient font discovery failure');
+ let scans=0,pending,ready;
+ const fontService={
+  configure(){},
+  peek:()=>ready,
+  index(){return pending??=(++scans===1?Promise.reject(failure):Promise.resolve(catalogue).then(value=>ready=value));},
+  retryFailedDiscovery(){if(scans!==1||!pending)return false;pending=null;return true;}
+ };
+ const env=await boot({fontSettings:{fontConsent:true,fontChoice:'granted'},fontService});
+ try{
+  assert.equal(await env.invoke('font-index',true),null);
+  await assert.rejects(env.invoke('font-index'),/transient font discovery failure/);
+  assert.equal(await env.invoke('font-index',true),null);
+  assert.equal(scans,1,'passive refresh must not start a new scan');
+  assert.equal(await env.invoke('font-consent'),true);
+  assert.equal(await env.invoke('font-index'),catalogue);
+  assert.equal(scans,2,'the explicit request starts exactly one new scan');
+  assert.equal(env.dialogs.length,0,'existing permission must not prompt again');
+  assert(env.sent.some(([channel,action])=>channel==='eo:action'&&action==='font-index-ready'));
+ }finally{await env.cleanup()}
+});
+
 test('PDF copy export requires loss disclosure and cannot overwrite the original or a hard link',async()=>{
  const env=await boot({document:'pdf'});
  try{

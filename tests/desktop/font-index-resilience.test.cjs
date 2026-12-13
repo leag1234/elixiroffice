@@ -91,6 +91,21 @@ test('failed discovery remains failed across clear and repeated frame requests w
  await assert.rejects(one,/fixture discovery failure/);await assert.rejects(two,/fixture discovery failure/);
  fonts.clear();await assert.rejects(fonts.index(),/fixture discovery failure/);assert.equal(workers.length,1);assert.equal(fonts.peek(),null);
 });
+test('a requested retry after a transient failure shares one bounded scan and can recover',async()=>{
+ const {fonts,timers,workers}=fakeService(),first=fonts.index();
+ workers[0].emit('message',{error:'transient font discovery failure'});
+ await assert.rejects(first,/transient font discovery failure/);
+ await assert.rejects(fonts.index(),/transient font discovery failure/);
+ assert.equal(workers.length,1);
+ assert.equal(fonts.retryFailedDiscovery(),true);
+ const again=fonts.index(),otherView=fonts.index();
+ assert.equal(fonts.retryFailedDiscovery(),false);
+ assert.equal(workers.length,2);assert(timers.at(-1).ms<=limits.warmIndexMs);
+ const result={id:'recovered',handles:[],resolvedRoots:[],system:[],bundled:[],stats:{}};
+ workers[1].emit('message',{result});assert.equal((await again).id,'recovered');
+ assert.strictEqual(await otherView,fonts.peek());
+ assert.equal(fonts.retryFailedDiscovery(),false);
+});
 test('only the first cold discovery gets the long deadline and timeout requests a checkpoint before termination',async()=>{
  const {fonts,timers,workers}=fakeService(),first=fonts.index();
  workers[0].emit('message',{result:{id:'ready',handles:[],resolvedRoots:[],system:[],bundled:[],stats:{}}});await first;assert.equal(fonts.peek().id,'ready');
