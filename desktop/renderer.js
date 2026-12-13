@@ -366,6 +366,11 @@ async function open(selected) {
         const lastEditPosition=kind==='word'&&!file.readOnly&&!info.capture&&
           (!file.sourceFormat||file.sourceFormat===format)?window.EOEditLocation?.watch(frame,main.api,file.editLocation):undefined;
         window.EOLocalSession={controller,format,stats,api:main.api,file,win:frame,timings,editableMs:performance.now(),lastEditPosition};
+        if(kind!=='pdf'&&!file.readOnly&&!info.capture){
+          const session=window.EOLocalSession;
+          window.EODrawShortcut?.mount(frame,kind,()=>window.EOLocalSession===session&&!file.readOnly&&!main.api.isViewMode&&
+            !opening&&!closeCheck&&!operationBusy&&!choosingSaveAs&&!document.querySelector('dialog[open]'));
+        }
         if(kind==='word'&&!file.readOnly&&!info.capture){
           const session=window.EOLocalSession;
           try{window.EOWordCompletion?.mount(frame,main.api,{language:info.language,allowed:()=>window.EOLocalSession===session&&!file.readOnly&&!opening&&!closeCheck&&!operationBusy&&!choosingSaveAs})}catch{}
