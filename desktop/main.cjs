@@ -29,6 +29,7 @@ const assets = app.isPackaged ? path.join(process.resourcesPath,'assets') : path
 let conversionRuntime;
 const personalTemplates=require('./personal-templates.cjs');
 const defaultSaveFormat=require('./default-save-format.cjs');
+const editLocation=require('./edit-location.js');
 let win, settings={recents:[],personalTemplates:[],fontConsent:false},tabHost,appClosing=false,documentHandlersReady=false,updateController,systemExiting=false,updateExitSafe=true,residentTray=null,warmEditorManager=null;
 const {DocumentRegistry,MAX_DOCUMENTS}=require('./document-registry.cjs');
 const registry=new DocumentRegistry({documentURL:resources.ORIGIN+'/index.html',shellURL:resources.ORIGIN+'/tabs.html',report:()=>safety.log('tab-notification-failure')});
@@ -592,7 +593,7 @@ async function performClose(document){
   documentState().dirty=confirmed.dirty===true;title();
   if(!documentState().dirty){
    if(documentState().current)await closeDeadline(recovery.remove(documentState().current.recoveryId||documentState().current.token));
-   validate();await finishClose();return;
+   validate();await finishClose(confirmed.editLocation);return;
   }
   const result=await dialog.showMessageBox(documentWindow(),decisions.unsaved(t,true,documentState().current?.name,process.platform));validate();
   if(result.response===0){documentState().waitingSave=true;waitForCloseSave(document);docContents().send('eo:action','save-close',{attemptId:documentState().closeAttempt});return;}
@@ -738,7 +739,7 @@ function title(){
  if(owner.activeId===document.id)owner.window.setTitle((documentState().dirty?'* ':'')+(documentState().current?.name?documentState().current.name+(documentState().current.readOnly?' '+t('readOnlySuffix'):'')+' — ':'')+'ElixirOffice');
 }
 
-function finishClose(){
+function finishClose(location){
  const document=registry.context(),state=documentState(),validate=registry.capture(document.id);
  if(state.finishClosePending)return state.finishClosePending;
  state.finishClosePending=(async()=>{
@@ -750,6 +751,7 @@ function finishClose(){
    validate();files.acknowledgeWriteWarning(warning.key);
   }
   await files.cleanupBackups();validate();await saveDiagnostics.flush();validate();
+  await rememberEditLocation(location);validate();
   const owner=registry.window(document.windowId);state.closing=true;
   releaseSession(document);tabHost.removeDocument(document);
   // A retained Home must accept new writes only after cancellation cleanup completed.
@@ -806,12 +808,20 @@ async function rendererState(lock=true) {
 async function discard(allowSave=false) {
   if(!documentState().current)return true;
   try{
-  const state=await rendererState();
+  let state=await rendererState();
   if(state.opening)throw Error('Wait for the document to finish opening');
   documentState().dirty=state.dirty===true;
-        await flushPreferences();
-  if(allowSave){const confirmed=await rendererState(false);if(confirmed.opening)throw Error('Wait for the document to finish opening');documentState().dirty=confirmed.dirty===true;}
-  if(!documentState().dirty){if(documentState().current)await recovery.remove(documentState().current.recoveryId||documentState().current.token);return true;}
+  await flushPreferences();
+  if(allowSave){
+   state=await rendererState(false);
+   if(state.opening)throw Error('Wait for the document to finish opening');
+   documentState().dirty=state.dirty===true;
+  }
+  if(!documentState().dirty){
+   if(documentState().current)await recovery.remove(documentState().current.recoveryId||documentState().current.token);
+   await rememberEditLocation(state.editLocation);
+   return true;
+  }
   const result=await dialog.showMessageBox(documentWindow(),decisions.unsaved(t,allowSave,documentState().current?.name,process.platform));
   // Choose the shared destination-ticket path before saving a document without a target.
   if(allowSave&&result.response===0)return documentState().current.target?'save':'save-as';
@@ -820,9 +830,16 @@ async function discard(allowSave=false) {
   return discarded;
   }finally{docContents().send('eo:action','resume-close')}
 }
+async function rememberEditLocation(location){
+  if(!location||captureOptions||documentState().dirty||!editLocation.record(settings.recents,documentState().current,location))return;
+  try{await closeDeadline(persist());}
+  catch(error){void safety.log('file-error');void safety.log(error?.code);}
+}
 async function remember(target) {
+  const current=documentState().current,previous=settings.recents.find(item=>item.target===target);
+  const position=editLocation.recalled(previous,current);
   settings.recents=settings.recents.filter(item=>item.target!==target);
-  settings.recents.unshift({id:crypto.randomUUID(),target,name:path.basename(target)});settings.recents=settings.recents.slice(0,15);
+  settings.recents.unshift({id:crypto.randomUUID(),target,name:path.basename(target),...(position?{editLocation:{hash:current.hash,position}}:{})});settings.recents=settings.recents.slice(0,15);
   try{await persist();return true}
   catch(error){await safety.log('file-error');await safety.log(error?.code);return false}
 }
@@ -841,8 +858,9 @@ async function select(filename,prepared,{readOnly=false,rememberRecent=true}={})
   documentState().current={...metadata,sourceTarget:opened.target,token:crypto.randomUUID(),name:path.basename(opened.target),format,sourceFormat,temporary:tempLocation.isTemporaryPath(opened.target),readOnly:readOnly===true};
   documentState().current.protected=password.encrypted(bytes,sourceFormat);documentState().current.recoveryLocked=documentState().current.protected;
   if(format!==sourceFormat){documentState().current.target=null;documentState().current.name=path.basename(opened.target).replace(/\.[^.]+$/,'.'+format)}
+  const position=!captureOptions&&editLocation.recalled(settings.recents.find(item=>item.target===opened.target),documentState().current);
   documentState().dirty=false;title();if(rememberRecent)await remember(opened.target);
-  return {token:documentState().current.token,name:documentState().current.name,bytes:new Uint8Array(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,runtime:conversionRuntime};
+  return {token:documentState().current.token,name:documentState().current.name,bytes:new Uint8Array(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,runtime:conversionRuntime,...(position?{editLocation:position}:{})};
 }
 let homeFontDiscovery,homeFontGeneration;
 let openFontTimer;
@@ -1508,7 +1526,7 @@ async function start() {
     documentState().dirty=state.dirty===true;
     if(!documentState().dirty&&!documentState().busy&&!state.opening){
       documentState().waitingSave=false;
-      try{await finishClose();return true;}
+      try{await finishClose(state.editLocation);return true;}
       catch(error){settleClose(document,!document.live);throw error;}
     }
     return settleClose(document,false);

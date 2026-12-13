@@ -15,7 +15,11 @@ if(perfTrace.enabled){
  }catch{}
 }
 const $=id=>document.getElementById(id);let editor,controller,file,abort,opening=false,frame,main,savingAs=false,saveAsTicket=null,choosingSaveAs=false,closeCheck=false,pendingRequested=false,pendingRunning=false,openingOperation;
-Object.defineProperty(window,'EODesktopState',{value:(lock=true)=>{if(lock)closeCheck=true;return {dirty:!!(controller&&(controller.isModified()||controller.hasPendingImages())),opening:opening||choosingSaveAs||!!controller?.isSaving?.()||!!lastOperation&&!['ready','warning','complete','error','cancelled'].includes(lastOperation.phase)}}});
+Object.defineProperty(window,'EODesktopState',{value:(lock=true)=>{
+ if(lock)closeCheck=true;
+ const position=window.EOLocalSession?.lastEditPosition?.();
+ return {dirty:!!(controller&&(controller.isModified()||controller.hasPendingImages())),opening:opening||choosingSaveAs||!!controller?.isSaving?.()||!!lastOperation&&!['ready','warning','complete','error','cancelled'].includes(lastOperation.phase),...(position?{editLocation:{token:file.token,position}}:{})};
+}});
 Object.defineProperty(window,'EODesktopCancelOperation',{value:()=>{abort?.abort();openingOperation?.cancel();controller?.dispose();}});
 // Markdown and plain text carry no language: proof them in the interface language without marking the document changed.
 function plainTextLanguage(frame,main){
@@ -351,7 +355,9 @@ async function open(selected) {
         frame.requestAnimationFrame(()=>frame.requestAnimationFrame(()=>openPerformance('first-paint',performance.now()-timings.contentReady)));
         // Report readiness only after the native file actions have been installed.
         openPerformance('document-ready',performance.now()-timings.selected);
-        window.EOLocalSession={controller,format,stats,api:main.api,file,win:frame,timings,editableMs:performance.now()};
+        const lastEditPosition=kind==='word'&&!file.readOnly&&!info.capture&&
+          (!file.sourceFormat||file.sourceFormat===format)?window.EOEditLocation?.watch(frame,main.api,file.editLocation):undefined;
+        window.EOLocalSession={controller,format,stats,api:main.api,file,win:frame,timings,editableMs:performance.now(),lastEditPosition};
         status(kind==='pdf'&&!controller.canSave()?controller.readOnlyMessage():file.readOnly?t('readOnlySave'):'');
         if(file.temporary){
         status(t('temporaryLocation'));
