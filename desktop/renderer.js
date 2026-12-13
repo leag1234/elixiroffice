@@ -52,7 +52,7 @@ async function returnHome(){
   compactChrome?.dispose();compactChrome=null;pdfCompatibility?.dispose();pdfCompatibility=null;controller?.dispose();controller=null;feedback?.dispose();feedback=null;lastOperation=null;lastRecovery=null;editor?.destroyEditor();editor=null;file=null;frame=null;main=null;window.EOLocalSession=null;$('workspace').hidden=true;$('home').hidden=false;status('');await refreshHome();
  }catch(error){fail(error)}
 }
-function desktopAction(action,value){if(choosingSaveAs)return;return ({open:()=>run(()=>eoDesktop.choose()),new:()=>run(()=>eoDesktop.create(value)),envelope:()=>showEnvelope(value),template:()=>run(()=>eoDesktop.template(value)),'personal-template-open':()=>run(()=>eoDesktop.personalTemplateOpen(value)),'personal-template-import':()=>eoDesktop.personalTemplateImport().catch(fail),'personal-template-remove':()=>eoDesktop.personalTemplateRemove(value).catch(fail),recent:()=>run(()=>eoDesktop.recent(value)),'recent-remove':()=>eoDesktop.removeRecent(value).then(()=>refreshHome()).catch(fail),'recents-clear':()=>eoDesktop.clearRecents().then(()=>refreshHome()).catch(fail),save:()=>save(),'save-as':()=>save(true),export:()=>exportCopy(),rename:()=>rename(value),pdf:()=>openPrint(false),print:()=>openPrint(true),'pdf-now':()=>pdf(false,undefined,value),'print-now':()=>pdf(true,undefined,value),help:()=>eoDesktop.help(),about:()=>eoDesktop.about(),quit:()=>eoDesktop.quit(),settings:()=>showOptions(),fonts:()=>fontConsent(),'move-menu':()=>eoDesktop.moveMenu().catch(fail),close:()=>info?.capture?returnHome():eoDesktop.closeTab().catch(fail),home:()=>returnHome(),cancel:()=>abort?.abort()}[action]||(()=>{}))();}
+function desktopAction(action,value){if(choosingSaveAs)return;return ({open:()=>run(()=>eoDesktop.choose()),new:()=>run(()=>eoDesktop.create(value)),envelope:()=>showMailing(value),labels:()=>showMailing(value,true),template:()=>run(()=>eoDesktop.template(value)),'personal-template-open':()=>run(()=>eoDesktop.personalTemplateOpen(value)),'personal-template-import':()=>eoDesktop.personalTemplateImport().catch(fail),'personal-template-remove':()=>eoDesktop.personalTemplateRemove(value).catch(fail),recent:()=>run(()=>eoDesktop.recent(value)),'recent-remove':()=>eoDesktop.removeRecent(value).then(()=>refreshHome()).catch(fail),'recents-clear':()=>eoDesktop.clearRecents().then(()=>refreshHome()).catch(fail),save:()=>save(),'save-as':()=>save(true),export:()=>exportCopy(),rename:()=>rename(value),pdf:()=>openPrint(false),print:()=>openPrint(true),'pdf-now':()=>pdf(false,undefined,value),'print-now':()=>pdf(true,undefined,value),help:()=>eoDesktop.help(),about:()=>eoDesktop.about(),quit:()=>eoDesktop.quit(),settings:()=>showOptions(),fonts:()=>fontConsent(),'move-menu':()=>eoDesktop.moveMenu().catch(fail),close:()=>info?.capture?returnHome():eoDesktop.closeTab().catch(fail),home:()=>returnHome(),cancel:()=>abort?.abort()}[action]||(()=>{}))();}
 
 const fail=(error,saveError=false)=>{if(EODesktopErrors.cancelled(error)){window.EOLocalFailure=null;status('');return}const reason=EODesktopErrors.message(error,info?.strings);window.EOLocalFailure=reason;status('');EOOfficeAlert.show(document,{message:reason,detail:typeof error==='string'?error:error?.reason||error?.message||'',error:error instanceof Error?error:null,strings:info?.strings,name:file?.name,diagnostics:saveError?()=>eoDesktop.copySaveDiagnostics().catch(()=>{}):null});};
 function buttons(busy) {
@@ -610,37 +610,47 @@ function modal(title){
  const heading=document.createElement('h2');heading.id='desktop-dialog-title-'+(++dialogSerial);heading.textContent=title;box.setAttribute('aria-labelledby',heading.id);box.append(heading);
  document.body.append(box);box.addEventListener('close',()=>box.remove(),{once:true});box.showModal();return box;
 }
-function showEnvelope(sizes){
+function showMailing(sizes,labels=false){
  if(!Array.isArray(sizes)||!sizes.length||opening||operationBusy||closeCheck||info?.capture)return;
- const box=modal(t('envelope')),form=document.createElement('form'),hint=document.createElement('p');
+ const box=modal(t(labels?'labels':'envelope')),form=document.createElement('form'),hint=document.createElement('p');
  box.className+=' desktop-envelope';
  const label=(key,control)=>{const row=document.createElement('label'),span=document.createElement('span');span.textContent=t(key);row.append(span,control);form.append(row);};
  const size=document.createElement('select');
  for(const item of sizes){const option=document.createElement('option');option.value=item.id;option.textContent=item.label+' · '+item.dimensions;size.append(option);}
- if(info.region&&!/-(?:US|CA)$/i.test(info.region)&&sizes.some(item=>item.id==='dl'))size.value='dl';
- label('envelopeSize',size);
- const delivery=document.createElement('textarea'),sender=document.createElement('textarea');
- for(const control of [delivery,sender]){control.dir='auto';control.autocomplete='off';control.spellcheck=false;control.maxLength=600;}
- delivery.required=true;delivery.rows=5;sender.rows=3;
- label('envelopeDelivery',delivery);label('envelopeReturn',sender);
- hint.id='desktop-envelope-status-'+dialogSerial;hint.setAttribute('role','status');
- delivery.setAttribute('aria-describedby',hint.id);sender.setAttribute('aria-describedby',hint.id);form.append(hint);
+ const regional=labels?'a4-14':'dl';
+ if(info.region&&!/-(?:US|CA)$/i.test(info.region)&&sizes.some(item=>item.id===regional))size.value=regional;
+ label(labels?'labelSheet':'envelopeSize',size);
+ const delivery=document.createElement('textarea'),sender=labels?null:document.createElement('textarea');
+ const addresses=sender?[delivery,sender]:[delivery];
+ for(const control of addresses){control.dir='auto';control.autocomplete='off';control.spellcheck=false;control.maxLength=600;}
+ delivery.required=true;delivery.rows=5;if(sender)sender.rows=3;
+ label(labels?'labelText':'envelopeDelivery',delivery);if(sender)label('envelopeReturn',sender);
+ const selected=()=>sizes.find(item=>item.id===size.value);
+ if(labels){
+  const note=document.createElement('p');note.id='desktop-label-limit-'+dialogSerial;form.append(note);
+  const limits=()=>{const row=selected();if(row)note.textContent=t('labelsLimit').replace('{lines}',row.maxLines).replace('{chars}',row.maxChars)+' '+t('labelsPrintHint');};
+  size.addEventListener('change',limits);limits();
+  delivery.setAttribute('aria-describedby',note.id);
+ }
+ hint.id='desktop-envelope-status-'+dialogSerial;hint.setAttribute('role','status');form.append(hint);
+ for(const control of addresses){const description=control.getAttribute('aria-describedby');control.setAttribute('aria-describedby',description?description+' '+hint.id:hint.id);}
  const buttons=document.createElement('div');buttons.className='desktop-dialog-actions';
  const cancel=document.createElement('button');cancel.type='button';cancel.textContent=t('cancel');cancel.onclick=()=>box.close();
- const create=document.createElement('button');create.type='submit';create.textContent=t('envelopeCreate');buttons.append(cancel,create);form.append(buttons);
+ const create=document.createElement('button');create.type='submit';create.textContent=t(labels?'labelsCreate':'envelopeCreate');buttons.append(cancel,create);form.append(buttons);
  box.addEventListener('cancel',event=>{if(create.disabled)event.preventDefault();});
  form.addEventListener('submit',event=>{
   event.preventDefault();if(create.disabled||opening||operationBusy||closeCheck)return;
-  const tooLong=(value,lines)=>{value=value.trim();return value.split('\n').length>lines||value.split('\n').some(line=>Array.from(line.trim()).length>48);};
-  if(!delivery.value.trim()||tooLong(delivery.value,6)||tooLong(sender.value,4)){
-   hint.textContent=t('envelopeInvalid');return;
+  const tooLong=(value,lines,chars)=>{const source=value.trim().split('\n');return source.length>lines||source.some(line=>Array.from(line.trim()).length>chars);};
+  const preset=selected();
+  if(!preset||!delivery.value.trim()||tooLong(delivery.value,labels?preset.maxLines:6,labels?preset.maxChars:48)||(sender&&tooLong(sender.value,4,48))){
+   hint.textContent=t(labels?'labelsInvalid':'envelopeInvalid');return;
   }
-  const request={size:size.value,deliveryAddress:delivery.value,returnAddress:sender.value};
-  const controls=[size,delivery,sender,cancel,create];
+  const request=labels?{size:size.value,labelText:delivery.value}:{size:size.value,deliveryAddress:delivery.value,returnAddress:sender.value};
+  const controls=[size,...addresses,cancel,create];
   for(const control of controls)control.disabled=true;
   form.setAttribute('aria-busy','true');hint.textContent='';
   void run(async()=>{
-   try{const document=await eoDesktop.createEnvelope(request);box.close();return document;}
+   try{const document=await (labels?eoDesktop.createLabels(request):eoDesktop.createEnvelope(request));box.close();return document;}
    catch(error){hint.textContent=EODesktopErrors.message(error,info.strings);}
    finally{for(const control of controls)control.disabled=false;form.removeAttribute('aria-busy');}
   });

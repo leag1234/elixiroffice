@@ -34,9 +34,12 @@ function render(container,info,actions,view='home'){
    tile.append(thumb,element('span','tile-label',template.title||t(template.titleKey)));tile.dataset.template=template.id;tiles.append(tile);
   }
   section.append(tiles);
-  if(view==='new'&&!info.capture&&info.envelopeSizes?.length){
-   const envelope=button(t('envelope'),()=>actions('envelope',info.envelopeSizes));envelope.dataset.action='envelope';
-   section.append(envelope);
+  if(view==='new'&&!info.capture){
+   for(const [command,options] of [['envelope',info.envelopeSizes],['labels',info.labelSizes]]){
+    if(!options?.length)continue;
+    const mailing=button(t(command),()=>actions(command,options));mailing.dataset.action=command;
+    section.append(mailing);
+   }
   }
   main.append(section);
   if(view==='new'&&!info.capture&&Array.isArray(info.personalTemplates)){

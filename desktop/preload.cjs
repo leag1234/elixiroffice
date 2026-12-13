@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld('eoDesktop', Object.freeze({
   clearRecents: () => ipcRenderer.invoke('eo:recents-clear'),
   create: format => ipcRenderer.invoke('eo:new', format),
   createEnvelope: request => ipcRenderer.invoke('eo:new-envelope', request),
+  createLabels: request => ipcRenderer.invoke('eo:new-labels', request),
   drop: file => ipcRenderer.invoke('eo:drop', webUtils.getPathForFile(file)),
   rename: (token, name) => ipcRenderer.invoke('eo:rename', token, name),
   copySaveDiagnostics: () => ipcRenderer.invoke('eo:copy-save-diagnostics'),

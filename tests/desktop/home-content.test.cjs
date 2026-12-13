@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-function fixture({embedded=false,language='en',recents=[],personalTemplates,personalResponse,envelopeSizes,capture=false}={}){
+function fixture({embedded=false,language='en',recents=[],personalTemplates,personalResponse,envelopeSizes,labelSizes,capture=false}={}){
  const document={createElement:tag=>new Element(tag),createElementNS:(ns,tag)=>new Element(tag,ns)};
  class Element{
   constructor(tag,ns){this.tagName=tag;this.namespaceURI=ns;this.ownerDocument=document;this.children=[];this.attrs={};this.dataset={};this.className='';this.value='';this.classList={add:name=>{this.className+=' '+name}}}
@@ -14,7 +14,7 @@ function fixture({embedded=false,language='en',recents=[],personalTemplates,pers
   get textContent(){return this.value+this.children.map(node=>node.textContent).join('')}
  }
  const container=new Element('div'),actions=[],strings=language==='fr'?{home:'Accueil',new:'Nouveau',open:'Ouvrir',options:'Options',help:'Aide',about:'À propos',recent:'Récents',browse:'Parcourir',privacy:'Les documents restent sur cet ordinateur'}:{home:'Home',new:'New',open:'Open',options:'Options',help:'Help',about:'About',recent:'Recent',browse:'Browse',privacy:'Documents stay on this computer'};
- const info={embedded,language,recents,personalTemplates,envelopeSizes,capture,strings:{...require('../../desktop/envelope.cjs').strings,...require('../../desktop/personal-template-strings.cjs'),...strings,blankDoc:'Blank document',blankBook:'Blank workbook',blankSlide:'Blank presentation',name:'Name',modified:'Date modified',noRecent:'No recent documents'},templates:Array.from({length:4},(_,i)=>({id:'public-'+i,title:'Public template '+i,thumb:language+'/public-'+i+'.png'}))};
+ const info={embedded,language,recents,personalTemplates,envelopeSizes,labelSizes,capture,strings:{...require('../../desktop/envelope.cjs').strings,...require('../../desktop/labels.cjs').strings,...require('../../desktop/personal-template-strings.cjs'),...strings,blankDoc:'Blank document',blankBook:'Blank workbook',blankSlide:'Blank presentation',name:'Name',modified:'Date modified',noRecent:'No recent documents'},templates:Array.from({length:4},(_,i)=>({id:'public-'+i,title:'Public template '+i,thumb:language+'/public-'+i+'.png'}))};
  const window={EOHomeTheme:{bind(){}}};
  vm.runInNewContext(fs.readFileSync(process.env.EO_HOME_SOURCE||path.join(__dirname,'../../desktop/home.js'),'utf8'),{window,Intl,Date});
  const render=view=>window.EODesktopHome.render(container,info,(...args)=>{actions.push(args);return personalResponse?.(...args);},view);
@@ -99,4 +99,19 @@ test('New offers the envelope action in both Home shells, never Open or capture'
  }
  const captured=fixture({embedded:true,envelopeSizes,capture:true});captured.render('new');
  assert.equal(captured.all(node=>node.dataset.action==='envelope').length,0);
+});
+
+
+test('standalone and editor New expose an independent label-sheet action',()=>{
+ const labelSizes=[{id:'letter-30',label:'US Letter · 30',dimensions:'2⅝ × 1 in',maxLines:3,maxChars:32}];
+ for(const embedded of [false,true]){
+  const f=fixture({embedded,labelSizes});
+  const find=()=>f.all(node=>node.dataset.action==='labels');
+  f.render('home');assert.equal(find().length,0);
+  f.render('open');assert.equal(find().length,0);
+  f.render('new');assert.equal(find().length,1);assert.equal(find()[0].textContent,'Labels');find()[0].onclick();
+  assert.deepEqual(f.actions.at(-1),['labels',labelSizes]);
+ }
+ const captured=fixture({embedded:true,labelSizes,capture:true});captured.render('new');
+ assert.equal(captured.all(node=>node.dataset.action==='labels').length,0);
 });

@@ -29,6 +29,7 @@ const assets = app.isPackaged ? path.join(process.resourcesPath,'assets') : path
 let conversionRuntime;
 const personalTemplates=require('./personal-templates.cjs');
 const envelopes=require('./envelope.cjs');
+const labels=require('./labels.cjs');
 const defaultSaveFormat=require('./default-save-format.cjs');
 const editLocation=require('./edit-location.js');
 const quickAccess=require('./quick-access.cjs');
@@ -87,7 +88,7 @@ let captureOptions,captureStartupError;
 let languageInfo,defaultDocumentLanguage;
 function documentLanguage(){return captureOptions?languageInfo.language:defaultDocumentLanguage;}
 const fatalFallback={fatalMessage:'ElixirOffice encountered an unexpected problem and needs to close.',fatalDetail:'Changes not yet saved may be lost. Open the app again to continue.',close:'Close'};
-const tabEnglish={...defaultSaveFormat.strings,...envelopes.strings,...blankPdfForm.strings,...require('./personal-template-strings.cjs'),...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
+const tabEnglish={...defaultSaveFormat.strings,...envelopes.strings,...labels.strings,...blankPdfForm.strings,...require('./personal-template-strings.cjs'),...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
 function localizedStrings(){
  const strings={...languageInfo?.strings};
  for(const [key,value] of Object.entries(tabEnglish))if(typeof strings[key]!=='string'||!strings[key].trim())strings[key]=value;
@@ -472,15 +473,15 @@ async function prepareDocument(prepare){
   const owner=registry.window(document.windowId);win=owner.window;owner.window.show();owner.window.focus();return null;
  }catch(error){documentFiles.forget(document.id);removeFailedSession(document);throw error;}
 }
-function newFromBuiltIn(source,bytes,name,{envelope=false}={}){
- const format=defaultSaveFormat.forNewDocument(source,captureOptions||envelope?'office':settings.defaultSaveFormat);
+function newFromBuiltIn(source,bytes,name,{stagedOffice=false}={}){
+ const format=defaultSaveFormat.forNewDocument(source,captureOptions||stagedOffice?'office':settings.defaultSaveFormat);
  const current={token:crypto.randomUUID(),name:name+'.'+format,format,target:null};
- clearDestination();documentState().current=current;documentState().dirty=envelope;title();
+ clearDestination();documentState().current=current;documentState().dirty=stagedOffice;title();
  // These shipped inputs are still OOXML and preserve their localized content.
  // Only the renderer's open payload carries the seed format for local conversion;
  // the working document and its first Save already have the selected format.
  return {token:current.token,name:current.name,format,bytes:new Uint8Array(bytes),runtime:conversionRuntime,
-   ...(source===format?{}:{sourceFormat:source}),...(envelope?{newContent:true}:{})};
+   ...(source===format?{}:{sourceFormat:source}),...(stagedOffice?{newContent:true}:{})};
 }
 async function newBlank(format){
  return prepareDocument(async()=>{
@@ -1113,7 +1114,7 @@ async function start() {
     });
     const templates=JSON.parse(await fs.readFile(path.join(assets,'desktop-home/templates.json'),'utf8'));
     const fontOptions=await templateFonts(templates,documentLanguage(),documentState().pending.length>0||!!documentState().initialSelection);
-    return {templates:templates.map(item=>require('./templates.cjs').resolve(item,documentLanguage(),fontOptions)),personalTemplates:captureOptions?undefined:personalList(),envelopeSizes:captureOptions?undefined:envelopes.sizes.map(({id,label,dimensions})=>({id,label,dimensions})),recents};
+    return {templates:templates.map(item=>require('./templates.cjs').resolve(item,documentLanguage(),fontOptions)),personalTemplates:captureOptions?undefined:personalList(),envelopeSizes:captureOptions?undefined:envelopes.sizes.map(({id,label,dimensions})=>({id,label,dimensions})),labelSizes:captureOptions?undefined:labels.publicSizes(),recents};
   });
   handle('return-home',()=>operation(async()=>{
     const decision=await discard(true);if(decision!==true)return decision;
@@ -1186,7 +1187,15 @@ async function start() {
     try{bytes=envelopes.create(request,documentLanguage());}catch(error){
       if(error?.code==='ENVELOPE_INVALID')throw Error(t('envelopeInvalid'));throw error;
     }
-    return prepareDocument(()=>newFromBuiltIn('docx',bytes,t('envelope'),{envelope:true}));
+    return prepareDocument(()=>newFromBuiltIn('docx',bytes,t('envelope'),{stagedOffice:true}));
+  }));
+  handle('new-labels',request=>operation(()=>{
+    if(captureOptions)throw Error('Label creation is unavailable in capture mode');
+    let bytes;
+    try{bytes=labels.create(request,documentLanguage());}catch(error){
+      if(error?.code==='LABELS_INVALID')throw Error(t('labelsInvalid'));throw error;
+    }
+    return prepareDocument(()=>newFromBuiltIn('docx',bytes,t('labels'),{stagedOffice:true}));
   }));
   handle('state',(token,modified)=>{if(!documentState().current||token!==documentState().current.token)return false;documentState().dirty=modified===true;title();return true});
   handle('rename',(token,name)=>operation(async()=>{

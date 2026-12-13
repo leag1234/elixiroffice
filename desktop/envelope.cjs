@@ -59,10 +59,13 @@ function create(request,language='en'){
  const deliveryBefore=Math.max(0,Math.round(size.height*.44)-margin-from.length*leading);
  const paragraph=(line,left,before=0)=>'<w:p><w:pPr><w:spacing w:before="'+before+'" w:after="0" w:line="'+leading+'" w:lineRule="exact"/><w:ind w:left="'+left+'"/><w:jc w:val="left"/></w:pPr><w:r><w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="'+lang+'"/></w:rPr><w:t xml:space="preserve">'+xml(line)+'</w:t></w:r></w:p>';
  const body=from.map(line=>paragraph(line,0)).join('')+to.map((line,index)=>paragraph(line,deliveryLeft,index?0:deliveryBefore)).join('');
+ return wordPackage(body+'<w:sectPr><w:pgSz w:w="'+size.width+'" w:h="'+size.height+'" w:orient="landscape"/><w:pgMar w:top="'+margin+'" w:right="'+margin+'" w:bottom="'+margin+'" w:left="'+margin+'" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>');
+}
+function wordPackage(body){
  return archive([
   ['[Content_Types].xml',preamble+'<Types xmlns="'+types+'"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
   ['_rels/.rels',preamble+'<Relationships xmlns="'+packageRelationships+'"><Relationship Id="rId1" Type="'+relationships+'/officeDocument" Target="word/document.xml"/></Relationships>'],
-  ['word/document.xml',preamble+'<w:document xmlns:w="'+word+'"><w:body>'+body+'<w:sectPr><w:pgSz w:w="'+size.width+'" w:h="'+size.height+'" w:orient="landscape"/><w:pgMar w:top="'+margin+'" w:right="'+margin+'" w:bottom="'+margin+'" w:left="'+margin+'" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>'],
+  ['word/document.xml',preamble+'<w:document xmlns:w="'+word+'"><w:body>'+body+'</w:body></w:document>'],
  ]);
 }
-module.exports={sizes,strings,create};
+module.exports={sizes,strings,create,wordPackage,xml,toTwips};

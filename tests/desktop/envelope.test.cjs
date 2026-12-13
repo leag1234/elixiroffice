@@ -46,10 +46,9 @@ test('main routes typed envelopes from New to a new unsaved DOCX with no implici
   assert.equal((await e.invoke('home')).recents.length,0);
  }finally{await e.cleanup();}
 });
-const runtime=process.env.EO_X2T_RELEASE;
-test('actual x2t roundtrip retains editable envelope addresses and exact paper size',{skip:!runtime},async()=>{
- const converter=require(path.resolve(runtime,'x2t.js'));
- const convert=async(input,from,to)=>{
+const runtime=process.env.EO_X2T_RELEASE,labels=require('../../desktop/labels.cjs');
+async function convert(input,from,to){
+  const converter=require(path.resolve(runtime,'x2t.js'));
   const codes={docx:65,doct:8193},mod=await converter({noInitialRun:true,print(){},printErr(){}}),vfs=mod.FS;
   for(const folder of ['/work','/tmp/conversion','/fonts'])vfs.mkdirTree(folder);
   const source='/work/input.'+from,destination='/work/output.'+to;
@@ -58,11 +57,60 @@ test('actual x2t roundtrip retains editable envelope addresses and exact paper s
   let status;try{status=mod.callMain(['/task.xml']);}catch(error){if(typeof error.status!=='number')throw error;status=error.status;}
   assert.equal(status,0,from+' to '+to);
   return vfs.readFile(destination);
- };
+}
+test('actual x2t roundtrip retains editable envelope addresses and exact paper size',{skip:!runtime},async()=>{
  for(const size of sizes){
   const input=build(size.id),internal=await convert(input,'docx','doct'),output=await convert(internal,'doct','docx'),text=document(output);
   const page=text.match(/<w:pgSz\b([^>]*)\/?\s*>/)?.[1];assert.ok(page,'Exported Word section has a paper size');
   assert.match(page,new RegExp('w:w="'+size.width+'"'));assert.match(page,new RegExp('w:h="'+size.height+'"'));
   assert.match(text,/Public &amp; &lt;recipient&gt;/);assert.match(text,/Public sender/);
  }
+});
+
+const labelText='Example Recipient & <mail>\nÉlodie 東京';
+const labelDoc=size=>labels.create({size,labelText},'en');
+function verifyGrid(text,preset){
+ const matches=(pattern,value=text)=>Array.from(value.matchAll(pattern),match=>match[1]);
+ const attribute=(element,name)=>element.match(new RegExp('(?:^| )w:'+name+'="([^"]+)"'))?.[1];
+ const [page]=matches(/<w:pgSz\b([^>]*)\/?\s*>/g);
+ assert.equal(Number(attribute(page,'w')),preset.pageW);assert.equal(Number(attribute(page,'h')),preset.pageH);
+ const [table]=matches(/<w:tbl>([\s\S]*?)<\/w:tbl>/g);
+ const grid=matches(/<w:gridCol\b([^>]*)\/?\s*>/g,table).map(el=>Number(attribute(el,'w')));
+ assert.deepEqual(grid,Array.from({length:2*preset.columns-1},(_,i)=>i%2?preset.gap:preset.labelW));
+ const rows=matches(/<w:trHeight\b([^>]*)\/?\s*>/g,table);
+ assert.equal(rows.length,preset.rows);
+ for(const row of rows){assert.equal(Number(attribute(row,'val')),preset.labelH);assert.equal(attribute(row,'hRule'),'exact');}
+ assert.equal((table.match(/Example Recipient/g)||[]).length,preset.columns*preset.rows);
+ const insets=matches(/<w:ind\b([^>]*)\/?\s*>/g,table);
+ assert.ok(insets.length>=preset.columns*preset.rows);
+ for(const inset of insets){assert.equal(attribute(inset,'left'),'120');assert.equal(attribute(inset,'right'),'120');}
+ assert.match(table,/&amp; &lt;mail&gt;/);assert.match(table,/Élodie 東京/);
+}
+test('labels use actual paper dimensions, exact rows, spacer columns, and editable repeated text',()=>{
+ for(const size of labels.sizes)verifyGrid(document(labelDoc(size.id)),size);
+ assert.deepEqual(labels.publicSizes().map(row=>row.id),['letter-30','letter-10','a4-14']);
+});
+test('label input rejects unknown layouts, blank strings and overflow based on the preset',()=>{
+ for(const [size,labelText] of [['other','x'],['letter-30',''],['letter-30','x'.repeat(33)],['letter-30','a\nb\nc\nd'],['a4-14','bad\u0001x']]){
+  assert.throws(()=>labels.create({size,labelText}),{code:'LABELS_INVALID'});
+ }
+ assert.doesNotThrow(()=>labels.create({size:'letter-10',labelText:'a\nb\nc\nd'}));
+});
+test('actual x2t label roundtrip preserves all presets’ editable text, paper size and grid geometry',{skip:!runtime},async()=>{
+ for(const size of labels.sizes){
+  const internal=await convert(labelDoc(size.id),'docx','doct'),output=await convert(internal,'doct','docx');
+  verifyGrid(document(output),size);
+ }
+});
+test('main creates unsaved label sheets without changing the default format or Recents',async()=>{
+ const e=await m.exports.boot({platform:'linux',fontSettings:{defaultSaveFormat:'opendocument'}});
+ try{
+  const home=await e.invoke('home');assert.deepEqual(Array.from(home.labelSizes,row=>row.id),['letter-30','letter-10','a4-14']);
+  await assert.rejects(e.invoke('new-labels',{size:'unknown',labelText:'Hello'}),/selected sheet/);
+  const sheet=await e.invoke('new-labels',{size:'a4-14',labelText});
+  assert.equal(sheet.format,'docx');assert.equal(sheet.name,'Labels.docx');assert.equal(sheet.newContent,true);
+  assert.equal(await e.invoke('default-save-format'),'opendocument');
+  assert.equal((await e.invoke('home')).recents.length,0);
+  verifyGrid(document(sheet.bytes),labels.sizes.at(-1));
+ }finally{await e.cleanup();}
 });
