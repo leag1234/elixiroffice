@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const path=require('node:path');
+const baseline=process.env.EO_WARM_RENDERER_TEST_SOURCE;
+const source=fs.readFileSync(baseline||path.join(__dirname,'../../desktop/renderer.js'),'utf8');
+const renderer=source.slice(source.indexOf('async function warmEditor()'),source.indexOf("window.addEventListener('eo:backstage-visibility'"));
+const runtime='eoapp://desktop.elixiroffice.invalid/runtime/';
+const conversionUrl='/sdkjs/common/wasm-convert/worker.js';
+
+function setup(){
+ const workers=[],failures=[];
+ let state,ready,readRuntime=0,handoff,paint,activeFrame,currentWorker;
+ const window={};
+ const buttonState={};
+ class Worker{
+  constructor(url){this.url=url;this.messages=[];this.terminated=0;workers.push(this);}
+  postMessage(message){this.messages.push(message);}
+  terminate(){this.terminated++;}
+ }
+ function makeFrame(){
+  const frame={Worker,URL,location:{href:'https://example.invalid/editor/'},
+   EOWasmConvert:{formats:{},convert(){}},
+   Common:{ElixirLocal:{prepare(){}}},
+  };
+  const main={api:{},loadDocument(){
+   const candidate=new frame.Worker(conversionUrl);
+   currentWorker=candidate;
+   // Stand in for the conversion client that disposes its consumed worker.
+   candidate.terminate();
+   throw Error('Fixture reached document loading');
+  }};
+  for(const editor of ['DE','SSE','PDFE','PE'])frame[editor]={getController:()=>main};
+  return frame;
+ }
+ let ctx;
+ const feedback={dispose(){},reset(){}};
+ const context={
+  window,Worker,AbortController,info:{language:'en',strings:{}},opening:false,editor:null,
+  frame:null,main:null,controller:null,abort:null,compactChrome:null,pdfCompatibility:null,
+  recoveryNotified:null,lastRecovery:null,lastOperation:null,openingOperation:null,file:null,feedback:null,
+  EOMarkdownWriter:{},EODesktopAI:async()=>{},buttons(){},installFonts:async()=>{},
+  $:()=>buttonState,t:key=>key,status(){},script:async()=>{},refreshHome:async()=>{},
+  fail:error=>failures.push(error),recent:async()=>{},openPerformance(){},operationEvent(){},
+  document:{body:{},querySelector:()=>activeFrame&&{contentWindow:activeFrame}},
+  eoDesktop:{
+   perfTrace(){},warmRuntime:async()=>{readRuntime++;return runtime;},
+   warmReady:async()=>{ready=window.EOWarmEditor;handoff?.();},author:async()=>'',
+  },
+  DocsAPI:{DocEditor:class{
+   constructor(_,opts){activeFrame=makeFrame();queueMicrotask(()=>opts.events.onAppReady());}
+   destroyEditor(){activeFrame=null;}
+  }},
+  EOOperationFeedback:{mount:()=>feedback,paint:()=>paint?.(),isolate:x=>x},
+  Common:{ElixirLocalOperation:{create:()=>({begin:()=>({phase(){},fail(){}})})}},
+  performance,crypto:{randomUUID:()=> 'fixture'},
+ };
+ ctx=vm.createContext(context);
+ state=vm.runInContext(renderer+'\n;({warmEditor,open,cancel:()=>abort.abort()})',ctx);
+ return {state,workers,failures,readRuntime:()=>readRuntime,ready:()=>ready,
+  onReady:fn=>{handoff=fn;},onPaint:fn=>{paint=fn;},currentWorker:()=>currentWorker};
+}
+const input=(format='docx',location=runtime)=>({format,runtime:location,token:'fixture',name:'Fixture.'+format});
+
+test('warm readiness includes the exact runtime for immediate document handoff',async()=>{
+ const e=setup();
+ e.onReady(()=>assert.equal(e.ready()?.runtime,runtime));
+ assert.equal(await e.state.warmEditor(),true);
+ await e.state.open(input());
+ assert.equal(e.readRuntime(),1);
+ assert.equal(e.workers.length,1,'no redundant conversion worker should start');
+ assert.equal(e.currentWorker(),e.workers[0]);
+ assert.deepEqual(JSON.parse(JSON.stringify(e.workers[0].messages)),[{prepare:true,runtime}]);
+ assert.equal(e.workers[0].terminated,1);
+ assert.equal(e.failures[0]?.message,'Fixture reached document loading');
+});
+
+test('an incompatible runtime retires the idle worker before starting a new one',async()=>{
+ const e=setup();
+ assert.equal(await e.state.warmEditor(),true);
+ const other=runtime+'other/';
+ await e.state.open(input('docx',other));
+ assert.equal(e.workers.length,2);
+ assert.equal(e.workers[0].terminated,1);
+ assert.equal(e.workers[1].messages[0].runtime,other);
+ assert.equal(e.currentWorker(),e.workers[1]);
+});
+
+test('an early cancelled open frees the idle worker without starting another',async()=>{
+ const e=setup();
+ assert.equal(await e.state.warmEditor(),true);
+ e.onPaint(()=>e.state.cancel());
+ await e.state.open(input());
+ assert.equal(e.workers.length,1);
+ assert.equal(e.workers[0].terminated,1);
+ assert.equal(e.currentWorker(),undefined);
+ assert.equal(e.failures[0]?.name,'AbortError');
+});
+
+test('an incompatible document type does not inherit a word editor worker',async()=>{
+ const e=setup();
+ await e.state.warmEditor();
+ await e.state.open(input('xlsx'));
+ assert.equal(e.workers.length,2);
+ assert.equal(e.workers[0].terminated,1);
+ assert.equal(e.currentWorker(),e.workers[1]);
+});

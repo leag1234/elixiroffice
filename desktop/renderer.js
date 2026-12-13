@@ -202,8 +202,9 @@ async function warmEditor() {
   opening=true;window.EOLocalFailure=null;abort=new AbortController();
   let preparedWorker;
   try{
+    const runtime=await eoDesktop.warmRuntime();
     eoDesktop.perfTrace({phase:'warm-editor',name:'worker-start',ms:0});preparedWorker=new Worker('/example/local-assets/sdkjs/common/desktop/legacy-worker.js');
-    preparedWorker.postMessage({prepare:true,runtime:await eoDesktop.warmRuntime()});
+    preparedWorker.postMessage({prepare:true,runtime});
     const kind='word';eoDesktop.perfTrace({phase:'warm-editor',name:'editor-start',ms:0});
     $('home').hidden=true;$('workspace').hidden=false;
     await new Promise((resolve,reject)=>{
@@ -229,7 +230,7 @@ async function warmEditor() {
             eoDesktop.perfTrace({phase:'warm-editor',name:'imports-done',ms:0});main=frame.DE.getController('Main');
             frame.Common.ElixirLocal.prepare(main.api,main,{mailMerge:true});
             await installFonts(frame,true,()=>frame===document.querySelector('#workspace iframe')?.contentWindow,main.api);
-            eoDesktop.perfTrace({phase:'warm-editor',name:'fonts-done',ms:0});window.EOWarmEditor={worker:preparedWorker,frame,main,kind};eoDesktop.perfTrace({phase:'warm-editor',name:'warm-editor-ready',ms:0});void eoDesktop.warmReady();
+            eoDesktop.perfTrace({phase:'warm-editor',name:'fonts-done',ms:0});window.EOWarmEditor={worker:preparedWorker,runtime,frame,main,kind};eoDesktop.perfTrace({phase:'warm-editor',name:'warm-editor-ready',ms:0});void eoDesktop.warmReady();
             resolve();
           }catch(error){reject(error)}
         },onError:event=>{eoDesktop.perfTrace({phase:'warm-editor',name:'error-event',ms:0,meta:{event:JSON.stringify(event)}});reject(Error(event.data?.errorDescription||'Local editor failed'))}}
@@ -247,13 +248,14 @@ async function warmEditor() {
 async function open(selected) {
   if(!selected||opening)return;
   opening=true;recoveryNotified=false;buttons(true);window.EOLocalFailure=null;window.EOLocalSession=null;abort=new AbortController();
-  let preparedWorker;
-  const cancelPreparation=()=>{preparedWorker?.terminate();preparedWorker=null};
+  let preparedWorker,idleWorker;
+  const cancelPreparation=()=>{preparedWorker?.terminate();preparedWorker=null;idleWorker?.terminate();idleWorker=null};
   abort.signal.addEventListener('abort',cancelPreparation,{once:true});
   try {
-    const warm=window.EOWarmEditor;window.EOWarmEditor=null;
+    const warm=window.EOWarmEditor;window.EOWarmEditor=null;idleWorker=warm?.worker;
     const format=selected.format,kind={pdf:'pdf',docx:'word',odt:'word',xlsx:'cell',ods:'cell',pptx:'slide',odp:'slide'}[format];
     const warmUsable=!!warm?.frame&&warm.kind===kind&&warm.frame===document.querySelector('#workspace iframe')?.contentWindow;
+    if(!warmUsable||format==='pdf'||warm.runtime!==selected.runtime){idleWorker?.terminate();idleWorker=null;}
     if(!kind)throw Error('Unsupported local format');
     if(!warmUsable){
       compactChrome?.dispose();compactChrome=null;pdfCompatibility?.dispose();pdfCompatibility=null;controller?.dispose();controller=null;editor?.destroyEditor();
@@ -263,10 +265,11 @@ async function open(selected) {
     await EOOperationFeedback.paint(window);
     const timings={selected:performance.now()};
     // Compile for this opening while the editor UI loads; never reuse a document FS.
+    if(abort.signal.aborted)throw Object.assign(Error('Opening cancelled'),{name:'AbortError',code:'cancelled'});
     if(file.format!=='pdf'){openingOperation.phase('loading-runtime');
-      if(warm?.worker&&warm.runtime===file.runtime)preparedWorker=warm.worker;
+      if(idleWorker){preparedWorker=idleWorker;idleWorker=null;}
       else{preparedWorker=new Worker('/example/local-assets/sdkjs/common/desktop/legacy-worker.js');preparedWorker.postMessage({prepare:true,runtime:file.runtime});}
-    }else warm?.worker?.terminate();
+    }
     $('home').hidden=true;$('workspace').hidden=false;status(t('open')+' '+EOOperationFeedback.isolate(file.name)+'…');
     const authorName=await eoDesktop.author();
     const initialize=async()=>{
@@ -759,7 +762,7 @@ document.addEventListener('dragleave',()=>document.body.classList.remove('drag')
  info=await eoDesktop.locale();$('message').querySelector('.eo-message-close').setAttribute('aria-label',t('opClose'));window.EODesktopStrings=Object.freeze(info.strings);document.documentElement.lang=info.language;document.documentElement.dir=['ar','he','ur'].includes(info.language)?'rtl':'ltr';
  releaseBanner=EOReleaseBanner.create({document,bridge:eoDesktop,t});
  window.addEventListener('pagehide',()=>releaseBanner?.dispose(),{once:true});
- eoDesktop.onWarmEditor(async()=>{if(await warmEditor())window.EOWarmEditor.runtime=await eoDesktop.warmRuntime();});void eoDesktop.warmEditor();
+ eoDesktop.onWarmEditor(warmEditor);void eoDesktop.warmEditor();
  if(!info.warm){await refreshHome();pendingRequested=true;await drainPending();}
  window.EODesktopReady=true;await eoDesktop.desktopReady();
  await offerRecovery();
