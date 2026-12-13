@@ -821,7 +821,10 @@ async function select(filename,prepared,{readOnly=false}={}) {
   documentState().current={...metadata,sourceTarget:opened.target,token:crypto.randomUUID(),name:path.basename(opened.target),format,sourceFormat,temporary:tempLocation.isTemporaryPath(opened.target),readOnly:readOnly===true};
   documentState().current.protected=password.encrypted(bytes,sourceFormat);documentState().current.recoveryLocked=documentState().current.protected;
   if(format!==sourceFormat){documentState().current.target=null;documentState().current.name=path.basename(opened.target).replace(/\.[^.]+$/,'.'+format)}
-  documentState().dirty=false;title();await remember(opened.target);
+  documentState().dirty=false;title();
+  // Recent history is best-effort. Queue the write now, but don't delay the editor
+  // on the preference file. Normal close still drains the preference queue.
+  void remember(opened.target).catch(()=>safety.log('file-error'));
   return {token:documentState().current.token,name:documentState().current.name,bytes:new Uint8Array(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,runtime:conversionRuntime};
 }
 let homeFontDiscovery,homeFontGeneration;

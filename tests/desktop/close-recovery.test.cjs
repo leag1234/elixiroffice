@@ -449,3 +449,30 @@ test('ordinary startup print-job root still reaps interrupted jobs in its own pr
   assert.equal((await fs.stat(path.join(env.directory,'print-jobs'))).isDirectory(),true);
  }finally{await env.cleanup()}
 });
+
+test('opening an existing document does not wait for the Recent history write',async()=>{
+ const env=await boot();
+ const target=path.join(env.directory,'Synthetic.pdf');
+ await fs.writeFile(target,'%PDF-1.4\n%%EOF\n');
+ const writes=env.holdPreferenceWrites();
+ let selection,settled,deadline;
+ try{
+  selection=env.evaluate('enqueueFile('+JSON.stringify(target)+')');
+  for(let i=0;i<100&&!writes.calls;i++)await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(writes.calls,1,'file open queued a real preference write');
+  settled=await Promise.race([selection,new Promise(resolve=>{deadline=setTimeout(()=>resolve('blocked'),1500)})]);
+  assert.equal(settled,true,'opening must hand off before the preference write is released');
+  const opened=await env.invoke('initial');
+  assert.equal(opened.name,'Synthetic.pdf');
+  const before=JSON.parse(await fs.readFile(path.join(env.directory,'desktop-settings.json'),'utf8'));
+  assert.equal(before.recents.length,0);
+ }finally{
+  clearTimeout(deadline);writes.release();
+  try{
+   if(selection)await selection;
+   await env.evaluate('flushPreferences()');
+   const after=JSON.parse(await fs.readFile(path.join(env.directory,'desktop-settings.json'),'utf8'));
+   assert.equal(after.recents.at(0)?.name,'Synthetic.pdf','the queued write still makes Recent history durable');
+  }finally{await env.cleanup();}
+ }
+});
