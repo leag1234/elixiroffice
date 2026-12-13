@@ -36,7 +36,16 @@ const t=key=>info?.strings[key]||({recoveryFailed:'AutoRecover could not keep a 
 $('message').querySelector('.eo-message-close').addEventListener('click',()=>{$('message').hidden=true;messageHeight();});
 const status=(text,operationId)=>{statusOperation=operationId||null;const recovery=controller?.isRecoveryLocked?.()?'AutoRecover is disabled for this session because password protection was used':'';const message=[...new Set([text,recovery,frame?.EOComputerFontWarning].filter(Boolean))].join(' — ');const bar=$('message');if(!message){bar.hidden=true;delete bar.dataset.text;messageHeight();return}if(bar.dataset.text===message)return;bar.dataset.text=message;bar.querySelector('.eo-message-text').textContent=message;bar.hidden=false;messageHeight();};
 function messageHeight(){const bar=$('message');document.body.style.setProperty('--eo-message-height',bar.hidden?'0px':bar.offsetHeight+'px');}
-async function refreshHome(view='home'){const data=await eoDesktop.home();EODesktopHome.render($('home'),{...data,...info},desktopAction,view);}
+let homeRefresh=0;
+async function refreshHome(view){
+ const home=$('home'),revision=++homeRefresh;
+ const activeView=()=>home.querySelector('[aria-current="page"]')?.dataset.view;
+ const initial=activeView(),data=await eoDesktop.home();
+ if(revision!==homeRefresh||home.hidden)return;
+ // Navigation that happened during the request wins over its original page.
+ const current=activeView(),target=(current===initial?view||current:current)||'home';
+ EODesktopHome.render(home,{...data,...info},desktopAction,target);
+}
 async function returnHome(){
  try{
   let decision=await eoDesktop.returnHome();
@@ -45,7 +54,7 @@ async function returnHome(){
    decision=await eoDesktop.returnHome();
   }
   if(decision!==true)return;
-  compactChrome?.dispose();compactChrome=null;pdfCompatibility?.dispose();pdfCompatibility=null;controller?.dispose();controller=null;feedback?.dispose();feedback=null;lastOperation=null;lastRecovery=null;editor?.destroyEditor();editor=null;file=null;frame=null;main=null;window.EOLocalSession=null;$('workspace').hidden=true;$('home').hidden=false;status('');await refreshHome();
+  compactChrome?.dispose();compactChrome=null;pdfCompatibility?.dispose();pdfCompatibility=null;controller?.dispose();controller=null;feedback?.dispose();feedback=null;lastOperation=null;lastRecovery=null;editor?.destroyEditor();editor=null;file=null;frame=null;main=null;window.EOLocalSession=null;$('workspace').hidden=true;$('home').hidden=false;status('');await refreshHome('home');
  }catch(error){fail(error)}
 }
 function desktopAction(action,value){if(choosingSaveAs)return;return ({open:()=>run(()=>eoDesktop.choose()),new:()=>run(()=>eoDesktop.create(value)),template:()=>run(()=>eoDesktop.template(value)),recent:()=>run(()=>eoDesktop.recent(value)),'recent-remove':()=>eoDesktop.removeRecent(value).then(()=>refreshHome()).catch(fail),'recents-clear':()=>eoDesktop.clearRecents().then(()=>refreshHome()).catch(fail),save:()=>save(),'save-as':()=>save(true),export:()=>exportCopy(),rename:()=>rename(value),pdf:()=>openPrint(false),print:()=>openPrint(true),'pdf-now':()=>pdf(false,undefined,value),'print-now':()=>pdf(true,undefined,value),help:()=>eoDesktop.help(),about:()=>eoDesktop.about(),quit:()=>eoDesktop.quit(),settings:()=>showOptions(),fonts:()=>fontConsent(),'move-menu':()=>eoDesktop.moveMenu().catch(fail),close:()=>info?.capture?returnHome():eoDesktop.closeTab().catch(fail),home:()=>returnHome(),cancel:()=>abort?.abort()}[action]||(()=>{}))();}
@@ -372,7 +381,7 @@ async function open(selected) {
         events:{...(!info.capture&&!file.temporary?{onRequestRename:()=>{}}:{}),onAppReady:()=>initialize().then(resolve,reject),onError:event=>reject(Error(event.data?.errorDescription||'Local editor failed'))}
       });
     });
-  } catch(error){openingOperation?.fail(error);compactChrome?.dispose();compactChrome=null;pdfCompatibility?.dispose();pdfCompatibility=null;controller?.dispose();controller=null;feedback?.dispose();feedback=null;lastOperation=null;lastRecovery=null;editor?.destroyEditor();editor=null;file=null;frame=null;main=null;window.EOLocalSession=null;$('workspace').hidden=true;$('home').hidden=false;await refreshHome();fail(error)}finally{abort.signal.removeEventListener('abort',cancelPreparation);cancelPreparation();opening=false;openingOperation=null;buttons(false);recent().catch(fail)}
+  } catch(error){openingOperation?.fail(error);compactChrome?.dispose();compactChrome=null;pdfCompatibility?.dispose();pdfCompatibility=null;controller?.dispose();controller=null;feedback?.dispose();feedback=null;lastOperation=null;lastRecovery=null;editor?.destroyEditor();editor=null;file=null;frame=null;main=null;window.EOLocalSession=null;$('workspace').hidden=true;$('home').hidden=false;await refreshHome('home');fail(error)}finally{abort.signal.removeEventListener('abort',cancelPreparation);cancelPreparation();opening=false;openingOperation=null;buttons(false);recent().catch(fail)}
 }
 window.addEventListener('eo:backstage-visibility',event=>feedback?.obscure(event.detail));
 window.addEventListener('eo:saved-open',event=>run(()=>eoDesktop.savedOpen(event.detail)));
@@ -744,7 +753,7 @@ eoDesktop.onOperationStage(event=>{
  if(['awaiting-user','writing'].includes(event.phase))operationEvent({id:event.id,scope:event.scope,kind:lastOperation.kind,phase:event.phase});
 });
 eoDesktop.onAction(async (action,details)=>{
-  if(action==='font-index-ready'){fontRefreshRequested=true;const home=$('home');if(!home.hidden&&!closeCheck&&!choosingSaveAs)await refreshHome(home.querySelector('[aria-current="page"]')?.dataset.view||'home');return refreshFonts();}
+  if(action==='font-index-ready'){fontRefreshRequested=true;const home=$('home');if(!home.hidden&&!closeCheck&&!choosingSaveAs)await refreshHome();return refreshFonts();}
   if(action==='prepare-close'){closeCheck=true;return}
   if(action==='resume-close'){closeCheck=false;if(pendingRequested)setTimeout(drainPending,0);if(fontRefreshRequested)setTimeout(refreshFonts,0);return}
   if(action==='pending'){pendingRequested=true;return drainPending()}
