@@ -25,7 +25,7 @@ function setup(){
   const frame={Worker,URL,location:{href:'https://example.invalid/editor/'},
    Common:{ElixirLocal:{prepare(){}}},
   };
-  const main={api:{},loadDocument(){
+  const main={api:{},appOptions:{user:{id:"fixture"}},loadDocument(){
    loadedFrame=frame;loadedKind=kind;
    if(kind==='pdf')throw Error('Fixture reached PDF loading without conversion');
    const candidate=new frame.Worker(conversionUrl);

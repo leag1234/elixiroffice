@@ -112,3 +112,7 @@ body{padding-block-end:var(--desktop-release-height,0px);box-sizing:border-box}
 .eo-slide-layout-grid button:disabled{opacity:.5;cursor:default}
 .eo-slide-layout-grid img{display:block;inline-size:100%;block-size:auto;border:1px solid var(--border);border-radius:3px}
 .eo-slide-suggestions button:focus-visible{outline:2px solid var(--accent-border);outline-offset:2px}
+
+#message .eo-pdf-copy-offer{flex:none;margin:0;min-height:28px;padding:2px 10px;font-size:inherit}
+#message .eo-pdf-copy-offer:focus-visible{outline:2px solid var(--accent-border);outline-offset:1px}
+@media(max-width:480px){#message:has(.eo-pdf-copy-offer){flex-wrap:wrap}}
