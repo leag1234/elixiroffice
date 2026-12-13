@@ -1204,7 +1204,12 @@ async function start() {
     }
     return prepareDocument(()=>newFromBuiltIn('docx',bytes,t('labels'),{stagedOffice:true}));
   }));
-  handle('state',(token,modified)=>{if(!documentState().current||token!==documentState().current.token)return false;documentState().dirty=modified===true;title();return true});
+  handle('state',(token,modified)=>{
+   const state=documentState();if(!state.current||token!==state.current.token)return false;
+   const dirty=modified===true;
+   if(state.dirty!==dirty){state.dirty=dirty;title();}
+   return true;
+  });
   handle('pdf-begin-draft',token=>operation(async()=>{
     active(token);
     if(captureOptions||settings.openUnsupportedPdfCopies!==true)throw Error('Automatic PDF copies are disabled');

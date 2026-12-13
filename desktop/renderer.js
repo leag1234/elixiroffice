@@ -405,7 +405,7 @@ async function open(selected,{copyCandidate=false,fallback=null}={}) {
         }
         const saved=await nativeWrite(()=>eoDesktop.save(file.token,bytes,savingAs,protection,lastOperation?.id,saveAsTicket),file.token,lastOperation?.id);file.name=saved.name;setDocumentName(saved.name);file.recoveryVersion=saved.recoveryVersion;window.EOLastSave=saved;if(saved.reopen)setTimeout(function again(){if(opening||operationBusy)return void setTimeout(again,200);run(()=>eoDesktop.reopenSaved(file.token))},200);return outputOutcome(saved)},
         onProtectionLock:async()=>{const locked=await eoDesktop.passwordLock(file.token);file.recoveryVersion=locked.recoveryVersion;status('AutoRecover is disabled for this session because password protection was used');},
-        onBeforeSave:()=>{abort=new AbortController();buttons(true)},onAfterSave:()=>{buttons(false);updateDirty()},
+        onBeforeSave:()=>{abort=new AbortController();buttons(true)},onAfterSave:()=>{buttons(false);updateDirty().catch(fail)},
         onError:fail});
         // a PDF has no editor print panel here (permissions.print is false): the quick access Print button asks for the native print
         if(kind==='pdf')frame.Common.NotificationCenter.on('eo:native-print',()=>openPrint(true));
@@ -523,7 +523,26 @@ async function exportOutput(bytes,target,options={},stats,protection){
  else window.EOLastExport=saved;
  return outputOutcome(saved,print);
 }
-async function updateDirty(){if(controller)await eoDesktop.state(file.token,controller.isModified()||controller.hasPendingImages())}
+const dirtyReports=new WeakMap();
+async function updateDirty(){
+ if(!controller||!file)return;
+ const editorController=controller,token=file.token,modified=!!(editorController.isModified()||editorController.hasPendingImages());
+ const previous=dirtyReports.get(editorController);
+ if(previous?.token===token&&previous.modified===modified)return previous.pending;
+ const report={token,modified};
+ // The SDK may announce the same modification repeatedly on each keystroke.
+ // Share only consecutive, identical reports. Undo/redo and pending-image
+ // transitions still reach main immediately, even while a prior IPC is pending.
+ report.pending=eoDesktop.state(token,modified).then(accepted=>{
+  if(!accepted&&dirtyReports.get(editorController)===report)dirtyReports.delete(editorController);
+  return accepted;
+ },error=>{
+  if(dirtyReports.get(editorController)===report)dirtyReports.delete(editorController);
+  throw error;
+ });
+ dirtyReports.set(editorController,report);
+ return report.pending;
+}
 async function run(select){if(opening||operationBusy)return;window.EOLocalFailure=null;buttons(true);try{await open(await select())}catch(error){fail(error)}finally{buttons(false)}}
 async function save(as=false){
   if(!controller||choosingSaveAs)return false;if(operationBusy){status(lastOperation?EOOperationFeedback.label(lastOperation,info?.strings):t('opPreparing'));return false;}if(as)return chooseExport();window.EOLocalFailure=null;savingAs=as;
