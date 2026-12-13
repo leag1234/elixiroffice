@@ -105,7 +105,7 @@
     for(const cp of [0x633,0xd85,0x5d0,0xe01,0x915,0xe81,0x3042,0x3105,0x4e00,0xac00])
      for(const name of candidates(cp))relevant.add(window.EOFontResolver.normalize(name));
     // Regional alternatives remain available for explicit document names.
-    for(const region of ['JP','SC','TC','KR'])
+    for(const region of ['JP','SC','TC','KR','HK'])
      for(const name of candidates(0x4e00,'Noto Sans CJK '+region))relevant.add(window.EOFontResolver.normalize(name));
     const boundaries=new Set([0x590,0x600,0x900,0x980,0xd80,0xe00,0xe80,0xf00,0x1100,0x1200,0x2e80,0x3040,0x3100,0x3130,0x3190,0x3400,0xa000,0xa960,0xa980,0xac00,0xd800,0xe000,0xf900,0xfb00,0xfb1d,0xfb50,0xfe00,0xfe70,0xff00,0x1ee00,0x1ef00,0x20000,0x323b0]);
     for(const range of originalRanges){boundaries.add(range.Start);boundaries.add(range.End+1);}
@@ -146,7 +146,7 @@
      if(!this.IsUseNoSquaresMode||!cp||cp>=0xe000&&cp<=0xf8ff||cp>=0xf0000)return base;
      // Preload every style-specific choice before synchronous glyph lookup.
      const sources=cp>=0x3400&&cp<=0x9fff||cp>=0xf900&&cp<=0xfaff||cp>=0x20000&&cp<=0x323af?
-      ['','Noto Sans CJK JP','Noto Sans CJK SC','Noto Sans CJK TC','Noto Sans CJK KR']:[''];
+      ['','Noto Sans CJK JP','Noto Sans CJK SC','Noto Sans CJK TC','Noto Sans CJK KR','Noto Sans CJK HK']:[''];
      for(const source of sources)for(let style=0;style<4;style++){
       const selected=fallback(source,style,cp,base),name=selected?.family;
       if(name&&!this.FontsByRange[name]){this.FontsByRange[name]=name;this.FontsByRangeCount++;}
