@@ -52,6 +52,13 @@ async function cleanupBackups(run=(_step,work)=>work(),fresh){
 }
 const formats = Object.keys(require('./formats.cjs').codes);
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+// Whole buffers can go straight to Electron's structured clone. Slices must
+// not expose bytes from adjacent files in a Node Buffer pool.
+function documentIpcBytes(bytes){
+ return bytes instanceof Uint8Array&&bytes.buffer instanceof ArrayBuffer&&
+   bytes.byteOffset===0&&bytes.byteLength===bytes.buffer.byteLength?
+   new Uint8Array(bytes.buffer):new Uint8Array(bytes);
+}
 const extension = filename => path.extname(filename).slice(1).toLowerCase();
 async function realDirectory(directory) {
   // A link the user created in the chosen path (NAS or sync folders) is resolved once; the strict check
@@ -209,7 +216,7 @@ async function atomicWrite(target, bytes, expected,options,access) {
         // Some filesystems can report an error after committing. Never retry it.
         try{
           const named=await fs.lstat(target);
-          if(named.isFile()&&!named.isSymbolicLink()&&named.ino===staged.ino&&named.dev===staged.dev&&(await fingerprint(target)).hash===hash(bytes)){
+          if(named.isFile()&&!named.isSymbolicLink()&&named.ino===staged.ino&&named.dev===staged.dev&&(await fingerprint(target)).hash===outputHash){
             replaced=true;error.replacementCompleted=true;
           }
         }catch{}
@@ -235,7 +242,7 @@ async function atomicWrite(target, bytes, expected,options,access) {
       if(deferredBackups.size<128)deferredBackups.set(backup,{...retained,target});
       await cleanupBackups(run,backup);
     }
-    return {target, hash: hash(bytes), mode: stat.mode, inode: stat.inode, device: stat.device, bytes: bytes.length};
+    return {target, hash: outputHash, mode: stat.mode, inode: stat.inode, device: stat.device, bytes: bytes.length};
   } catch (e) {
     // Remove only our still-verified backup when the original is confirmed intact.
     if(process.platform==='win32'&&backed&&!replaced&&!e.rollbackUncertain){
@@ -276,7 +283,7 @@ async function fingerprintPath(target) {
       throw Error('Document changed during open');
     if(initial.size>512n*1024n*1024n)throw Error('Choose a regular document under 512 MiB');
     const digest=crypto.createHash('sha256');let size=0;
-    for await(const chunk of handle.createReadStream({autoClose:false})){
+    for await(const chunk of handle.createReadStream({autoClose:false,highWaterMark:1024*1024})){
       size+=chunk.length;if(size>512*1024*1024)throw Error('Document grew beyond 512 MiB during read');digest.update(chunk);
     }
     const latest=await handle.stat({bigint:true}), final=await fs.lstat(target,{bigint:true});
@@ -338,4 +345,4 @@ async function scoped(options,run){
  let failure;
  try{retryWindow.check(entry.context);return await run(entry.context)}catch(error){failure=error;throw error}finally{entry.finish(failure)}
 }
-module.exports = {setDiagnostics:callback=>{diagnostic=typeof callback==='function'?callback:()=>{}},cleanupBackups,resumeWrites:()=>writes.resume(),writeWarnings:()=>writes.warnings(),acknowledgeWriteWarning:key=>writes.acknowledge(key),scoped,cancelPending:options=>writes.cancel(options),fingerprint, read, atomic, rename, renameName, hash, formats, extension};
+module.exports = {setDiagnostics:callback=>{diagnostic=typeof callback==='function'?callback:()=>{}},cleanupBackups,resumeWrites:()=>writes.resume(),writeWarnings:()=>writes.warnings(),acknowledgeWriteWarning:key=>writes.acknowledge(key),scoped,cancelPending:options=>writes.cancel(options),fingerprint, read, atomic, rename, renameName, hash, documentIpcBytes, formats, extension};

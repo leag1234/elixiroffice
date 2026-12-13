@@ -480,7 +480,7 @@ function newFromBuiltIn(source,bytes,name,{stagedOffice=false}={}){
  // These shipped inputs are still OOXML and preserve their localized content.
  // Only the renderer's open payload carries the seed format for local conversion;
  // the working document and its first Save already have the selected format.
- return {token:current.token,name:current.name,format,bytes:new Uint8Array(bytes),runtime:conversionRuntime,
+ return {token:current.token,name:current.name,format,bytes:files.documentIpcBytes(bytes),runtime:conversionRuntime,
    ...(source===format?{}:{sourceFormat:source}),...(stagedOffice?{newContent:true}:{})};
 }
 async function newBlank(format){
@@ -876,7 +876,7 @@ async function select(filename,prepared,{readOnly=false,rememberRecent=true}={})
   if(format!==sourceFormat){documentState().current.target=null;documentState().current.name=path.basename(opened.target).replace(/\.[^.]+$/,'.'+format)}
   const position=!captureOptions&&editLocation.recalled(settings.recents.find(item=>item.target===opened.target),documentState().current);
   documentState().dirty=false;title();if(rememberRecent)await remember(opened.target);
-  return {token:documentState().current.token,name:documentState().current.name,bytes:new Uint8Array(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,...(!captureOptions&&format==='pdf'&&!documentState().current.protected&&!readOnly&&settings.openUnsupportedPdfCopies===true?{autoPdfDraft:true}:{}),runtime:conversionRuntime,...(position?{editLocation:position}:{})};
+  return {token:documentState().current.token,name:documentState().current.name,bytes:files.documentIpcBytes(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,...(!captureOptions&&format==='pdf'&&!documentState().current.protected&&!readOnly&&settings.openUnsupportedPdfCopies===true?{autoPdfDraft:true}:{}),runtime:conversionRuntime,...(position?{editLocation:position}:{})};
 }
 let homeFontDiscovery,homeFontGeneration;
 let openFontTimer;
@@ -1163,7 +1163,7 @@ async function start() {
     if(!['csv','xlsx','xls'].includes(format))throw Error('Choose a CSV or Excel recipient file');
     const selected=await files.read(result.filePaths[0],{maxBytes:20*1024*1024});
     if(selected.bytes.length>20*1024*1024)throw Error('Choose a recipient file under 20 MiB');
-    active(token);return {name:path.basename(result.filePaths[0]),fileType:format,data:new Uint8Array(selected.bytes)};
+    active(token);return {name:path.basename(result.filePaths[0]),fileType:format,data:files.documentIpcBytes(selected.bytes)};
   }));
   handle('drop',filename=>operation(async()=>{if(captureOptions)throw Error('Capture mode uses generated documents only');if(typeof filename!=='string'||!filename)throw Error('Drop a file from this computer');return openFile(filename)}));
   // After Save As from a read-only document the copy becomes a normal editable document.
