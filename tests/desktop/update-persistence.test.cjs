@@ -39,3 +39,25 @@ test('recovery strict barrier includes cleanup queued during an existing write',
  const b=store.remove(id);first.resolve();await a;await tick();assert.equal(drained,false);
  last.resolve();await b;await barrier;assert.equal(drained,true);
 });
+
+for(const latestFails of [false,true]){
+ test('settings barrier ignores a superseded failure and '+(latestFails?'reports the latest failure':'accepts the latest success'),async()=>{
+  const first=deferred(),last=deferred(),snapshots=[];
+  const oldError=Error('superseded failure'),lastError=Error('latest failure');
+  const store=load('settings-store.cjs',{atomic:(_target,bytes)=>{
+   snapshots.push(JSON.parse(bytes));
+   return snapshots.length===1?first.promise:last.promise;
+  }})('/synthetic/profile');
+  let outcome;
+  const old=store.save({automatic:true,value:1}),oldResult=assert.rejects(old,error=>error===oldError);
+  const waiting=store.barrier().then(()=>{outcome='success';},error=>{outcome=error;});
+  const latest=store.save({automatic:false,value:2}),latestResult=latestFails?assert.rejects(latest,error=>error===lastError):latest;
+  first.reject(oldError);await oldResult;await tick();
+  const early=outcome;
+  if(latestFails)last.reject(lastError);else last.resolve();
+  await latestResult;await waiting;
+  assert.deepEqual(snapshots,[{automatic:true,value:1},{automatic:false,value:2}]);
+  assert.equal(early,undefined,'the barrier must wait for the latest write');
+  assert.equal(outcome,latestFails?lastError:'success');
+ });
+}
