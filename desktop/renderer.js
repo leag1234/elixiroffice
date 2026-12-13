@@ -273,24 +273,29 @@ async function open(selected) {
       if(controller)return;
       try {
         timings.appReady=performance.now();if(!warmUsable)openPerformance('renderer-ready',timings.appReady-timings.selected);openingOperation.phase('initializing');frame=warmUsable?warm.frame:document.querySelector('#workspace iframe').contentWindow;
+        const needsConverter=kind!=='pdf'||!!(file.sourceFormat&&file.sourceFormat!==format);
         if(warm?.frame!==frame)await Promise.all([
         script(frame,'/example/local-assets/sdkjs/common/clientpdf/wasm-fonts.js'),
-        script(frame,'/example/local-assets/sdkjs/common/wasm-convert/api.js'),
+        ...(needsConverter?[script(frame,'/example/local-assets/sdkjs/common/wasm-convert/api.js')]:[]),
         frame.Common?.ElixirLocal?Promise.resolve():new Promise((resolve,reject)=>frame.require(['common/main/lib/elixir-local/Controller'],resolve,reject))
         ]);
-        timings.imports=performance.now();if(!warmUsable)openPerformance('sdk-load',timings.imports-timings.appReady);const NativeWorker=frame.Worker;
-        frame.Worker=function(url,options){
-        const parsed=new frame.URL(url,frame.location.href);
-        if(parsed.pathname.endsWith('/wasm-convert/worker.js')){
-        if(preparedWorker){const worker=preparedWorker;preparedWorker=null;return worker}
-        return new NativeWorker('/example/local-assets/sdkjs/common/desktop/legacy-worker.js',options);
+        timings.imports=performance.now();if(!warmUsable)openPerformance('sdk-load',timings.imports-timings.appReady);
+        // PDF opens, annotation saves, and printing use the PDF engine directly.
+        if(needsConverter){
+          const NativeWorker=frame.Worker;
+          frame.Worker=function(url,options){
+            const parsed=new frame.URL(url,frame.location.href);
+            if(parsed.pathname.endsWith('/wasm-convert/worker.js')){
+              if(preparedWorker){const worker=preparedWorker;preparedWorker=null;return worker}
+              return new NativeWorker('/example/local-assets/sdkjs/common/desktop/legacy-worker.js',options);
+            }
+            return new NativeWorker(url,options);
+          };
+          frame.Worker.prototype=NativeWorker.prototype;
+          Object.assign(frame.EOWasmConvert.formats,{doc:66,xls:258,ppt:130,rtf:68,txt:69,md:92,markdown:92,docm:75,dotx:76,csv:260,xlsm:261,xltx:262,ppsx:132,potx:135});
+          const convert=frame.EOWasmConvert.convert;
+          frame.EOWasmConvert.convert=async function(input,source,target,options){if(source==='docx'&&target==='md')return new frame.TextEncoder().encode(EOMarkdownWriter.emit(EOMarkdownWriter.extract(frame,main.api)));return convert.call(frame.EOWasmConvert,input,source,target,options)};
         }
-        return new NativeWorker(url,options);
-        };
-        frame.Worker.prototype=NativeWorker.prototype;
-        Object.assign(frame.EOWasmConvert.formats,{doc:66,xls:258,ppt:130,rtf:68,txt:69,md:92,markdown:92,docm:75,dotx:76,csv:260,xlsm:261,xltx:262,ppsx:132,potx:135});
-        const convert=frame.EOWasmConvert.convert;
-        frame.EOWasmConvert.convert=async function(input,source,target,options){if(source==='docx'&&target==='md')return new frame.TextEncoder().encode(EOMarkdownWriter.emit(EOMarkdownWriter.extract(frame,main.api)));return convert.call(frame.EOWasmConvert,input,source,target,options)};
         if(warm?.frame!==frame)await EODesktopAI(frame);
         if(warm?.frame!==frame){const fontsAt=performance.now();await installFonts(frame);openPerformance('font-install',performance.now()-fontsAt);}
         if(warm?.frame!==frame)main=(kind==='word'?frame.DE:kind==='cell'?frame.SSE:kind==='pdf'?frame.PDFE:frame.PE).getController('Main');
