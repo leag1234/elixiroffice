@@ -462,7 +462,7 @@ async function newBlank(format){
   if(!['docx','xlsx','pptx'].includes(format))throw Error('Unsupported template');
   const bytes=await fs.readFile(format==='docx'?path.join(assets,'desktop-home/blanks',documentLanguage()+'.docx'):path.join(assets,'templates','new.'+format));
   clearDestination();documentState().current={token:crypto.randomUUID(),name:t('untitled')+'.'+format,format,target:null};documentState().dirty=false;title();
-  return {token:documentState().current.token,name:documentState().current.name,format,bytes:new Uint8Array(bytes),runtime:conversionRuntime};
+  return {token:documentState().current.token,name:documentState().current.name,format,bytes:new Uint8Array(bytes),runtime:conversionRuntime,blankStart:true};
  });
 }
 async function openFile(filename,{reuse=true}={}){

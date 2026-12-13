@@ -260,7 +260,8 @@ async function open(selected) {
     }
     file=selected;feedback?.dispose();lastOperation=null;feedback=EOOperationFeedback.mount(document,document.body,info.strings,{diagnostics:()=>eoDesktop.copySaveDiagnostics(),open:id=>run(()=>eoDesktop.savedOpen(id)),show:id=>eoDesktop.savedShow(id),error:operationEvent,cancel:id=>{if(lastOperation?.id===id&&EOOperationFeedback.canCancel(lastOperation))abort?.abort();}});feedback.reset(file.token);
     const openingTracker=Common.ElixirLocalOperation.create(operationEvent,file.token,'desktop-open');openingOperation=openingTracker.begin('open',{name:file.name});
-    await EOOperationFeedback.paint(window);
+    // Built-in blank seeds can start before feedback paints.
+    if(file.blankStart!==true)await EOOperationFeedback.paint(window);
     const timings={selected:performance.now()};
     // Compile for this opening while the editor UI loads; never reuse a document FS.
     if(file.format!=='pdf'){openingOperation.phase('loading-runtime');
@@ -312,7 +313,8 @@ async function open(selected) {
           };
         }
         main.loadDocument({doc:{fileType:format,title:file.name,url:'_offline_',key:'local-'+crypto.randomUUID(),permissions:{edit:kind!=='pdf'&&!file.readOnly,comment:true,fillForms:true,download:true,print:kind!=='pdf',chat:false}}});
-        controller=frame.Common.ElixirLocal.install(main.api,{format,name:file.name,lang:info.language,pdfStrings:info.strings,saveAcknowledgesOriginal:kind==='pdf',operationScope:file.token,onOperation:operationEvent,beforeOperationWork:()=>EOOperationFeedback.paint(window),onExport:exportOutput,buildPdf:buildLocalPdf,chooseMailMergeRecipients:chooseMailMergeRecipients,getSignal:()=>abort.signal,
+        let initialBlankOpen=file.blankStart===true;
+        controller=frame.Common.ElixirLocal.install(main.api,{format,name:file.name,lang:info.language,pdfStrings:info.strings,saveAcknowledgesOriginal:kind==='pdf',operationScope:file.token,onOperation:operationEvent,beforeOperationWork:()=>initialBlankOpen?undefined:EOOperationFeedback.paint(window),onExport:exportOutput,buildPdf:buildLocalPdf,chooseMailMergeRecipients:chooseMailMergeRecipients,getSignal:()=>abort.signal,
         onSave:async (bytes,protection)=>{
         if(file.sourceFormat==='md'&&!savingAs){
         const markdown=new frame.TextEncoder().encode(EOMarkdownWriter.emit(EOMarkdownWriter.extract(frame,main.api)));
@@ -328,7 +330,10 @@ async function open(selected) {
         let input=new Uint8Array(file.bytes).buffer;
         if(!input.byteLength&&['txt','csv'].includes(file.sourceFormat))input=new Uint8Array([10]).buffer;
         if(file.sourceFormat && file.sourceFormat!==format)input=(await frame.EOWasmConvert.convert(new frame.Uint8Array(input),file.sourceFormat,format,{signal:abort.signal,onProgress:openingOperation.progress})).buffer;
-        timings.beforeConvert=performance.now();const stats=await controller.open(input,openingOperation);timings.contentReady=performance.now();
+        timings.beforeConvert=performance.now();
+        let stats;
+        try{stats=await controller.open(input,openingOperation);}finally{initialBlankOpen=false;}
+        timings.contentReady=performance.now();
         if(kind==='word'&&['md','markdown','txt'].includes(file.sourceFormat))plainTextLanguage(frame,main);
         openPerformance('document-convert',timings.contentReady-timings.beforeConvert);
         for(const [stage,key] of [['wasm-fetch','wasmFetchMs'],['wasm-compile','wasmCompileMs'],['wasm-instantiate','wasmInstantiateMs']])if(Number.isFinite(stats?.[key]))openPerformance(stage,stats[key],stats.wasmCached&&stage!=='wasm-instantiate'?'skipped':'ok');
@@ -371,7 +376,18 @@ async function open(selected) {
 }
 window.addEventListener('eo:backstage-visibility',event=>feedback?.obscure(event.detail));
 window.addEventListener('eo:saved-open',event=>run(()=>eoDesktop.savedOpen(event.detail)));
-function operationEvent(event){if(event.scope!==file?.token||lastOperation&&event.phase!=='preparing'&&event.id!==lastOperation.id)return;if(event.phase==='error')event={...event,reason:EODesktopErrors.message(event.reason,info?.strings)};lastOperation=event;if(['ready','warning','complete','error','cancelled'].includes(event.phase)&&statusOperation===event.id)status('');if(event.phase==='error')fail(event,!['open','print'].includes(event.kind));feedback?.update(event);backstage?.operation?.(event);window.dispatchEvent(new CustomEvent('eo:local-operation',{detail:event}));}
+function operationEvent(event){
+ if(event.scope!==file?.token||lastOperation&&event.phase!=='preparing'&&event.id!==lastOperation.id)return;
+ if(file?.blankStart===true&&event.kind==='open'&&('completed' in event||'total' in event)){
+  event={...event};delete event.completed;delete event.total;
+ }
+ if(event.phase==='error')event={...event,reason:EODesktopErrors.message(event.reason,info?.strings)};
+ lastOperation=event;
+ if(['ready','warning','complete','error','cancelled'].includes(event.phase)&&statusOperation===event.id)status('');
+ if(event.phase==='error')fail(event,!['open','print'].includes(event.kind));
+ feedback?.update(event);backstage?.operation?.(event);
+ window.dispatchEvent(new CustomEvent('eo:local-operation',{detail:event}));
+}
 function outputOutcome(saved,print=false){
  if(!saved)return {kind:'cancelled'};
  if(print){if(saved.printed)return {kind:'print-started'};if(saved.reason&&!['cancelled','canceled','Print job cancelled','Print job canceled'].includes(saved.reason))throw Error(saved.reason);return {kind:'cancelled'};}
