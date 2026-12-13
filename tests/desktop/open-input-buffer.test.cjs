@@ -2,7 +2,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../../desktop/renderer.js'),'utf8');
-const helper=source.slice(source.indexOf('function openInputBuffer'),source.indexOf('async function open(selected)'));
+const helper=source.slice(source.indexOf('function openInputBuffer'),source.indexOf('async function open(selected'));
 const take=vm.runInNewContext(helper+'\nopenInputBuffer;',{Uint8Array,ArrayBuffer});
 test('a full span IPC byte view opens without cloning its backing store',()=>{
  const bytes=Uint8Array.of(1,2,3);assert.equal(take(bytes),bytes.buffer);

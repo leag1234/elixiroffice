@@ -876,7 +876,7 @@ async function select(filename,prepared,{readOnly=false,rememberRecent=true}={})
   if(format!==sourceFormat){documentState().current.target=null;documentState().current.name=path.basename(opened.target).replace(/\.[^.]+$/,'.'+format)}
   const position=!captureOptions&&editLocation.recalled(settings.recents.find(item=>item.target===opened.target),documentState().current);
   documentState().dirty=false;title();if(rememberRecent)await remember(opened.target);
-  return {token:documentState().current.token,name:documentState().current.name,bytes:new Uint8Array(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,runtime:conversionRuntime,...(position?{editLocation:position}:{})};
+  return {token:documentState().current.token,name:documentState().current.name,bytes:new Uint8Array(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,...(!captureOptions&&format==='pdf'&&!documentState().current.protected&&!readOnly&&settings.openUnsupportedPdfCopies===true?{autoPdfDraft:true}:{}),runtime:conversionRuntime,...(position?{editLocation:position}:{})};
 }
 let homeFontDiscovery,homeFontGeneration;
 let openFontTimer;
@@ -1205,12 +1205,24 @@ async function start() {
     return prepareDocument(()=>newFromBuiltIn('docx',bytes,t('labels'),{stagedOffice:true}));
   }));
   handle('state',(token,modified)=>{if(!documentState().current||token!==documentState().current.token)return false;documentState().dirty=modified===true;title();return true});
+  handle('pdf-begin-draft',token=>operation(async()=>{
+    active(token);
+    if(captureOptions||settings.openUnsupportedPdfCopies!==true)throw Error('Automatic PDF copies are disabled');
+    documentState().current=require('./pdf-policy.cjs').beginDraft(documentState().current);
+    clearDestination();title();return {name:documentState().current.name};
+  }));
+  handle('pdf-draft-setting',value=>{
+    if(typeof value!=='boolean'||captureOptions)throw Error('Invalid PDF editing preference');
+    if(quitPending||appClosing||systemExiting)throw Error('Application close is pending');
+    return preferenceWrite(async()=>{await preferences.save({...settings,openUnsupportedPdfCopies:value});settings.openUnsupportedPdfCopies=value;return value;});
+  });
   handle('rename',(token,name)=>operation(async()=>{
     active(token);if(captureOptions)throw Error('Rename is unavailable in capture mode');
     if(documentState().current.readOnly)throw Error(t('readOnlySave'));
     if(documentState().current.target){
       const previous=documentState().current.target;
       const target=path.join(path.dirname(previous),files.renameName(name,path.extname(previous)));
+      await require('./pdf-policy.cjs').assertDraftDestination(documentState().current,target);
       const {bytes,...renamed}=await withDestination(target,{adopt:true},()=>files.rename(documentState().current,name));
       documentState().current={...documentState().current,...renamed,sourceTarget:renamed.target};
       settings.recents=settings.recents.filter(item=>item.target!==previous);
@@ -1254,6 +1266,12 @@ async function start() {
         const original=await fs.lstat(documentState().current.target);
         if(destination.dev===original.dev&&destination.ino===original.ino)throw Error('Save the copy to a different file. Your original file was not changed.');
       }catch(error){if(error.code!=='ENOENT')throw error}
+    }
+    const pdfPolicy=require('./pdf-policy.cjs');
+    await pdfPolicy.assertDraftDestination(documentState().current,target);
+    if(documentState().current.pdfDraftOriginal&&!documentState().current.target){
+      if(!await pdfPolicy.confirmCopy(documentState().current,dialog,documentWindow(),t))throw Object.assign(Error('Save cancelled'),{code:'cancelled'});
+      active(token);
     }
     if(documentState().current.readOnly&&await fileLocks.isOriginal(documentState().current,target))throw Error(t('readOnlySave'));
     const wasReadOnly=documentState().current.readOnly===true;
@@ -1315,6 +1333,7 @@ async function start() {
         active(token);defaultPath=result.filePath;continue;
       }
       const route=selectedFormat==='pdf'&&(documentState().current.format!=='pdf'||pdfCopy)?'pdf':selectedFormat===documentState().current.format?'save':'export';
+      await require('./pdf-policy.cjs').assertDraftDestination(documentState().current,result.filePath);
       if(route==='pdf')await require('./pdf-policy.cjs').assertCopyDestination(documentState().current,result.filePath);
       documentState().destinationLease=await documentFiles.reserve(registry.context().id,result.filePath);
       const selected=await documentState().destinations.issue(documentState().current,result.filePath,selectedFormat,route);
@@ -1416,6 +1435,7 @@ async function start() {
    });
   });
   handle('window-options',()=>({
+    openUnsupportedPdfCopies:!captureOptions&&settings.openUnsupportedPdfCopies===true,
     customTitleBar:settings.customTitleBar===true,
     autoRevealFullScreenTitleBar:!captureOptions&&settings.autoRevealFullScreenTitleBar===true,
     showQuickAccess:settings.showQuickAccess!==false,quickAccessCommands:quickAccess.read(settings.quickAccessCommands),
@@ -1563,6 +1583,7 @@ async function start() {
     if(result.canceled)return null;
     if(files.extension(result.filePath)!=='pdf')throw Error('Choose a PDF destination');
     await policy.assertCopyDestination(documentState().current,result.filePath);
+    await policy.assertDraftDestination(documentState().current,result.filePath);
     operationStage(token,operationId,'writing');
     const saved=await withDestination(result.filePath,{copy:true},()=>files.atomic(result.filePath,bytes,selected?(selected.state||{absent:true}):undefined,writeOptions));
     return {artifactId:documentState().artifacts.register(saved,documentState().current.token),name:path.basename(saved.target),bytes:saved.bytes,durabilityUnconfirmed:saved.durabilityUnconfirmed===true,backupName:saved.backupName||null};

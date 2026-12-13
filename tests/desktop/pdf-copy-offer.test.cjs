@@ -37,7 +37,7 @@ test('only the specific catalog incompatibility offers the shortcut and original
  assert.match(main,/!selected&&!await policy\.confirmCopy/);assert.match(main,/await policy\.assertCopyDestination/);
 });
 test('PDF bootstrap waits for the app user and aborts without loading the document',async()=>{
- const path=source.slice(source.indexOf('async function awaitPdfEditorUser('),source.indexOf('async function open(selected)'));
+ const path=source.slice(source.indexOf('async function awaitPdfEditorUser('),source.indexOf('async function open(selected'));
  const c={performance,setTimeout};
  vm.createContext(c);vm.runInContext(path,c);
  const editor={appOptions:{}},ready=c.awaitPdfEditorUser(editor,new AbortController().signal);

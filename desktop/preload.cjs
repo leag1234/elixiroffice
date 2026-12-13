@@ -35,6 +35,8 @@ contextBridge.exposeInMainWorld('eoDesktop', Object.freeze({
   passwordLock: token => ipcRenderer.invoke('eo:password-lock', token),
   recoveryFailure: () => ipcRenderer.invoke('eo:recovery-failure'),
   recoveryOptions: () => ipcRenderer.invoke('eo:recovery-options'),
+  beginPdfDraft: token => ipcRenderer.invoke('eo:pdf-begin-draft',token),
+  pdfDraftSetting: value => ipcRenderer.invoke('eo:pdf-draft-setting',value),
   windowOptions: () => ipcRenderer.invoke('eo:window-options'),
   autoRevealFullScreenTitleBarSet: value => ipcRenderer.invoke('eo:auto-reveal-full-screen-title-bar', value),
   windowSettings: value => ipcRenderer.invoke('eo:window-settings', value),

@@ -490,3 +490,51 @@ test('Linux desktop reactivation does not raise the editor while its file-in-use
   await env.cleanup();
  }
 });
+
+test('editable PDF draft stays in memory and native Save protects the original and its aliases',async()=>{
+ const b=await boot({document:'pdf'});
+ try{
+  const token=b.selected.token,source=path.join(b.directory,'test.pdf'),saved=path.join(b.directory,'test-copy.pdf');
+  const bytes=new Uint8Array(Buffer.from('%PDF-public-edited-copy'));
+  assert.equal(b.selected.autoPdfDraft,undefined);
+  assert.equal((await b.invoke('window-options')).openUnsupportedPdfCopies,false);
+  await assert.rejects(b.invoke('pdf-begin-draft',token),/disabled/);
+  await b.invoke('pdf-draft-setting',true);
+  const stored=JSON.parse(await fs.readFile(path.join(b.directory,'desktop-settings.json'),'utf8'));
+  assert.equal(stored.openUnsupportedPdfCopies,true);
+  assert.equal((await b.invoke('window-options')).openUnsupportedPdfCopies,true);
+  assert.equal((await b.invoke('pdf-begin-draft',token)).name,'test-copy.pdf');
+  assert.deepEqual(b.saveDialogs,[]);assert.deepEqual(b.dialogs,[]);
+  await assert.rejects(fs.stat(saved),{code:'ENOENT'});
+  const alias=path.join(b.directory,'aliased-original.pdf');await fs.link(source,alias);
+  for(const target of [source,alias]){
+   b.saveResponses.push({canceled:false,filePath:target});
+   await assert.rejects(b.invoke('save',token,bytes,false),/different destination/);
+  }
+  b.saveResponses.push({canceled:false,filePath:saved});b.responses.push(0);
+  await assert.rejects(b.invoke('save',token,bytes,false),/cancelled/);
+  await assert.rejects(fs.stat(saved),{code:'ENOENT'});
+  b.saveResponses.push({canceled:false,filePath:saved});b.responses.push(1);
+  assert.equal((await b.invoke('save',token,bytes,false)).name,'test-copy.pdf');
+  assert.equal(await fs.readFile(source,'utf8'),'%PDF-public-source');
+  assert.equal(await fs.readFile(saved,'utf8'),'%PDF-public-edited-copy');
+  // Normal saves now update the copy without asking again; later Save As still protects the source.
+  const takeTwo=new Uint8Array(Buffer.from('%PDF-public-edited-again'));
+  await b.invoke('save',token,takeTwo,false);
+  b.saveResponses.push({canceled:false,filePath:source});
+  await assert.rejects(b.invoke('save',token,takeTwo,true),/different destination/);
+  assert.equal(await fs.readFile(source,'utf8'),'%PDF-public-source');
+  assert.equal(await fs.readFile(saved,'utf8'),'%PDF-public-edited-again');
+ }finally{await b.cleanup();}
+});
+
+test('a PDF opened as a process file argument receives the saved draft preference without writing a copy',async()=>{
+ const b=await boot({document:'pdf',fontSettings:{openUnsupportedPdfCopies:true}});
+ try{
+  assert.equal(b.selected.autoPdfDraft,true);
+  assert.equal((await b.invoke('window-options')).openUnsupportedPdfCopies,true);
+  assert.deepEqual(b.saveDialogs,[]);assert.deepEqual(b.dialogs,[]);
+  assert.equal(await fs.readFile(path.join(b.directory,'test.pdf'),'utf8'),'%PDF-public-source');
+  await assert.rejects(fs.readFile(path.join(b.directory,'test-copy.pdf')),{code:'ENOENT'});
+ }finally{await b.cleanup();}
+});

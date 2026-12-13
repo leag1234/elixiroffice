@@ -258,3 +258,13 @@ test('keyboard settings appear in Options and edits cannot target a replaced edi
   f.context.controller={};assert.equal(isCurrent(),false);
  }
 });
+
+test('automatic PDF copies are opt-in and persist only on the Options Save action',async()=>{
+ const f=fixture(),changes=[];
+ f.context.eoDesktop.pdfDraftSetting=async value=>changes.push(value);
+ const {box,result}=await f.open();await result;
+ const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box);
+ const option=nodes.find(node=>node.id==='open-unsupported-pdf-copies');
+ assert.equal(option.checked,false);option.checked=true;assert.deepEqual(changes,[]);
+ await nodes.find(node=>node.className==='btn btn-primary').action();assert.deepEqual(changes,[true]);
+});
