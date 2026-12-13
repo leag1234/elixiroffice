@@ -728,6 +728,8 @@ async function showOptions(){
   ['general',generalGroup,'generalSettings'],['save',recoveryGroup,'optionsSaveRecovery'],['personal',authorGroup,'optionsPersonal'],
   ['language',languageGroup,'displayLanguageHeading'],['window',windowGroup,'window'],['fonts',fontGroup,'fonts'],['updates',releaseGroup,'releaseUpdates']
  ];
+ const keyboardGroup=window.EOShortcutEditor&&document.createElement('section');
+ if(keyboardGroup)categories.splice(4,0,['keyboard',keyboardGroup,'shortcutEditor']);
  const scope=box.getAttribute?.('aria-labelledby')||'desktop-options';
  for(const [name,group,key] of categories){
   const heading=document.createElement('h3'),link=document.createElement('a');
@@ -740,6 +742,8 @@ async function showOptions(){
   });
   group.append(heading);content.append(group);navigation.append(link);
  }
+ if(keyboardGroup)window.EOShortcutEditor.mount(keyboardGroup,returnController&&!info.capture?returnFrame:null,t,
+  ()=>box.open&&returnFrame===frame&&returnFile===file&&returnController===controller&&!operationBusy&&!closeCheck);
  searchLabel.className='desktop-options-search';searchLabel.textContent=t('optionsSearch');
  search.type='search';search.id='options-search';search.maxLength=150;search.autocomplete='off';search.spellcheck=false;
  searchStatus.className='desktop-options-search-status';searchStatus.setAttribute('role','status');

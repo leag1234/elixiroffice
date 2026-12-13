@@ -244,3 +244,17 @@ test('appearance selector is disabled if the existing browser profile cannot be 
  const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box),select=nodes.find(node=>node.id==='interface-appearance');
  assert.equal(select.disabled,true);
 });
+
+test('keyboard settings appear in Options and edits cannot target a replaced editor',async()=>{
+ for(const home of [true,false]){
+  const f=fixture({home}),mounts=[];
+  f.context.info={capture:false};f.context.operationBusy=false;f.context.closeCheck=false;
+  f.context.window.EOShortcutEditor={mount:(group,frame,t,isCurrent)=>mounts.push({group,frame,isCurrent})};
+  const {box,result}=await f.open();await result;
+  assert.equal(mounts.length,1);
+  const {group,frame,isCurrent}=mounts[0];
+  assert.equal(group.id,'desktop-options-keyboard');assert(box.contains(group));
+  assert.equal(frame,f.originalFrame);assert(isCurrent());
+  f.context.controller={};assert.equal(isCurrent(),false);
+ }
+});
