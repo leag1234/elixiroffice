@@ -103,6 +103,13 @@ class Fonts {
   constructor({report=()=>{},registry=registryFonts}={}) { this.report=report;this.registry=registry;this.registered=new Set();this.allowed=roots(); this.files=new Map(); this.byteCache=new Map();this.pendingReads=new Map();this.cachedBytes=0;this.reservedBytes=0;this.readControllers=new Set(); }
   configure(options) { this.options=options;this.catalogue=null;this.readyCatalogue=null; }
   peek() { return this.readyCatalogue||null; }
+  retryFailedDiscovery() {
+    if(!this.discoveryFailure)return false;
+    // Only an explicit user request can resume discovery after a failure.
+    // The existing warm deadline and a single shared catalogue still apply.
+    this.discoveryFailure=null;this.catalogue=null;
+    return true;
+  }
   async index() {
     if(!this.options)throw Error('Font index is not configured');
     if(this.discoveryFailure)throw this.discoveryFailure;
@@ -137,7 +144,7 @@ class Fonts {
         worker.once('exit',()=>{cleanup();if(!answered){answered=true;reject(Error('Font index worker stopped'));}});
       }).catch(error=>{
         // Keep a failed discovery for this application session, including after
-        // revocation. A new frame or Home refresh must not start a retry loop.
+        // revocation, until explicitly retried. Frame and Home refreshes must not retry.
         if((this.generation||0)===generation)this.discoveryFailure=error;
         throw error;
       });

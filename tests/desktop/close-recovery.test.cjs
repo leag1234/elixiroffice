@@ -199,6 +199,30 @@ test('desktop font choice consent and revocation persist (native dialog unit inj
  }finally{await env.cleanup()}
 });
 
+for(const reenable of [false,true])test('the explicit computer-font action retries a failed scan '+(reenable?'after re-enabling':'without a second consent prompt'),async()=>{
+ let attempts=0,failed=false,retries=0;
+ const index={id:'recovered',bundled:[],system:[]};
+ const fontService={
+  configure(){},clear(){},peek(){return attempts===2?index:null;},
+  async index(){if(failed)throw Error('transient font index failure');attempts++;if(attempts===1){failed=true;throw Error('transient font index failure');}return index;},
+  retryFailedDiscovery(){if(!failed)return false;failed=false;retries++;return true;}
+ };
+ const env=await boot({fontService,fontSettings:{fontConsent:true,fontChoice:'granted'}});
+ try{
+  await assert.rejects(env.invoke('font-index',false),/transient font index failure/);
+  if(reenable){
+   await env.invoke('font-disable');
+   await assert.rejects(env.invoke('font-index',false),/Computer fonts are disabled/);
+   env.responses.push(1);
+  }
+  assert.equal(await env.invoke('font-consent'),true);
+  assert.equal((await env.invoke('font-index',false)).id,'recovered');
+  assert.equal(await env.invoke('font-consent'),true);
+  assert.equal(attempts,2);assert.equal(retries,1);assert.equal(env.dialogs.length,reenable?1:0);
+  assert(env.sent.some(([channel,value])=>channel==='eo:action'&&value==='font-index-ready'));
+ }finally{await env.cleanup()}
+});
+
 test('PDF copy export requires loss disclosure and cannot overwrite the original or a hard link',async()=>{
  const env=await boot({document:'pdf'});
  try{

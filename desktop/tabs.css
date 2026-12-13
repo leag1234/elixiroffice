@@ -32,7 +32,6 @@ button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
 .compact #tab-bar{height:36px;position:fixed;top:0;left:env(titlebar-area-x,0px);width:env(titlebar-area-width,calc(100vw - 144px));padding:3px 8px;gap:6px;app-region:drag}
 /* A full-screen reveal is app chrome only; no native caption controls overlap it. */
 .compact-full-screen #tab-bar{left:0;width:100%;app-region:no-drag}
-.compact-full-screen #drag-space,.compact-full-screen #single-title{app-region:no-drag}
 .compact-full-screen #tab-bar:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
 .compact button,.compact #tabs{app-region:no-drag}
 .compact #tabs{flex:1}.compact .document-tab{max-width:230px;min-width:90px;border-radius:6px;border-color:transparent}.compact .document-tab.selected{border-color:var(--tab-border)}
@@ -45,6 +44,7 @@ button:disabled{opacity:.5;cursor:default}.compact button:not(:disabled):hover{b
 @media(max-width:760px){.compact #command-search{flex-basis:100px;max-width:20vw}.compact #drag-space{min-width:16px}.compact #new-tab,.compact #move-tab{min-width:24px}}
 
 .compact #drag-space,.compact #single-title{app-region:drag;user-select:none}
+.compact-full-screen #drag-space,.compact-full-screen #single-title{app-region:no-drag}
 
 :root[data-eo-theme=light]{color-scheme:light;--tab-bg:#f2f3f5;--tab-active:#fff;--tab-text:#252525;--tab-border:#9c9fa5;--eo-module-word:#2B579A;--eo-module-cell:#217346;--eo-module-slide:#C43E1C;--eo-module-pdf:#B30B00}
 :root[data-eo-theme=dark]{color-scheme:dark;--tab-bg:#23252a;--tab-active:#383b42;--tab-text:#f4f4f4;--tab-border:#888d98;--eo-module-word:#5A82C4;--eo-module-cell:#3E9A6B;--eo-module-slide:#E06A4A;--eo-module-pdf:#D94030}

@@ -42,6 +42,15 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   const bounds=await page.locator('#tab-bar').boundingBox();assert.equal(bounds.height,36);assert(bounds.x>=0&&bounds.x+bounds.width<=640-144+1);
   await page.screenshot({path:path.join(out,'compact-B-ar-dark-640.png')});rows.push('RTL narrow band keeps native-control safe area and horizontal document tabs');
   await page.evaluate(()=>emit({...snapshot,revision:2,effectiveFrame:'native',openInTabs:true}));assert.equal(await page.locator('#tab-bar').evaluate(e=>e.getBoundingClientRect().height),44);assert.equal(await page.locator('#quick-access').isVisible(),false);assert.equal(await page.locator('#drag-space').isVisible(),false);rows.push('native fallback retains the original44px tab strip without compact controls');
+  await setup({width:640});
+  const appRegions=()=>page.evaluate(()=>['#tab-bar','#single-title','#drag-space'].map(selector=>getComputedStyle(document.querySelector(selector)).getPropertyValue('app-region')));
+  assert.deepEqual(await appRegions(),['drag','drag','drag']);
+  await page.evaluate(()=>emit({...snapshot,revision:2,autoRevealFullScreenTitleBar:true,fullScreenTitleBarVisible:true}));
+  assert.equal((await page.locator('#tab-bar').boundingBox()).width,640);
+  assert.deepEqual(await appRegions(),['no-drag','no-drag','no-drag'],'a revealed fullscreen bar must not create native drag regions');
+  await page.evaluate(()=>emit({...snapshot,revision:3}));
+  assert.deepEqual(await appRegions(),['drag','drag','drag'],'normal compact window drag areas are restored');
+  rows.push('fullscreen reveal suppresses native drag hit regions; leaving fullscreen restores them');
   assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({pass:rows.length,rows,errors,scope:'real Chromium DOM with mocked preload; native buttons represented by safe-area fallback, not OS qualification'},null,2)+'\n');console.log('PASS '+rows.length+' compact shell cases');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

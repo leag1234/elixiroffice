@@ -6,8 +6,8 @@ const source=fs.readFileSync(path.join(root,'desktop/renderer.js'),'utf8');
 const start=source.indexOf('async function showOptions(){'),end=source.indexOf('\nasync function',start+2);
 assert(start>=0&&end>start,'Load the complete production Options function');
 
-function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false,customTitleBar=false,customTitleBarAvailable=false,nativeQuickCommands,openInTabs=false,showHomeTab=false,defaultSaveFormat='office',appearanceMode='system',appearanceAvailable=true}={}){
- const focused=[],boxes=[],appearanceSaved=[],windowSaved=[],revealSaved=[],languageSaved=[],interfaceSaved=[],defaultFormatSaved=[],restarts=[];let release,opened;const opening=new Promise(r=>opened=r);
+function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false,customTitleBar=false,customTitleBarAvailable=false,nativeQuickCommands,openInTabs=false,showHomeTab=false,defaultSaveFormat='office',appearanceMode='system',appearanceAvailable=true,miniToolbar=true}={}){
+ const focused=[],boxes=[],appearanceSaved=[],windowSaved=[],revealSaved=[],languageSaved=[],interfaceSaved=[],defaultFormatSaved=[],miniToolbarSaved=[],restarts=[];let release,opened;const opening=new Promise(r=>opened=r);
  const document={documentElement:{lang:'fr'},activeElement:null,createTextNode:text=>({textContent:text}),createElement:tag=>element(tag),querySelector:selector=>selector==='dialog[open]'?boxes.find(b=>b.open)||null:null};
  function element(tag,doc=document){
   let ownText='';const e={tagName:tag.toUpperCase(),ownerDocument:doc,isConnected:true,children:[],listeners:{},parentElement:null,
@@ -23,7 +23,7 @@ function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false
  }
  document.body=element('body');const inner={body:{},activeElement:null},child=element('textarea',inner),target=element(home?'button':'iframe');
  target.contentDocument=inner;inner.activeElement=child;
- const originalFrame=home?null:{frameElement:target},originalFile=home?null:{format:'docx'},originalController=home?null:{};
+ const originalFrame=home?null:{frameElement:target,Common:{localStorage:{getBool:(key,otherwise)=>key==='eo-minitoolbar-context'?miniToolbar:otherwise,setBool:(key,value)=>miniToolbarSaved.push([key,value])}}},originalFile=home?null:{format:'docx'},originalController=home?null:{};
  let invoker=target;
  if(bodyInvoker)invoker=document.body;
  if(closedInvoker){const old=element('dialog');old.className='desktop-options';old.open=false;invoker=element('button');old.append(invoker);}
@@ -36,7 +36,7 @@ function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false
  vm.createContext(context);vm.runInContext(source.slice(start,end)+'\nthis.runOptions=showOptions;',context);
  const open=async()=>{const result=context.runOptions();await opening;return {box:boxes.at(-1),result};};
  const clear=()=>focused.splice(0);const close=box=>{box.close();clear();box.dispatchClose();};
- return {appearanceSaved,windowSaved,revealSaved,languageSaved,interfaceSaved,defaultFormatSaved,restarts,document,inner,child,target,context,boxes,focused,originalFrame,originalFile,originalController,element,open,clear,close,release:()=>release('Public delayed author')};
+ return {appearanceSaved,windowSaved,revealSaved,languageSaved,interfaceSaved,defaultFormatSaved,miniToolbarSaved,restarts,document,inner,child,target,context,boxes,focused,originalFrame,originalFile,originalController,element,open,clear,close,release:()=>release('Public delayed author')};
 }
 
 test('Options focuses its attached search field before delayed author IPC',async()=>{
@@ -267,4 +267,21 @@ test('automatic PDF copies are opt-in and persist only on the Options Save actio
  const option=nodes.find(node=>node.id==='open-unsupported-pdf-copies');
  assert.equal(option.checked,false);option.checked=true;assert.deepEqual(changes,[]);
  await nodes.find(node=>node.className==='btn btn-primary').action();assert.deepEqual(changes,[true]);
+});
+
+
+test('Mini Toolbar only persists at Save, never when toggled and cancelled',async()=>{
+ for(const mode of ['cancel','save','unchanged','replaced-editor']){
+  const f=fixture(),{box,result}=await f.open();await result;
+  const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box),field=nodes.find(n=>n.id==='mini-toolbar-context');
+  assert.equal(field.checked,true);
+  if(mode!=='unchanged'){
+   field.checked=false;for(const fn of field.listeners.change||[])fn();
+   assert.deepEqual(f.miniToolbarSaved,[]);
+  }
+  if(mode==='replaced-editor')f.context.frame={};
+  if(mode==='cancel')nodes.find(n=>n.textContent==='cancel').action();
+  else await nodes.find(n=>n.className==='btn btn-primary').action();
+  assert.deepEqual(f.miniToolbarSaved,mode==='save'?[['eo-minitoolbar-context',false]]:[]);
+ }
 });

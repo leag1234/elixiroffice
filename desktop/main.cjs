@@ -356,7 +356,7 @@ function enqueueFile(filename){
   source=warm?.session||registry.active(owner.id)||createSession(owner.id);
  }catch(error){return refused(error);}
  const ready=source.status==='opening'?loadSession(source):Promise.resolve();
- return ready.then(()=>registry.run(source,()=>openFile(filename,{reuse:!source.state.busy}))).then(selection=>{
+ return ready.then(()=>registry.run(source,()=>openFile(filename,{fromSystem:true}))).then(selection=>{
   if(selection&&source.live){source.state.initialSelection=selection;source.contents.send('eo:action','pending');}
   scheduleWarmEditor();
   return true;
@@ -495,12 +495,16 @@ async function newBlank(format){
   return {...newFromBuiltIn(format,bytes,t('untitled')),blankStart:true};
  });
 }
-async function openFile(filename,{reuse=true}={}){
+async function openFile(filename,{fromSystem=false}={}){
  const source=registry.context(),validate=registry.capture(source.id);
+ // An OS launch is not the renderer's current file command. Recheck Home's
+ // ownership after asynchronous reads and prompts, instead of reserving a
+ // stale idle result while File > New (or a template) is preparing there.
+ const canReuse=()=>!source.state.current&&(!fromSystem||!source.state.busy);
  let result;
  try{
  result=await documentFiles.open(filename,async file=>{
-  if(!reuse||source.state.current)registry.assertCapacity(t('tabLimit'));
+  if(!canReuse())registry.assertCapacity(t('tabLimit'));
   let opened;
   try{opened=await perfTrace.span('open','file-read',()=>files.read(file.target),{name:path.basename(file.target)});}
   catch(error){await safety.log('file-error');await safety.log(error?.code);throw Error(require('./errors.js').openMessage(error,languageInfo?.strings,process.platform));}
@@ -522,7 +526,7 @@ async function openFile(filename,{reuse=true}={}){
     }
    }
   }
-  const document=reuse&&!source.state.current?source:await routedSession(source);
+  const document=canReuse()?source:await routedSession(source);
   try{
    const selection=await registry.run(document,()=>perfTrace.span('open','select-prepare',()=>select(file.target,opened,{readOnly}),{name:path.basename(file.target)}));validate();
    if(!readOnly&&registry.run(document,()=>documentState().current?.target))await lockFor(document,file.target,stale);
@@ -1557,10 +1561,15 @@ async function start() {
   handle('font-permission',async()=>!captureOptions&&settings.fontConsent===true);
   handle('font-consent',()=>operation(async()=>{
     if(captureOptions)throw Error('Capture mode does not read computer fonts');
-    if(settings.fontConsent===true)return true;
+    const retryDiscovery=()=>{
+      if(settings.fontConsent!==true||!fonts.retryFailedDiscovery())return;
+      homeFontDiscovery=null;
+      discoverFontsInBackground();
+    };
+    if(settings.fontConsent===true){retryDiscovery();return true;}
     const result=await dialog.showMessageBox(documentWindow(),{type:'question',title:'ElixirOffice',message:t('fontAsk'),detail:t('fontDetail'),buttons:decisions.buttons([t('cancel'),t('allow')]),normalizeAccessKeys:true,defaultId:0,cancelId:0});
     if(result.response!==1){settings.fontChoice='declined';await persist();return false;}
-    settings.fontChoice='granted';settings.fontConsent=true;await persist();return true;
+    settings.fontChoice='granted';settings.fontConsent=true;await persist();retryDiscovery();return true;
   }).catch(async error=>{await safety.log('font-consent-error');throw error}));
   handle('fonts',async()=>{
     try{return !captureOptions&&settings.fontConsent===true?await fonts.enumerate():[]}

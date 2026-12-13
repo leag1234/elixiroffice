@@ -459,6 +459,12 @@ async function open(selected,{copyCandidate=false,fallback=null}={}) {
         const lastEditPosition=kind==='word'&&!file.readOnly&&!info.capture&&
           (!file.sourceFormat||file.sourceFormat===format)?window.EOEditLocation?.watch(frame,main.api,file.editLocation):undefined;
         window.EOLocalSession={controller,format,stats,api:main.api,file,win:frame,timings,editableMs:performance.now(),lastEditPosition};
+        if(format==='docx'&&(!file.sourceFormat||file.sourceFormat==='docx')&&!file.readOnly&&!info.capture){
+          const session=window.EOLocalSession,allowed=()=>window.EOLocalSession===session&&!file?.readOnly&&!opening&&!operationBusy&&!closeCheck&&!choosingSaveAs;
+          void optionalScript(window,'/ris-import.js',()=>typeof window.EORisImport?.mount==='function').then(()=>{
+            if(window.EOLocalSession===session)window.EORisImport.mount(session.win,session.api,{document,language:info.language,allowed});
+          }).catch(()=>{});
+        }
         if(kind!=='pdf'&&!file.readOnly&&!info.capture){
           const session=window.EOLocalSession;
           window.EODrawShortcut?.mount(frame,kind,()=>window.EOLocalSession===session&&!file.readOnly&&!main.api.isViewMode&&
@@ -896,9 +902,10 @@ async function showOptions(){
  pdfNote.id='open-unsupported-pdf-description';pdfNote.textContent=t('pdfAutomaticCopiesNote');pdfCopies.setAttribute('aria-describedby',pdfNote.id);
  pdfLabel.append(pdfCopies,document.createTextNode(t('pdfAutomaticCopies')));recoveryGroup.append(pdfLabel,pdfNote);
  // Mini Toolbar on right-click (Word and Excel editors read this per-user setting; default on like Office).
- const editorStorage=frame?.Common?.localStorage;
- if(editorStorage?.getBool){const miniLabel=document.createElement('label'),mini=document.createElement('input');mini.type='checkbox';mini.id='mini-toolbar-context';mini.checked=editorStorage.getBool('eo-minitoolbar-context',true);
-  mini.addEventListener('change',()=>editorStorage.setBool('eo-minitoolbar-context',mini.checked));miniLabel.append(mini,document.createTextNode(t('miniToolbarContext')));generalGroup.append(miniLabel);}
+ const editorStorage=returnFrame?.Common?.localStorage,mini=editorStorage?.getBool&&editorStorage?.setBool?document.createElement('input'):null;
+ const miniInitial=mini?editorStorage.getBool('eo-minitoolbar-context',true):null;
+ if(mini){const miniLabel=document.createElement('label');mini.type='checkbox';mini.id='mini-toolbar-context';mini.checked=miniInitial;
+  miniLabel.append(mini,document.createTextNode(t('miniToolbarContext')));generalGroup.append(miniLabel);}
  box.addEventListener('close',()=>{
   const active=document.activeElement;
   // A close event may run after another dialog, control or document took ownership.
@@ -999,6 +1006,8 @@ async function showOptions(){
    if(appearance.available&&appearanceSelect.value!==appearance.value&&appearanceSelect.value!=='current')EOAppearance.set(window,appearanceSelect.value,frame);
    if(completionSettings&&!completionSettings.save())throw Error(t('error'));
    iconStyle?.save(frame);
+   if(mini&&mini.checked!==miniInitial&&box.open&&returnFrame===frame&&returnFile===file&&returnController===controller)
+    editorStorage.setBool('eo-minitoolbar-context',mini.checked);
    box.close();if(restart)await eoDesktop.restart();}
   finally{savingOptions=false;saveButton.disabled=false;restartButton.disabled=false;}
  }

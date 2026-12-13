@@ -22,12 +22,12 @@ class Key {
  asc_GetShortcutIndex(){return [this.code,!!this.ctrl,!!this.shift,!!this.alt,!!this.mac].join(':')}
 }
 const item=(key,options={})=>({keys:[key],isCustom:false,ascShortcut:Object.assign(new Key(),{ctrl:true,code:key.charCodeAt(0)},options)});
-function fake(){
+function fake(localized=false){
  const map={1:{action:{name:'Bold',type:1},shortcuts:[item('B')]},
   2:{action:{name:'Italic',type:2},shortcuts:[item('K',{shift:true})]},
   3:{action:{name:'Localized Save',type:3},shortcuts:[item('S')]},
   4:{action:{name:'Locked',type:4,isLocked:true},shortcuts:[item('F')]}};
- const controller={getActionsMap:()=>map,updateShortcutsForAction(type,next){
+ const controller={api:{asc_getLocale:()=>localized?'es-ES':'en',asc_getShortcutAction:key=>key===78?1:undefined},getActionsMap:()=>map,updateShortcutsForAction(type,next){
   const row=map[type],wanted=new Set(next.map(entry=>entry.ascShortcut.asc_GetShortcutIndex()));
   for(const entry of row.shortcuts)entry.ascShortcut.asc_SetIsHidden(!wanted.has(entry.ascShortcut.asc_GetShortcutIndex()));
   for(const entry of next)if(!row.shortcuts.some(x=>x.ascShortcut.asc_GetShortcutIndex()===entry.ascShortcut.asc_GetShortcutIndex())){
@@ -35,7 +35,8 @@ function fake(){
   }
  }};
  return {map,a:adapter({DE:{getController:()=>controller},Asc:{CAscShortcut:Key},Common:{Utils:{isMac:false}},
-  AscCommon:{getStringFromShortcutType:type=>type===3?'Save':map[type].action.name}})};
+  AscCommon:{getLocalizedShortcuts:locale=>locale==='es-ES'?[{action:1,key:78,ctrl:true},{action:8,key:66,ctrl:true}]:null,
+   getStringFromShortcutType:type=>type===3?'Save':map[type].action.name}})};
 }
 test('shows supported editing commands and rejects native, locked, and cross-command chords',()=>{
  const {a}=fake();
@@ -61,4 +62,27 @@ test('restore refuses to override a different command that now owns the original
  map[2].shortcuts.push(item('B',{isCustom:true}));
  assert.equal(a.restore(1),'shortcutConflict');
  assert.equal(a.visible(map[1]).length,0);
+});
+
+test('localized Writer defaults are not exposed as editable English shortcuts',()=>{
+ const {a,map}=fake(true);
+ assert.deepEqual(a.list().map(row=>row.action.name),['Italic']);
+ assert.deepEqual(a.localized(),[{name:'Bold',label:'shortcutBuiltinBold',keys:'Ctrl+N'}]);
+ assert.equal(a.add(1,combination(event('J'),false)),'shortcutUnavailable');
+ assert.equal(a.restore(1),'shortcutUnavailable');
+ assert.equal(a.remove(1,map[1].shortcuts[0].ascShortcut.asc_GetShortcutIndex()),'shortcutUnavailable');
+ assert.equal(a.add(2,combination(event('J'),false)),null,'unaffected shortcut can still be assigned');
+});
+
+
+test('every built-in shortcut label used by the Spanish profile has a desktop translation',()=>{
+ const locales=require('../../tools/desktop/i18n-extra.json');
+ const names=['Bold','Italic','Underline','CenterPara','LeftPara','RightPara','JustifyPara','PrintPreviewAndPrint','EditSelectAll',
+  'OpenFindDialog','OpenFindAndReplaceMenu','MoveToLocation','Save','OpenExistingFile','CloseFile','InsertHyperlink'];
+ for(const name of names){
+  const key='shortcutBuiltin'+name;
+  assert.equal(typeof locales.en[key],'string',key);
+  assert.equal(typeof locales.es[key],'string',key);
+  assert.notEqual(locales.en[key],locales.es[key],key);
+ }
 });

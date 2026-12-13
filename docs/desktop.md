@@ -13,7 +13,7 @@ Start ElixirOffice and choose New document, New spreadsheet, New presentation, O
 DOCX, XLSX, PPTX, ODT, ODS and ODP use local conversion. Save writes back to the selected file; Save As offers DOCX/DOTX/ODT/RTF/TXT/MD/PDF for text, XLSX/ODS/CSV for spreadsheets, and PPTX/ODP/PDF for presentations. On Windows and macOS, Save As uses one native Save dialog whose type list is preset to the current format; Linux keeps the format chooser; EO_NATIVE_SAVE_AS=0 restores the two-step flow. Choosing the current editable format saves to a new active destination; choosing a different format exports a copy, preserving the active document and its unsaved state. New files initially use the format selected in Options > Save and recovery. Legacy DOC/XLS/PPT, RTF/TXT/CSV and Markdown, DOTX/XLTX/POTX, DOCM/XLSM and PPSX imports open as untargeted DOCX/XLSX/PPTX copies. Markdown opens as a formatted Word document and Save writes Markdown back to the original file after a one-time loss warning. The Markdown is written from the live document (desktop/markdown-writer.js), not converted from DOCX: headings, nested and task lists, paragraphs under a list item, tables, links, remote pictures, code blocks, quotes and horizontal rules are kept. Known limits: text between angle brackets is dropped on import, a code block loses its language, bold inside a heading is lost, and a soft line break comes back as a hard break. Macro-enabled imports do not enable macro execution. CSV is UTF-8, comma-delimited, with the active worksheet only; its translated format warning explains the loss of other sheets and formatting.
 DOCX, XLSX, PPTX, ODT, ODS and ODP use local conversion. Save writes back to the selected file; Save As offers DOCX/DOTX/ODT/RTF/TXT/PDF for text, XLSX/ODS/CSV/PDF for spreadsheets, and PPTX/ODP/PDF for presentations. Choosing the current editable format saves to a new active destination; choosing a different format exports a copy, preserving the active document and its unsaved state. New files initially use the format selected in Options > Save and recovery. Legacy DOC/XLS/PPT and RTF/TXT/CSV, DOTX/XLTX/POTX, DOCM/XLSM and PPSX imports open as untargeted DOCX/XLSX/PPTX copies. The next Save chooses a destination. Macro-enabled imports do not enable macro execution. CSV is UTF-8, comma-delimited, with the active worksheet only; its translated format warning explains the loss of other sheets and formatting.
 
-**Find desktop settings:** File > Options has category links for General, Save and recovery, Personal, Display language, Window, Fonts and Updates. On narrow windows the category links wrap above the settings. Search matches settings across all categories. Press Escape once to clear a search and again to dismiss Options; category navigation and searching do not save queued changes.
+**Find desktop settings:** File > Options has category links for General, Save and recovery, Personal, Display language, Window, Fonts and Updates. On narrow windows the category links wrap above the settings. Search matches settings across all categories. Press Escape once to clear a search and again to dismiss Options; category navigation and searching do not save queued changes. The Mini Toolbar checkbox also waits for Save, and Cancel leaves its previous value in place. The shortcut editor marks its own Add, Remove, and Restore actions as saving immediately.
 
 **Default format for new documents:** In **Options > Save and recovery**, choose **Microsoft Office** (DOCX, XLSX, PPTX) or **OpenDocument** (ODT, ODS, ODP). The choice takes effect immediately for new blank files and built-in templates. It does not change previously opened documents or Word documents made from Personal templates. Save As still lets you choose any supported format explicitly.
 
@@ -714,3 +714,16 @@ option in Microsoft Office:
   `ELIXIROFFICE_DISABLE_GPU=1 ./ElixirOffice.AppImage`). The command line and the environment variable take priority
   over the setting.
 - Help > About shows whether acceleration is on or off and the display backend in use.
+
+
+### Import bibliography sources from Zotero
+
+In Zotero, export the references you want as **RIS** (UTF-8). In an editable
+Word-format (DOCX) document, choose **References > Import Zotero RIS…**, select
+the local file, and review how many records can be imported before choosing
+**Import sources**. The importer accepts books, journal articles and websites,
+skips other record types, and does not add a duplicate with the same metadata.
+
+Imported references belong to the document and appear in the existing
+**Manage Sources**, **Insert Citation**, and **Bibliography** tools. Undo
+reverts one import. This does not connect to Zotero or upload any file.
