@@ -85,3 +85,6 @@ body{padding-block-end:var(--desktop-release-height,0px);box-sizing:border-box}
 .desktop-envelope form,.desktop-envelope label{display:grid;gap:8px}
 .desktop-envelope textarea{min-width:0;width:100%;box-sizing:border-box;resize:vertical;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);padding:6px}
 .desktop-envelope [role=status]:empty{display:none}
+#workspace.pdf-form-workspace{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.pdf-form-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 12px;background:var(--surface);color:var(--text);border-bottom:1px solid var(--border);font:13px system-ui}
+.pdf-form-tools input{color:inherit;background:var(--surface);border:1px solid var(--border);padding:4px 6px;max-width:100%}.pdf-form-tools small{flex-basis:100%;color:var(--text-2)}

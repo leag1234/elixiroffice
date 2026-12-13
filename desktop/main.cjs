@@ -32,6 +32,7 @@ const envelopes=require('./envelope.cjs');
 const defaultSaveFormat=require('./default-save-format.cjs');
 const editLocation=require('./edit-location.js');
 const quickAccess=require('./quick-access.cjs');
+const blankPdfForm=require('./blank-pdf-form.cjs');
 let win, settings={recents:[],personalTemplates:[],fontConsent:false},tabHost,appClosing=false,documentHandlersReady=false,updateController,systemExiting=false,updateExitSafe=true,residentTray=null,warmEditorManager=null;
 const {DocumentRegistry,MAX_DOCUMENTS}=require('./document-registry.cjs');
 const registry=new DocumentRegistry({documentURL:resources.ORIGIN+'/index.html',shellURL:resources.ORIGIN+'/tabs.html',report:()=>safety.log('tab-notification-failure')});
@@ -86,7 +87,7 @@ let captureOptions,captureStartupError;
 let languageInfo,defaultDocumentLanguage;
 function documentLanguage(){return captureOptions?languageInfo.language:defaultDocumentLanguage;}
 const fatalFallback={fatalMessage:'ElixirOffice encountered an unexpected problem and needs to close.',fatalDetail:'Changes not yet saved may be lost. Open the app again to continue.',close:'Close'};
-const tabEnglish={...defaultSaveFormat.strings,...envelopes.strings,...require('./personal-template-strings.cjs'),...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
+const tabEnglish={...defaultSaveFormat.strings,...envelopes.strings,...blankPdfForm.strings,...require('./personal-template-strings.cjs'),...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),compactDocumentTabs:'Use compact document tabs',compactDocumentTabsDesc:'Makes the document tab strip shorter when using the system title bar.',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
 function localizedStrings(){
  const strings={...languageInfo?.strings};
  for(const [key,value] of Object.entries(tabEnglish))if(typeof strings[key]!=='string'||!strings[key].trim())strings[key]=value;
@@ -483,6 +484,11 @@ function newFromBuiltIn(source,bytes,name,{envelope=false}={}){
 }
 async function newBlank(format){
  return prepareDocument(async()=>{
+  if(format==='pdf'&&!captureOptions){
+   const current={token:crypto.randomUUID(),name:t('untitled')+'.pdf',format,target:null};
+   clearDestination();documentState().current=current;documentState().dirty=false;title();
+   return {token:current.token,name:current.name,format,bytes:new Uint8Array(blankPdfForm.blank()),newPdfForm:true};
+  }
   defaultSaveFormat.forNewDocument(format,'office');
   const bytes=await fs.readFile(format==='docx'?path.join(assets,'desktop-home/blanks',documentLanguage()+'.docx'):path.join(assets,'templates','new.'+format));
   return newFromBuiltIn(format,bytes,t('untitled'));

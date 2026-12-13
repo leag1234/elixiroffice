@@ -22,7 +22,9 @@ function render(container,info,actions,view='home'){
  const main=element('main');main.append(element('h1','section-title',t(view)));layout.append(main);container.append(layout);
  if(view!=='open'){
   const section=element('section','start'),tiles=element('div','tiles');
-  for(const [format,type,key] of [['docx','word','blankDoc'],['xlsx','cell','blankBook'],['pptx','slide','blankSlide']]){
+  const newItems=[['docx','word','blankDoc'],['xlsx','cell','blankBook'],['pptx','slide','blankSlide']];
+  if(view==='new'&&!info.capture&&t('blankPdfForm'))newItems.push(['pdf','pdf','blankPdfForm']);
+  for(const [format,type,key] of newItems){
    const tile=button('',()=>actions('new',format),'tile tile-blank');tile.dataset.new=format;
    const thumb=element('span','thumb thumb-'+type),sheet=element('span','sheet');thumb.setAttribute('aria-hidden','true');thumb.append(sheet);
    tile.append(thumb,element('span','tile-label',t(key)));tiles.append(tile);
