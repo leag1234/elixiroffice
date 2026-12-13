@@ -12,7 +12,7 @@ const runtime='eoapp://desktop.elixiroffice.invalid/runtime/';
 const conversionUrl='/sdkjs/common/wasm-convert/worker.js';
 
 function setup(){
- const workers=[],failures=[];
+ const workers=[],failures=[],scripts=[];
  let state,ready,readRuntime=0,handoff,paint,activeFrame,loadedFrame,loadedKind,currentWorker;
  const window={};
  const buttonState={};
@@ -23,7 +23,6 @@ function setup(){
  }
  function makeFrame(kind){
   const frame={Worker,URL,location:{href:'https://example.invalid/editor/'},
-   EOWasmConvert:{formats:{},convert(){}},
    Common:{ElixirLocal:{prepare(){}}},
   };
   const main={api:{},loadDocument(){
@@ -45,7 +44,7 @@ function setup(){
   frame:null,main:null,controller:null,abort:null,compactChrome:null,pdfCompatibility:null,
   recoveryNotified:null,lastRecovery:null,lastOperation:null,openingOperation:null,file:null,feedback:null,
   EOMarkdownWriter:{},EODesktopAI:async()=>{},buttons(){},installFonts:async()=>{},
-  $:()=>buttonState,t:key=>key,status(){},script:async()=>{},refreshHome:async()=>{},
+  $:()=>buttonState,t:key=>key,status(){},script:async(f,url)=>{scripts.push(url);if(url.endsWith('/wasm-convert/api.js'))f.EOWasmConvert={formats:{},convert(){}};},refreshHome:async()=>{},
   fail:error=>failures.push(error),recent:async()=>{},openPerformance(){},operationEvent(){},
   document:{body:{},querySelector:()=>activeFrame&&{contentWindow:activeFrame}},
   eoDesktop:{
@@ -62,7 +61,7 @@ function setup(){
  };
  ctx=vm.createContext(context);
  state=vm.runInContext(renderer+'\n;({warmEditor,open,cancel:()=>abort.abort()})',ctx);
- return {state,workers,failures,readRuntime:()=>readRuntime,ready:()=>ready,Worker,loadedFrame:()=>loadedFrame,loadedKind:()=>loadedKind,
+ return {state,workers,failures,scripts,readRuntime:()=>readRuntime,ready:()=>ready,Worker,loadedFrame:()=>loadedFrame,loadedKind:()=>loadedKind,
   onReady:fn=>{handoff=fn;},onPaint:fn=>{paint=fn;},currentWorker:()=>currentWorker};
 }
 const input=(format='docx',location=runtime)=>({format,runtime:location,token:'fixture',name:'Fixture.'+format});
@@ -123,6 +122,17 @@ test('opening a PDF discards the unused conversion preparation',async()=>{
  assert.equal(e.workers.length,1);
  assert.equal(e.workers[0].terminated,1);
  assert.equal(e.currentWorker(),undefined);
+});
+
+test('a cold PDF open does not request or initialize the Office converter',async()=>{
+ const e=setup();
+ await e.state.open(input('pdf'));
+ assert.equal(e.loadedKind(),'pdf');
+ assert.equal(e.loadedFrame().EOWasmConvert,undefined);
+ assert.equal(e.loadedFrame().Worker,e.Worker);
+ assert.equal(e.workers.length,0);
+ assert.ok(!e.scripts.some(url=>url.includes('/wasm-convert/')));
+ assert.ok(e.scripts.some(url=>url.endsWith('/wasm-fonts.js')));
 });
 
 test('a known blank document does not wait for the progress overlay to paint',async()=>{
