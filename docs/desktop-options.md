@@ -486,3 +486,12 @@ Continue typing to ignore any suggestion.
 Completion uses the bundled spelling dictionary for supported interface
 languages. It matches the exact prefix and never sends typed text to a service.
 It does not use the current document's vocabulary or the personal dictionary.
+
+### Interface theme
+
+Open **Options > General** from the start page or an editor and choose
+**Same as system**, **Light** or **Dark** under **Interface theme**. Saving
+updates the start page, title bar and open editors. This uses the same
+profile preference as the editor's theme menu; opening Options without
+changing the theme keeps any existing custom theme. The document's page
+theme setting, document colors and saved contents are unchanged.

@@ -17,7 +17,7 @@ function fixture(){
   return e;
  }
  document.body=element('body');
- const context={document,frame:null,file:{format:'docx'},controller:{},main:null,t:x=>x,
+ const context={document,window:{},EOAppearance:{choices:['system','light','dark'],read:()=>({available:true,value:'system'})},frame:null,file:{format:'docx'},controller:{},main:null,t:x=>x,
   eoDesktop:{defaultSaveFormat:async()=>'office',defaultSaveFormatSet:async()=>{},interfaceSize:async()=>({value:100,levels:[100]}),interfaceSizeSet:async()=>({}),languageOptions:async()=>({value:'',active:'en',system:'en',locales:[{language:'en',name:'English'}]}),languageSettings:async()=>{},restart:async()=>{},releaseOptions:async()=>({enabled:true}),releaseSettings:async()=>{},windowOptions:async()=>({customTitleBar:false,customTitleBarAvailable:true,openInTabs:false,showHomeTab:false,hardwareAcceleration:true}),windowSettings:async()=>{},recoveryOptions:async()=>({enabled:true,seconds:30}),author:async()=>'A',recoverySettings:async()=>{},authorSave:async v=>v},
   modal:()=>{const box=element('dialog');box.className='desktop-options';box.open=true;boxes.push(box);fixture.opened();return box;},
   addFontOptions:async()=>{},modalButton:(box,label,fn)=>{const b=element('button');b.textContent=label;b.action=fn;box.append(b);return b;}};

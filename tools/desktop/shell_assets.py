@@ -91,6 +91,14 @@ def assemble(upstream, product, out):
     for language in supported:
         translated={kind:json.loads((folder/(language+'.json')).read_text()) for kind,folder in editors.items()}
         strings=dict(extra[language])
+        for key,name in {
+            'appearance':'DE.Views.ViewTab.textInterfaceTheme',
+            'appearanceSystem':'Common.UI.Themes.txtThemeSystem',
+            'appearanceLight':'Common.UI.Themes.txtThemeLight',
+            'appearanceDark':'Common.UI.Themes.txtThemeDark'
+        }.items():
+            value=translated['documenteditor'].get(name) or english['documenteditor'].get(name)
+            if value:strings[key]=clean(value)
         for key,candidates in choices.items():
             value=next((translated[kind][name] for kind,name in candidates if translated[kind].get(name)),None)
             if not value:
