@@ -63,10 +63,37 @@ function buttons(busy) {
 }
 
 function script(win,url){return new Promise((resolve,reject)=>{const element=win.document.createElement('script');element.src=url;element.onload=resolve;element.onerror=()=>reject(Error('Cannot load bundled editor asset'));win.document.head.appendChild(element)})}
+const optionalScriptsByDocument=new WeakMap();
+function optionalScript(win,url,ready){
+ if(ready())return Promise.resolve();
+ const doc=win.document;
+ let pending=optionalScriptsByDocument.get(doc);
+ if(!pending){pending=new Map();optionalScriptsByDocument.set(doc,pending);}
+ if(pending.has(url))return pending.get(url);
+ const task=script(win,url).then(()=>{
+  if(win.document!==doc||!ready())throw Error('Bundled editor feature is unavailable');
+ }).finally(()=>pending.delete(url));
+ pending.set(url,task);return task;
+}
+function loadPdfClient(win){
+ return optionalScript(win,'/example/local-assets/sdkjs/common/clientpdf/clientpdf.js',()=>typeof win.AscCommon?.ClientPdf?.build==='function');
+}
+async function loadDesktopPdf(win,format){
+ await loadPdfClient(win);
+ // Word's client chooses and lazily loads its own backend; eagerly inserting
+ // wasm-pdf.js here meant the first Wasm Word export loaded the same script twice.
+ if(format!=='docx'&&format!=='odt')await optionalScript(win,'/example/local-assets/sdkjs/common/clientpdf/wasm-pdf.js',()=>typeof win.EOWasmPdf?.Writer==='function');
+ await optionalScript(win,'/example/local-assets/sdkjs/common/desktop/pdf.js',()=>typeof win.EODesktopPdf==='function');
+}
 async function buildLocalPdf(api,_format,downloadOptions,signal){
- if(!frame?.AscCommon?.ClientPdf)await script(frame,'/example/local-assets/sdkjs/common/clientpdf/clientpdf.js');
- if(!frame?.AscCommon?.ClientPdf)throw Error('The bundled PDF exporter is unavailable');
- return frame.AscCommon.ClientPdf.build(api,Object.assign({},downloadOptions,{signal:signal}));
+ const win=frame;
+ await loadPdfClient(win);
+ return win.AscCommon.ClientPdf.build(api,Object.assign({},downloadOptions,{signal:signal}));
+}
+async function encodeMarkdown(win,api){
+ await optionalScript(window,'/markdown-writer.js',()=>typeof window.EOMarkdownWriter?.emit==='function');
+ const writer=window.EOMarkdownWriter;
+ return new win.TextEncoder().encode(writer.emit(writer.extract(win,api)));
 }
 async function chooseMailMergeRecipients(){
  if(!file||operationBusy||choosingSaveAs)return null;
@@ -242,6 +269,12 @@ async function warmEditor() {
     return false;
   }finally{opening=false}
 }
+function openInputBuffer(bytes) {
+  // Full-span IPC input already belongs to this renderer. If a caller passes a
+  // slice or a shared view, copy just the file range into editor-owned memory.
+  return bytes instanceof Uint8Array&&bytes.buffer instanceof ArrayBuffer&&
+    bytes.byteOffset===0&&bytes.byteLength===bytes.buffer.byteLength?bytes.buffer:new Uint8Array(bytes).buffer;
+}
 async function open(selected) {
   if(!selected||opening)return;
   opening=true;recoveryNotified=false;buttons(true);window.EOLocalFailure=null;window.EOLocalSession=null;abort=new AbortController();
@@ -250,17 +283,19 @@ async function open(selected) {
   abort.signal.addEventListener('abort',cancelPreparation,{once:true});
   try {
     const warm=window.EOWarmEditor;window.EOWarmEditor=null;idleWorker=warm?.worker;
-    const format=selected.format,kind={pdf:'pdf',docx:'word',odt:'word',xlsx:'cell',ods:'cell',pptx:'slide',odp:'slide'}[format];
+    // Do not keep the startup payload on the long-lived tab/session descriptor.
+    let {bytes:openBytes,...selection}=selected;selected=null;
+    const format=selection.format,kind={pdf:'pdf',docx:'word',odt:'word',xlsx:'cell',ods:'cell',pptx:'slide',odp:'slide'}[format];
     const warmUsable=!!warm?.frame&&warm.kind===kind&&warm.frame===document.querySelector('#workspace iframe')?.contentWindow;
     // The preparation worker lives in this renderer, not in the Word iframe. It
     // has only compiled the matching converter; a spreadsheet or slide can use it
     // after replacing the warm Word UI. Never keep it for PDF or a different runtime.
-    if(!kind||format==='pdf'||warm?.runtime!==selected.runtime){idleWorker?.terminate();idleWorker=null;}
+    if(!kind||format==='pdf'||warm?.runtime!==selection.runtime){idleWorker?.terminate();idleWorker=null;}
     if(!kind)throw Error('Unsupported local format');
     if(!warmUsable){
       compactChrome?.dispose();compactChrome=null;pdfCompatibility?.dispose();pdfCompatibility=null;controller?.dispose();controller=null;editor?.destroyEditor();
     }
-    file=selected;feedback?.dispose();lastOperation=null;feedback=EOOperationFeedback.mount(document,document.body,info.strings,{diagnostics:()=>eoDesktop.copySaveDiagnostics(),open:id=>run(()=>eoDesktop.savedOpen(id)),show:id=>eoDesktop.savedShow(id),error:operationEvent,cancel:id=>{if(lastOperation?.id===id&&EOOperationFeedback.canCancel(lastOperation))abort?.abort();}});feedback.reset(file.token);
+    file=selection;feedback?.dispose();lastOperation=null;feedback=EOOperationFeedback.mount(document,document.body,info.strings,{diagnostics:()=>eoDesktop.copySaveDiagnostics(),open:id=>run(()=>eoDesktop.savedOpen(id)),show:id=>eoDesktop.savedShow(id),error:operationEvent,cancel:id=>{if(lastOperation?.id===id&&EOOperationFeedback.canCancel(lastOperation))abort?.abort();}});feedback.reset(file.token);
     const openingTracker=Common.ElixirLocalOperation.create(operationEvent,file.token,'desktop-open');openingOperation=openingTracker.begin('open',{name:file.name});
     // Known blank seeds open immediately; ordinary documents still paint the opening feedback first.
     if(!file.blankStart)await EOOperationFeedback.paint(window);
@@ -279,8 +314,10 @@ async function open(selected) {
         timings.appReady=performance.now();if(!warmUsable)openPerformance('renderer-ready',timings.appReady-timings.selected);openingOperation.phase('initializing');frame=warmUsable?warm.frame:document.querySelector('#workspace iframe').contentWindow;
         const needsConverter=kind!=='pdf'||!!(file.sourceFormat&&file.sourceFormat!==format);
         if(warm?.frame!==frame)await Promise.all([
-        script(frame,'/example/local-assets/sdkjs/common/clientpdf/wasm-fonts.js'),
-        ...(needsConverter?[script(frame,'/example/local-assets/sdkjs/common/wasm-convert/api.js')]:[]),
+        ...(needsConverter?[
+          script(frame,'/example/local-assets/sdkjs/common/clientpdf/wasm-fonts.js'),
+          script(frame,'/example/local-assets/sdkjs/common/wasm-convert/api.js')
+        ]:[]),
         frame.Common?.ElixirLocal?Promise.resolve():new Promise((resolve,reject)=>frame.require(['common/main/lib/elixir-local/Controller'],resolve,reject))
         ]);
         timings.imports=performance.now();if(!warmUsable)openPerformance('sdk-load',timings.imports-timings.appReady);
@@ -298,7 +335,7 @@ async function open(selected) {
           frame.Worker.prototype=NativeWorker.prototype;
           Object.assign(frame.EOWasmConvert.formats,{doc:66,xls:258,ppt:130,rtf:68,txt:69,md:92,markdown:92,docm:75,dotx:76,csv:260,xlsm:261,xltx:262,ppsx:132,potx:135});
           const convert=frame.EOWasmConvert.convert;
-          frame.EOWasmConvert.convert=async function(input,source,target,options){if(source==='docx'&&target==='md')return new frame.TextEncoder().encode(EOMarkdownWriter.emit(EOMarkdownWriter.extract(frame,main.api)));return convert.call(frame.EOWasmConvert,input,source,target,options)};
+          frame.EOWasmConvert.convert=async function(input,source,target,options){if(source==='docx'&&target==='md')return encodeMarkdown(frame,main.api);return convert.call(frame.EOWasmConvert,input,source,target,options)};
         }
         if(warm?.frame!==frame)await EODesktopAI(frame);
         if(warm?.frame!==frame){const fontsAt=performance.now();await installFonts(frame);openPerformance('font-install',performance.now()-fontsAt);}
@@ -324,7 +361,7 @@ async function open(selected) {
         controller=frame.Common.ElixirLocal.install(main.api,{format,name:file.name,lang:info.language,pdfStrings:info.strings,saveAcknowledgesOriginal:kind==='pdf',operationScope:file.token,onOperation:operationEvent,beforeOperationWork:()=>EOOperationFeedback.paint(window),onExport:exportOutput,buildPdf:buildLocalPdf,chooseMailMergeRecipients:chooseMailMergeRecipients,getSignal:()=>abort.signal,
         onSave:async (bytes,protection)=>{
         if(file.sourceFormat==='md'&&!savingAs){
-        const markdown=new frame.TextEncoder().encode(EOMarkdownWriter.emit(EOMarkdownWriter.extract(frame,main.api)));
+        const markdown=await encodeMarkdown(frame,main.api);
         const saved=await nativeWrite(()=>eoDesktop.saveSource(file.token,markdown,lastOperation?.id),file.token,lastOperation?.id);
         file.name=saved.name;setDocumentName(saved.name);file.recoveryVersion=saved.recoveryVersion;window.EOLastSave=saved;return outputOutcome(saved);
         }
@@ -334,17 +371,20 @@ async function open(selected) {
         onError:fail});
         // a PDF has no editor print panel here (permissions.print is false): the quick access Print button asks for the native print
         if(kind==='pdf')frame.Common.NotificationCenter.on('eo:native-print',()=>openPrint(true));
-        let input=new Uint8Array(file.bytes).buffer;
+        let input=openInputBuffer(openBytes);openBytes=null;
         if(!input.byteLength&&['txt','csv'].includes(file.sourceFormat))input=new Uint8Array([10]).buffer;
         if(file.sourceFormat && file.sourceFormat!==format)input=(await frame.EOWasmConvert.convert(new frame.Uint8Array(input),file.sourceFormat,format,{signal:abort.signal,onProgress:openingOperation.progress})).buffer;
-        timings.beforeConvert=performance.now();const stats=await controller.open(input,openingOperation);timings.contentReady=performance.now();
+        timings.beforeConvert=performance.now();const stats=await controller.open(input,openingOperation);input=null;timings.contentReady=performance.now();
         if(kind==='word'&&['md','markdown','txt'].includes(file.sourceFormat))plainTextLanguage(frame,main);
         openPerformance('document-convert',timings.contentReady-timings.beforeConvert);
         for(const [stage,key] of [['wasm-fetch','wasmFetchMs'],['wasm-compile','wasmCompileMs'],['wasm-instantiate','wasmInstantiateMs']])if(Number.isFinite(stats?.[key]))openPerformance(stage,stats[key],stats.wasmCached&&stage!=='wasm-instantiate'?'skipped':'ok');
-        if(kind==='pdf')pdfCompatibility=EODesktopPdfCompatibility(frame,main,info.strings,status,file.newPdfForm?{
-          workspace:$('workspace'),canAdd:()=>!opening&&!operationBusy&&!choosingSaveAs&&!closeCheck&&controller?.canSave(),
-          changed:()=>updateDirty().catch(fail)
-        }:undefined);
+        if(kind==='pdf'){
+          await optionalScript(window,'/pdf-compat.js',()=>typeof window.EODesktopPdfCompatibility==='function');
+          pdfCompatibility=window.EODesktopPdfCompatibility(frame,main,info.strings,status,file.newPdfForm?{
+            workspace:$('workspace'),canAdd:()=>!opening&&!operationBusy&&!choosingSaveAs&&!closeCheck&&controller?.canSave(),
+            changed:()=>updateDirty().catch(fail)
+          }:undefined);
+        }
         main.api.asc_registerCallback('asc_onDocumentModifiedChanged',()=>{updateDirty().catch(fail)});
         for(const name of ['keydown','beforeinput','click','drop'])frame.document.addEventListener(name,blockDuringClose,true);
         frame.document.addEventListener('dragover',event=>{if(event.dataTransfer?.types.includes('Files'))event.preventDefault()},true);
@@ -528,11 +568,7 @@ async function pdf(print=false,ticket,printOptions){
     operation=controller.beginOperation(print?'print':'pdf-export');
     await EOOperationFeedback.paint(window);
     status(t('pdf')+'…',operation.id);
-    if(file.format!=='pdf'){
-    await script(frame,'/example/local-assets/sdkjs/common/clientpdf/clientpdf.js');
-    await script(frame,'/example/local-assets/sdkjs/common/clientpdf/wasm-pdf.js');
-    if(!frame.EODesktopPdf)await script(frame,'/example/local-assets/sdkjs/common/desktop/pdf.js');
-    }
+    if(file.format!=='pdf')await loadDesktopPdf(frame,file.format);
     if(abort.signal.aborted)throw Object.assign(Error('PDF export cancelled'),{name:'AbortError',code:'aborted'});
     // The local snapshot barrier awaits queued picture decoding/insertion before drawing.
     if(file.format!=='pdf')await controller.snapshot();

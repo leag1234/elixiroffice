@@ -124,7 +124,7 @@ test('opening a PDF discards the unused conversion preparation',async()=>{
  assert.equal(e.currentWorker(),undefined);
 });
 
-test('a cold PDF open does not request or initialize the Office converter',async()=>{
+test('a cold PDF open does not request the Office converter or its font-preparation service',async()=>{
  const e=setup();
  await e.state.open(input('pdf'));
  assert.equal(e.loadedKind(),'pdf');
@@ -132,7 +132,7 @@ test('a cold PDF open does not request or initialize the Office converter',async
  assert.equal(e.loadedFrame().Worker,e.Worker);
  assert.equal(e.workers.length,0);
  assert.ok(!e.scripts.some(url=>url.includes('/wasm-convert/')));
- assert.ok(e.scripts.some(url=>url.endsWith('/wasm-fonts.js')));
+ assert.ok(!e.scripts.some(url=>url.endsWith('/wasm-fonts.js')));
 });
 
 test('a known blank document does not wait for the progress overlay to paint',async()=>{

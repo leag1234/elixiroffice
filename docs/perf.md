@@ -748,3 +748,18 @@ Reporter workbook: one sheet of 456 columns by 5,577 rows (24 MB xlsx), numbers 
 
 Causes (sdkjs `d3b70728b0`): after a sort every row height is recomputed and each numeric cell went through the full text measure (`_addCellTextToCache`: formatting, HarfBuzz shaping, repeat fill), filling the draw cache for the whole sheet; a number on one line only needs its font line height, like a string. `Worksheet._doSort` cleared and restored the border of every bordered cell (two serialized history items per cell); it now rewrites only the positions whose border changed. Row heights, sorted values and borders are identical to the unpatched engine on the 500-row sample. What remains (about 22 s): text metrics of the visible row sector across all 456 columns, history serialization of the sort itself and garbage collection.
 
+
+
+### Optional desktop helper loading
+
+A regular PDF open uses the PDF editor's own font path. It does not load the
+Office converter or the converter's export-font service. The native PDF
+compatibility module loads only when opening a PDF; the Markdown writer loads
+only when writing Markdown, not when opening a document. The first Office PDF
+export or print loads that editor view's PDF helpers, and repeats reuse them.
+Word keeps choosing its own PDF backend on demand; Spreadsheet and Presentation
+load their direct native PDF backend before rendering.
+
+This changes when existing local resources are read and evaluated, not their
+contents or transport. Electron's manifest and byte-range behavior are
+unchanged. It does not defer the core fonts needed to measure and lay out text.

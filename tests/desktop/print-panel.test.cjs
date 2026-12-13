@@ -21,14 +21,19 @@ function pdfEnv(){
   Asc:{c_oAscPrintType:{ActiveSheets:0,EntireWorkbook:1,Selection:2}},
   AscCommon:{ClientPdf:{getRawImage(){},build:async(api,options)=>{log.built.push(options);return {bytes:new Uint8Array([1]),stats:{backend:'wasm'}}}},
    getNativePrintRanges:parseRanges,g_oTextMeasurer:{m_oManager:{}},
-   CMemory:function(){this.GetDataUint8=()=>new Uint8Array([9]);this.GetCurPosition=()=>1},
-   CDocumentRenderer:function(){this.InitPicker=()=>{};this.DocInfo=()=>{};this.Memory=new context.AscCommon.CMemory()}},
+   CMemory:function(){this.data=[];this.GetDataUint8=(i,n)=>new Uint8Array(this.data.slice(i,i+n));this.GetCurPosition=()=>this.data.length;
+    this.Seek=offset=>{this.data.length=offset};this.ClearNoAttack=()=>{this.data.length=0}},
+   CDocumentRenderer:function(){this.InitPicker=()=>{};this.DocInfo=()=>this.Memory.data.push(9);this.Memory=new context.AscCommon.CMemory()}},
   EOWasmPdf:{Writer:function(){this.stats={};this.feed=async data=>{log.fed.push(data)};this.finish=async()=>new Uint8Array([37])}}};
  context.window=context;vm.createContext(context);vm.runInContext(pdfSource,context);
  const memory={GetDataUint8:()=>new Uint8Array([7]),GetCurPosition:()=>1};
  const api={ShowParaMarks:true,asc_getCoreProps:()=>({}),pages:5,
   asc_nativePrintPagesCount(){return this.pages},
-  asc_nativePrint(printer,page,options){log.nativePrint.push({printer,page,options});log.slot.push(context.AscDesktopEditor_PrintOptions);if(printer)printer.Memory=memory;return memory}};
+  asc_nativePrint(printer,page,options){
+   log.nativePrint.push({printer,page,options,marks:this.ShowParaMarks});log.slot.push(context.AscDesktopEditor_PrintOptions);
+   if(printer){assert.equal(printer.VectorMemoryForPrint.GetCurPosition(),0);printer.VectorMemoryForPrint.data.push(1);printer.Memory.data.push(202,page,203);}
+   return memory;
+  }};
  return {context,log,api,run:(format,options)=>context.EODesktopPdf(api,format,options)};
 }
 const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
@@ -61,6 +66,25 @@ test('presentation progress counts only the selected pages and an empty selectio
  const e=pdfEnv(),progress=[];await e.run('pptx',{advancedOptions:native('1,4'),onProgress:value=>progress.push(value)});
  same(progress.filter(x=>x.total).map(x=>[x.completed,x.total]),[[0,2],[1,2],[2,2]]);
  const bad=pdfEnv();await assert.rejects(bad.run('pptx',{advancedOptions:native('9')}),/No pages selected/);assert.equal(bad.api.ShowParaMarks,true);
+});
+test('presentation sends document info once and bounds capture to a single complete page',async()=>{
+ const e=pdfEnv(),progress=[],markStates=[];e.api.pages=400;
+ await e.run('pptx',{advancedOptions:native('2-3,397'),onProgress:value=>{progress.push(value);markStates.push(e.api.ShowParaMarks)}});
+ same(e.log.fed.map(chunk=>Array.from(chunk)),[[9],[202,1,203],[202,2,203],[202,396%256,203]]);
+ assert.ok(e.log.nativePrint.every(entry=>entry.marks===false));
+ assert.equal(e.log.nativePrint.at(-1).printer.Memory.GetCurPosition(),0);
+ assert.equal(progress.at(-1).completed,3);assert.ok(markStates.every(Boolean));
+});
+test('presentation restores marks when a page draw fails and never feeds the unfinished page',async()=>{
+ const e=pdfEnv();e.api.asc_nativePrint=(renderer)=>{renderer.Memory.data.push(202);throw Error('draw failed')};
+ await assert.rejects(e.run('pptx'),/draw failed/);same(e.log.fed.map(chunk=>Array.from(chunk)),[[9]]);
+ assert.equal(e.api.ShowParaMarks,true);
+});
+test('presentation stops drawing and feeding after progress requests cancellation',async()=>{
+ const e=pdfEnv(),abort=new AbortController();
+ await assert.rejects(e.run('pptx',{signal:abort.signal,onProgress:({completed})=>{if(completed===1)abort.abort()}}),{name:'AbortError',code:'aborted'});
+ same(e.log.nativePrint.map(item=>item.page),[0]);same(e.log.fed.map(chunk=>Array.from(chunk)),[[9],[202,0,203]]);
+ assert.equal(e.api.ShowParaMarks,true);
 });
 test('documents hand the panel options (pages, selection) to the client PDF builder',async()=>{
  const e=pdfEnv(),options={advancedOptions:native('2'),signal:undefined};await e.run('docx',options);
@@ -100,6 +124,7 @@ function pdfRun(print,printOptions){
   controller:{beginOperation:()=>operation,snapshot:async()=>{},confirmUnprotectedExport:async()=>true},
   EOOperationFeedback:{paint:async()=>{}},status(){},t:key=>key,script:async()=>{},buttons(){},fail:error=>log.operations.push(error),
   file:{format:'xlsx',token:'tok'},
+  loadDesktopPdf:async(...args)=>{log.loadArgs=args;},
   frame:{EODesktopPdf:async(api,format,options)=>{log.engine.push([format,options]);return {bytes:new Uint8Array([1]),stats:{backend:'wasm'}}}},
   eoDesktop:{pdf:async(...args)=>{log.pdfCalls.push(args);return {printed:true,name:'x.pdf'}},cancelWrite:async()=>{}}});
  vm.runInContext(slice('function outputOutcome','async function exportOutput')+slice('function selectedPrinterName','async function pdf(')+slice('async function pdf(','async function recoveryCopy')+'\nthis.pdf=pdf;',context);
@@ -107,7 +132,7 @@ function pdfRun(print,printOptions){
 }
 test('Save as PDF sends the panel options to the engine and writes through the save pipeline (print=false)',async()=>{
  const options={advancedOptions:{marker:1}},{result,log}=await pdfRun(false,options);
- assert.equal(log.engine.length,1);assert.equal(log.engine[0][0],'xlsx');assert.equal(log.engine[0][1].advancedOptions,options.advancedOptions);
+ assert.equal(log.loadArgs[1],'xlsx');assert.equal(log.engine.length,1);assert.equal(log.engine[0][0],'xlsx');assert.equal(log.engine[0][1].advancedOptions,options.advancedOptions);
  assert.equal(log.pdfCalls.length,1);assert.equal(log.pdfCalls[0][2],false,'print flag off');assert.equal(log.pdfCalls[0][3],true,'confirmed unprotected export is forwarded');assert.equal(log.pdfCalls[0][5],'ticket');
 });
 test('Print sends the panel options to the engine and then the native print dialog (print=true)',async()=>{
