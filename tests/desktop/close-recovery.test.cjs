@@ -7,6 +7,11 @@ process.env.EO_TEMP_LOCATION_CHECK='0';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),vm=require('node:vm'),{EventEmitter}=require('node:events'),{createRequire}=require('node:module');
 const source=path.resolve(__dirname,'../../desktop/main.cjs'),hasBuiltLocales=require('node:fs').existsSync(path.resolve(__dirname,'../../desktop/assets/desktop-home/locales.json')),load=createRequire(source),{ORIGIN}=load('./resources.cjs');
 const tick=()=>new Promise(setImmediate);
+async function waitFor(condition,message){
+ const until=Date.now()+2500;
+ while(!condition()&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,10));
+ assert(condition(),message);
+}
 const closeCancel=process.platform==='darwin'?1:2,closeDontSave=process.platform==='darwin'?2:1;
 async function boot({extraArgs=[],platform=process.platform,document=false,failRemove=false,safeStorage,systemLanguages=["en"],systemLocale="en",captureLocales,printSentinel=false,fontService,getRendererState,onSend,onShow,onPrint,fontSettings,timerDelay=ms=>ms,queuedPaths=[],releaseTransport,waitForRelease=true,overlayAvailable=false,displayBackend='x11'}={}){
  // Each VM models a fresh app process; createRequire otherwise shares its write barrier and warnings.
@@ -64,7 +69,7 @@ async function boot({extraArgs=[],platform=process.platform,document=false,failR
   return {release,reject,get calls(){return calls}};
  })()`,context);
  // Legacy window fault hooks deliberately address the document view, not the trusted shell.
- return {evaluate:code=>vm.runInNewContext(code,context),releaseRequests,externalOpened,releaseSettled:()=>releaseDone,directory,printSentinelPath,shell:window,documents:documentContents,invokeFor:(contents,name,...args)=>handlers.get('eo:'+name)({sender:contents,senderFrame:contents.mainFrame},...args),window:new Proxy(window,{get(target,key){if(key==='webContents')return documentContents[0];const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}}),windows,app,handlers,process:context.process,dialogs,dialogParents,saveDialogs,responses,saveResponses,state,sent,invoke,setFocusedWindow:value=>{focusedWindow=value},holdPreferenceWrites,ownerCloseCompletion:(()=>{const owner=vm.runInNewContext('registry.windows()[0]',context);return ()=>owner.closePromise})(),quit:()=>vm.runInNewContext('quitApplication()',context),pendingCount:()=>vm.runInNewContext('pendingPaths.length+registry.windows().flatMap(owner=>owner.documents).reduce((count,id)=>count+registry.document(id).state.pending.length,0)',context),closeCompletion:()=>vm.runInNewContext('registry.window(registry.authorizeDocument(__testEvent).windowId).closePromise',context),flushSafety:()=>vm.runInNewContext('safety.flush()',context),flushCloseLog:()=>vm.runInNewContext('closeLogWrite',context),logReason:reason=>vm.runInNewContext('closeReason('+JSON.stringify(reason)+')',context),stallPreferences:()=>vm.runInNewContext('preferences.flush=()=>new Promise(()=>{})',context),rejectDialogs:()=>{const original=electron.dialog.showMessageBox;electron.dialog.showMessageBox=()=>Promise.reject(Error('Injected native dialog rejection'));return ()=>{electron.dialog.showMessageBox=original}},selected,discard:()=>vm.runInNewContext('registry.run(registry.authorizeDocument(__testEvent),()=>discard())',context),get removeCalls(){return removeCalls},async cleanup(){releaseController?.dispose();if(waitForRelease)await releaseDone;await vm.runInNewContext('closeLogWrite',context);await vm.runInNewContext('safety.flush()',context);await fs.rm(directory,{recursive:true,force:true})}};
+ return {evaluate:code=>vm.runInNewContext(code,context),releaseRequests,externalOpened,releaseSettled:()=>releaseDone,directory,printSentinelPath,shell:window,documents:documentContents,invokeFor:(contents,name,...args)=>handlers.get('eo:'+name)({sender:contents,senderFrame:contents.mainFrame},...args),window:new Proxy(window,{get(target,key){if(key==='webContents')return documentContents[0];const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}}),windows,app,handlers,process:context.process,dialogs,dialogParents,saveDialogs,responses,saveResponses,state,sent,invoke,setFocusedWindow:value=>{focusedWindow=value},holdPreferenceWrites,ownerCloseCompletion:(()=>{const owner=vm.runInNewContext('registry.windows()[0]',context);return ()=>owner.closePromise})(),quit:()=>vm.runInNewContext('quitApplication()',context),pendingCount:()=>vm.runInNewContext('pendingPaths.length+registry.windows().flatMap(owner=>owner.documents).reduce((count,id)=>count+registry.document(id).state.pending.length,0)',context),closeCompletion:()=>vm.runInNewContext('registry.window(registry.authorizeDocument(__testEvent).windowId).closePromise',context),flushSafety:()=>vm.runInNewContext('safety.flush()',context),flushCloseLog:()=>vm.runInNewContext('closeLogWrite',context),logReason:reason=>vm.runInNewContext('closeReason('+JSON.stringify(reason)+')',context),stallPreferences:()=>vm.runInNewContext('preferences.flush=()=>new Promise(()=>{})',context),rejectDialogs:()=>{const original=electron.dialog.showMessageBox;electron.dialog.showMessageBox=()=>Promise.reject(Error('Injected native dialog rejection'));return ()=>{electron.dialog.showMessageBox=original}},selected,discard:()=>vm.runInNewContext('registry.run(registry.authorizeDocument(__testEvent),()=>discard())',context),get removeCalls(){return removeCalls},async cleanup(){releaseController?.dispose();if(waitForRelease)await releaseDone;await vm.runInNewContext('preferenceWriteQueue.catch(()=>{})',context);await vm.runInNewContext('drainOpenRecents()',context);await vm.runInNewContext('closeLogWrite',context);await vm.runInNewContext('safety.flush()',context);await fs.rm(directory,{recursive:true,force:true})}};
 }
 test('fresh clean Home closes without a save/recovery error prompt',{timeout:2000},async()=>{
  const env=await boot();try{env.window.close();const completion=env.ownerCloseCompletion();assert(completion&&typeof completion.then==='function');await completion;assert.equal(env.window.closed,true);assert.deepEqual(env.dialogs,[]);assert.equal(env.removeCalls,0)}finally{await env.cleanup()}
@@ -74,13 +79,13 @@ test('cleanup failure plus Cancel retains unsaved guard; close-pending rejects a
  try{
   env.state.dirty=true;let resolveFirst;
   env.responses.push(()=>new Promise(resolve=>{resolveFirst=resolve}),0,closeCancel);
-  env.window.close();for(let n=0;n<30&&!resolveFirst;n++)await tick();assert(resolveFirst);
+  env.window.close();const firstClose=env.ownerCloseCompletion();
+  await waitFor(()=>resolveFirst,'The first close reaches its unsaved dialog');
   assert.equal(await env.invoke('recovery-save',env.selected.token,0,new Uint8Array(Buffer.from('PKlate-copy'))),false);
   assert.equal(env.removeCalls,0);
-  resolveFirst({response:closeDontSave});for(let n=0;n<30&&env.dialogs.length<2;n++)await tick();
-  for(let n=0;n<5;n++)await tick();
+  resolveFirst({response:closeDontSave});assert.equal(await firstClose,false);
   assert.equal(env.window.closed,undefined);assert.equal(env.removeCalls,1);assert.equal(env.dialogs.length,2);
-  env.state.dirty=true;env.window.close();for(let n=0;n<30&&env.dialogs.length<3;n++)await tick();
+  env.state.dirty=true;env.window.close();assert.equal(await env.ownerCloseCompletion(),false);
   assert.equal(env.dialogs.length,3,'Subsequent close bypassed unsaved prompt');assert.equal(env.window.closed,undefined);
   assert.equal(env.dialogs[2].message,env.dialogs[0].message);
  }finally{await env.cleanup()}
@@ -282,9 +287,9 @@ test('approved Discard destroys the window despite a frozen iframe unload veto; 
   env.state.dirty=true;env.responses.push(closeCancel,closeDontSave);
   const startClose=()=>env.window.emit('close',{preventDefault(){}});
   env.window.close=()=>{throw Error('Injected iframe unload veto')};
-  startClose();for(let n=0;n<30&&!env.dialogs.length;n++)await tick();
-  for(let n=0;n<5;n++)await tick();assert.equal(env.window.destroyed,undefined);
-  startClose();for(let n=0;n<100&&!env.window.destroyed;n++)await new Promise(resolve=>setTimeout(resolve,10));
+  startClose();assert.equal(await env.ownerCloseCompletion(),false);
+  assert.equal(env.window.destroyed,undefined);
+  startClose();assert.equal(await env.ownerCloseCompletion(),true);
   assert.equal(env.window.destroyed,true);assert.equal(env.dialogs.length,2);
  }finally{await env.cleanup()}
 });
@@ -475,4 +480,73 @@ test('opening an existing document does not wait for the Recent history write',a
    assert.equal(after.recents.at(0)?.name,'Synthetic.pdf','the queued write still makes Recent history durable');
   }finally{await env.cleanup();}
  }
+});
+
+for(const transition of ['Return Home','normal close','busy discard']){
+ test(transition+' drains the background Recent history write before teardown',async()=>{
+  const env=await boot();
+  const target=path.join(env.directory,'Synthetic.pdf');
+  await fs.writeFile(target,'%PDF-1.4\n%%EOF\n');
+  const writes=env.holdPreferenceWrites();
+  let ending,deadline;
+  try{
+   assert.equal(await env.evaluate('enqueueFile('+JSON.stringify(target)+')'),true);
+   assert.equal((await env.invoke('initial')).name,'Synthetic.pdf');
+   await waitFor(()=>writes.calls===1,'The Recent history write reached its I/O gate');
+   if(transition==='Return Home')ending=env.invoke('return-home');
+   else{
+    if(transition==='busy discard'){env.state.opening=true;env.responses.push(1);}
+    env.window.close();ending=env.ownerCloseCompletion();
+    if(transition==='busy discard')await waitFor(()=>env.dialogs.length===1,'The busy window offers Discard');
+   }
+   const result=await Promise.race([ending,new Promise(resolve=>{deadline=setTimeout(()=>resolve('waiting'),150)})]);
+   assert.equal(result,'waiting','The transition must not tear down the document/profile early');
+   assert.equal(env.window.destroyed,undefined);
+   const before=JSON.parse(await fs.readFile(path.join(env.directory,'desktop-settings.json'),'utf8'));
+   assert.equal(before.recents.length,0);
+   writes.release();
+   assert.equal(await ending,true);
+   const after=JSON.parse(await fs.readFile(path.join(env.directory,'desktop-settings.json'),'utf8'));
+   assert.equal(after.recents.at(0)?.name,'Synthetic.pdf');
+   if(transition!=='Return Home')assert.equal(env.window.destroyed,true);
+  }finally{clearTimeout(deadline);writes.release();try{if(ending)await ending;}finally{await env.cleanup();}}
+ });
+}
+
+test('a failed background Recent write logs its error and still lets the document close',async()=>{
+ const env=await boot();
+ const target=path.join(env.directory,'Synthetic.pdf');
+ await fs.writeFile(target,'%PDF-1.4\n%%EOF\n');
+ const writes=env.holdPreferenceWrites();
+ try{
+  assert.equal(await env.evaluate('enqueueFile('+JSON.stringify(target)+')'),true);
+  assert.equal((await env.invoke('initial')).name,'Synthetic.pdf');
+  await waitFor(()=>writes.calls===1,'The Recent history write reached its I/O gate');
+  env.window.close();const ending=env.ownerCloseCompletion();
+  writes.reject(Object.assign(Error('Synthetic preference write failure'),{code:'EIO'}));
+  assert.equal(await ending,true);
+  assert.equal(env.window.destroyed,true);
+  const log=await fs.readFile(path.join(env.directory,'desktop-safety.log'),'utf8');
+  assert.match(log,/\bfile-error\b/);assert.match(log,/\bEIO\b/);
+ }finally{writes.release();await env.cleanup();}
+});
+
+test('busy discard times out safely if the background Recent write never settles',async()=>{
+ const env=await boot({timerDelay:ms=>ms>0&&ms<=3000&&ms>250?200:ms});
+ const target=path.join(env.directory,'Synthetic.pdf');
+ await fs.writeFile(target,'%PDF-1.4\n%%EOF\n');
+ const writes=env.holdPreferenceWrites();
+ try{
+  assert.equal(await env.evaluate('enqueueFile('+JSON.stringify(target)+')'),true);
+  assert.equal((await env.invoke('initial')).name,'Synthetic.pdf');
+  await waitFor(()=>writes.calls===1,'The Recent history write reached its I/O gate');
+  env.state.opening=true;env.responses.push(1);
+  env.window.close();assert.equal(await env.ownerCloseCompletion(),false);
+  assert.equal(env.window.destroyed,undefined);
+  assert(env.sent.some(args=>args[1]==='resume-close'));
+  writes.release();await env.evaluate('drainOpenRecents()');
+  env.state.opening=false;
+  env.window.close();assert.equal(await env.ownerCloseCompletion(),true);
+  assert.equal(env.window.destroyed,true);
+ }finally{writes.release();await env.cleanup();}
 });

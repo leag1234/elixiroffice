@@ -6,10 +6,10 @@ process.env.EO_TEST_ACCEPT_FAKE_DOCUMENTS='1';
 process.env.EO_TEMP_LOCATION_CHECK='0';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),fsp=require('node:fs/promises'),path=require('node:path'),vm=require('node:vm'),{createRequire}=require('node:module');
 const root=path.resolve(__dirname,'../..'),load=createRequire(path.join(root,'desktop/main.cjs')),scope={exports:{}};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname,'close-recovery.test.cjs'),'utf8')+'\nmodule.exports={boot};',{
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'close-recovery.test.cjs'),'utf8')+'\nmodule.exports={boot,waitFor};',{
  require:name=>name==='node:test'?()=>{}:load(name),module:scope,__dirname,process,console,Buffer,Uint8Array,URL,setTimeout,clearTimeout,setImmediate
 });
-const {boot}=scope.exports,tick=()=>new Promise(setImmediate);
+const {boot,waitFor}=scope.exports;
 const renderer=fs.readFileSync(path.join(root,'desktop/renderer.js'),'utf8');
 const from=renderer.indexOf('async function returnHome(){'),to=renderer.indexOf('\nfunction desktopAction(',from);
 assert(from>=0&&to>from);
@@ -66,7 +66,7 @@ test('File Close saves real bytes before disposing the renderer and leaves the a
    await env.invoke('save',env.selected.token,new Uint8Array(Buffer.from('%PDF-public-close-saved')),false);
    env.state.dirty=false;return true;
   });
-  const pending=ui.close();for(let n=0;n<100&&!release;n++)await tick();assert(release);
+  const pending=ui.close();await waitFor(()=>release,'The real preference drain completes before the Save choice');
   assert.deepEqual(ui.removed,[]);assert.equal(env.removeCalls,0);
   assert.equal(await fsp.readFile(path.join(env.directory,'test.pdf'),'utf8'),'%PDF-public-source');
   release();await pending;
