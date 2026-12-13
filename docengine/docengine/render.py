@@ -20,6 +20,7 @@ from .errors import EngineError
 DPI_DEFAULT = 96
 DPI_MAX = 300
 WIDTH_PX_MAX = 4000
+PAGE_SIZE_SCAN_MAX = 9999
 
 
 def _pdftoppm():
@@ -37,25 +38,31 @@ def _pdfinfo():
 
 
 def pdf_page_info(pdf_path):
-    """Return {"pages": int, "page_sizes_pt": [[w, h], ...]} (points, 1-based order)."""
+    """Return the total page count and a prefix of page dimensions, in points.
+
+    Page dimensions are 1-based by list position and bounded by PAGE_SIZE_SCAN_MAX.
+    """
     if not os.path.isfile(pdf_path):
         raise EngineError("bad_request", "pdf not found: %s" % pdf_path)
     out = subprocess.run(
-        [_pdfinfo(), "-l", "9999", pdf_path], capture_output=True, text=True, timeout=60
+        [_pdfinfo(), "-l", str(PAGE_SIZE_SCAN_MAX), pdf_path],
+        capture_output=True, text=True, timeout=60
     )
     if out.returncode != 0:
         raise EngineError("corrupt_input", "pdfinfo failed: %s" % out.stderr.strip()[:200], x2t_code=-3)
-    pages = 0
-    sizes = []
+    by_page = {}
     page_re = re.compile(r"^Page\s+(\d+)\s+size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts")
     for line in out.stdout.splitlines():
         m = page_re.match(line.strip())
         if m:
-            pages = max(pages, int(m.group(1)))
-            sizes.append([float(m.group(2)), float(m.group(3))])
-    if pages == 0:
-        m = re.search(r"^Pages:\s+(\d+)", out.stdout, re.M)
-        pages = int(m.group(1)) if m else 0
+            by_page[int(m.group(1))] = [float(m.group(2)), float(m.group(3))]
+    total = re.search(r"^Pages:\s+(\d+)", out.stdout, re.M)
+    pages = int(total.group(1)) if total else max(by_page, default=0)
+    sizes = []
+    for page in range(1, min(pages, PAGE_SIZE_SCAN_MAX) + 1):
+        if page not in by_page:
+            break  # Never report the next page's dimensions at the missing index.
+        sizes.append(by_page[page])
     return {"pages": pages, "page_sizes_pt": sizes}
 
 
