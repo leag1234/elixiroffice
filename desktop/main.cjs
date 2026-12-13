@@ -969,7 +969,7 @@ async function start() {
   });
   const policy=require('./update-policy.cjs').production;
   const eligibility=require('./update-package.cjs').createEligibility({
-   platform:process.platform,arch:process.arch,electronVersion:process.versions?.electron,packaged:app.isPackaged,
+   platform:process.platform,arch:process.arch,electronVersion:process.versions?.electron,versions:process.versions,packaged:app.isPackaged,
    windowsStore:process.windowsStore,execPath:process.execPath,appImage:process.env.APPIMAGE,appDir:process.env.APPDIR,snap:process.env.SNAP,flatpak:process.env.FLATPAK_ID
   });
   // Capture the packaged startup destination before discovery, but never probe

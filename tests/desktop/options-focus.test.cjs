@@ -13,7 +13,7 @@ function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false
   let ownText='';const e={tagName:tag.toUpperCase(),ownerDocument:doc,isConnected:true,children:[],listeners:{},parentElement:null,
    get textContent(){return ownText+this.children.map(c=>c.textContent||'').join('');},set textContent(value){ownText=value;this.children=[];},
    append(...children){for(const c of children){this.children.push(c);c.parentElement=this;}},
-   setAttribute(){},contains(other){return other===this||this.children.some(c=>c.contains?.(other));},
+   attributes:{},setAttribute(name,value){this.attributes[name]=value;},getAttribute(name){return this.attributes[name]??null;},scrollIntoView(){this.scrolled=true;},contains(other){return other===this||this.children.some(c=>c.contains?.(other));},
    closest(selector){if(selector!=='dialog.desktop-options:not([open])')throw Error('Unsupported fixture selector: '+selector);let n=this;while(n){if(n.tagName==='DIALOG'&&!n.open&&n.className?.split(/\s+/).includes('desktop-options'))return n;n=n.parentElement;}return null;},
    addEventListener(type,fn){(this.listeners[type]||=[]).push(fn);},
    focus(){focused.push(this);doc.activeElement=this;if(doc!==document)document.activeElement=target;},
@@ -136,11 +136,13 @@ test('a failed interface-size write keeps Options open and prevents restart',asy
  await assert.rejects(nodes.find(node=>node.id==='display-language-restart-now').action(),/interface-size failure/);
  assert.equal(box.open,true);assert.deepEqual(f.restarts,[]);
 });
-test('General options lets the user choose the default format and commits it only on Save',async()=>{
+test('Save and recovery lets the user choose the default format and commits it only on Save',async()=>{
  const f=fixture({home:true,defaultSaveFormat:'opendocument'}),{box,result}=await f.open();await result;
  const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box);
  const field=nodes.find(n=>n.id==='default-save-format');
  assert(field);assert.equal(field.value,'opendocument');
+ assert(nodes.find(n=>n.id==='desktop-options-save').contains(field));
+ assert(nodes.find(n=>n.id==='desktop-options-save').contains(nodes.find(n=>n.id==='recovery-enabled')));
  assert.match(field.parentElement.textContent,/^defaultSaveFormat/);
  assert.deepEqual(field.children.map(n=>[n.value,n.textContent]),[['office','defaultSaveFormatOffice'],['opendocument','defaultSaveFormatOpenDocument']]);
  assert(nodes.some(n=>n.id==='default-save-format-description'));
@@ -159,18 +161,19 @@ test('Options search matches localized text, keeps edits intact, and clears with
  const {box,result}=await f.open();await result;
  const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box);
  const field=nodes.find(node=>node.id==='options-search'),status=nodes.find(node=>node.className==='desktop-options-search-status');
+ const groups=nodes.filter(c=>c.tagName==='SECTION'),nav=nodes.find(node=>node.tagName==='NAV');
  const gpu=nodes.find(node=>node.id==='hardware-acceleration'),format=nodes.find(node=>node.id==='default-save-format'),restart=nodes.find(node=>node.id==='display-language-restart-now');
  const section=node=>{for(let n=node;n;n=n.parentElement){if(n.tagName==='SECTION')return n;}};
  const apply=query=>{field.value=query;field.listeners.input[0]();};
  format.value='opendocument';apply('  ACCELERATION   materielle  ');
- assert.equal(section(gpu).hidden,false);assert.equal(section(format).hidden,true);
+ assert.equal(section(gpu).hidden,false);assert.equal(section(format).hidden,true);assert.equal(nav.hidden,true);
  assert.equal(format.value,'opendocument');assert.equal(status.textContent,'');assert.equal(restart.hidden,true);
- apply('zzzzzz');assert(box.children.filter(c=>c.tagName==='SECTION').every(c=>c.hidden));assert.equal(status.textContent,'Aucun résultat');
+ apply('zzzzzz');assert.equal(groups.length,7);assert(groups.every(c=>c.hidden));assert.equal(status.textContent,'Aucun résultat');
  let prevented=0,stopped=0;
  const escape=isComposing=>field.listeners.keydown[0]({key:'Escape',isComposing,preventDefault(){prevented++;},stopPropagation(){stopped++;}});
  escape(true);assert.equal(field.value,'zzzzzz');assert.equal(prevented,0);
  escape(false);assert.equal(field.value,'');assert.equal(prevented,1);assert.equal(stopped,1);
- assert(box.children.filter(c=>c.tagName==='SECTION').every(c=>!c.hidden));assert.equal(restart.hidden,true);
+ assert(groups.every(c=>!c.hidden));assert.equal(restart.hidden,true);assert.equal(nav.hidden,false);
  escape(false);assert.equal(prevented,1,'Escape with no query remains available to close the dialog');
  await nodes.find(n=>n.className==='btn btn-primary').action();
  assert.deepEqual(f.defaultFormatSaved,['opendocument']);
@@ -206,4 +209,19 @@ test('Options stages the fullscreen reveal separately and requires a supported c
   reveal.checked=true;assert.deepEqual(f.revealSaved,[]);
   await save.action();assert.deepEqual(f.revealSaved,[true]);
  }
+});
+
+
+test('Options category links target labelled sections and focus their heading without saving',async()=>{
+ const f=fixture(),{box,result}=await f.open();await result;
+ const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box);
+ const nav=nodes.find(n=>n.tagName==='NAV');
+ assert.equal(nav.getAttribute('aria-label'),'optionsCategories');
+ assert.deepEqual(nav.children.map(n=>n.getAttribute('data-option-category')),['general','save','personal','language','window','fonts','updates']);
+ const link=nav.children[1],heading=nodes.find(n=>n.id===link.href.slice(1)),section=heading.parentElement;
+ assert.equal(heading.textContent,'optionsSaveRecovery');assert.equal(heading.tabIndex,-1);
+ assert.equal(section.getAttribute('aria-labelledby'),heading.id);
+ let prevented=0;link.listeners.click[0]({preventDefault(){prevented++;}});
+ assert.equal(prevented,1);assert.equal(f.document.activeElement,heading);assert.equal(heading.scrolled,true);
+ assert.deepEqual(f.windowSaved,[]);assert.deepEqual(f.defaultFormatSaved,[]);assert.equal(box.open,true);
 });

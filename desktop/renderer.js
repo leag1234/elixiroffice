@@ -36,7 +36,7 @@ for(const name of ['keydown','beforeinput','click','drop'])document.addEventList
 let fontRefreshRequested=false,fontRefreshRunning=false,fontRefreshNotify=false;
 let compactChrome,compactMode=false,showQuickAccess=true;
 let info,operationBusy=false,backstage,recoveryBusy=false,pdfCompatibility,recoveryNotified=false,feedback,lastOperation,statusOperation;
-const t=key=>info?.strings[key]||({recoveryFailed:'AutoRecover could not keep a recovery copy. Save your document manually.',pdfRecoveryOff:'AutoRecover is not available for PDF files. Save manually; these settings apply to Office files.',optionsSearch:'Search settings',optionsSearchEmpty:'No matching settings.',autoRevealFullScreenTitleBar:'Reveal the compact title bar in full screen',autoRevealFullScreenTitleBarDesc:'On Linux/X11 with a custom title bar, move the pointer to the top edge or press Alt+Shift+F6. Press Escape to return to the document.',quickAccessCommands:'Quick Access buttons',quickAccessCommandsDesc:'Choose the buttons shown in the compact title bar.'})[key]||key;
+const t=key=>info?.strings[key]||({recoveryFailed:'AutoRecover could not keep a recovery copy. Save your document manually.',pdfRecoveryOff:'AutoRecover is not available for PDF files. Save manually; these settings apply to Office files.',optionsSearch:'Search settings',optionsSearchEmpty:'No matching settings.',optionsCategories:'Settings categories',optionsSaveRecovery:'Save and recovery',optionsPersonal:'Personal',autoRevealFullScreenTitleBar:'Reveal the compact title bar in full screen',autoRevealFullScreenTitleBarDesc:'On Linux/X11 with a custom title bar, move the pointer to the top edge or press Alt+Shift+F6. Press Escape to return to the document.',quickAccessCommands:'Quick Access buttons',quickAccessCommandsDesc:'Choose the buttons shown in the compact title bar.'})[key]||key;
 $('message').querySelector('.eo-message-close').addEventListener('click',()=>{$('message').hidden=true;messageHeight();});
 const status=(text,operationId)=>{statusOperation=operationId||null;const recovery=controller?.isRecoveryLocked?.()?'AutoRecover is disabled for this session because password protection was used':'';const message=[...new Set([text,recovery,frame?.EOComputerFontWarning].filter(Boolean))].join(' — ');const bar=$('message');if(!message){bar.hidden=true;delete bar.dataset.text;messageHeight();return}if(bar.dataset.text===message)return;bar.dataset.text=message;bar.querySelector('.eo-message-text').textContent=message;bar.hidden=false;messageHeight();};
 function messageHeight(){const bar=$('message');document.body.style.setProperty('--eo-message-height',bar.hidden?'0px':bar.offsetHeight+'px');}
@@ -670,8 +670,25 @@ async function showOptions(){
  const searchLabel=document.createElement('label'),search=document.createElement('input'),searchStatus=document.createElement('p');
  const generalGroup=document.createElement('section'),recoveryGroup=document.createElement('section'),recoveryRow=document.createElement('div'),authorGroup=document.createElement('section'),windowGroup=document.createElement('section'),fontGroup=document.createElement('section'),releaseGroup=document.createElement('section'),languageGroup=document.createElement('section'),actions=document.createElement('div');
  box.className+=' desktop-preferences';
- const groups=[generalGroup,recoveryGroup,authorGroup,languageGroup,windowGroup,fontGroup,releaseGroup];
- for(const group of groups)group.className='desktop-setting-section';
+ const body=document.createElement('div'),navigation=document.createElement('nav'),content=document.createElement('div');
+ body.className='desktop-options-body';navigation.className='desktop-options-navigation';content.className='desktop-options-content';
+ navigation.setAttribute('aria-label',t('optionsCategories'));body.append(navigation,content);
+ const categories=[
+  ['general',generalGroup,'generalSettings'],['save',recoveryGroup,'optionsSaveRecovery'],['personal',authorGroup,'optionsPersonal'],
+  ['language',languageGroup,'displayLanguageHeading'],['window',windowGroup,'window'],['fonts',fontGroup,'fonts'],['updates',releaseGroup,'releaseUpdates']
+ ];
+ const scope=box.getAttribute?.('aria-labelledby')||'desktop-options';
+ for(const [name,group,key] of categories){
+  const heading=document.createElement('h3'),link=document.createElement('a');
+  group.className='desktop-setting-section';group.id=scope+'-'+name;
+  heading.id=group.id+'-heading';heading.textContent=t(key);heading.tabIndex=-1;group.setAttribute('aria-labelledby',heading.id);
+  link.textContent=heading.textContent;link.href='#'+heading.id;link.setAttribute('data-option-category',name);
+  link.addEventListener('click',event=>{
+   event.preventDefault();
+   heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',inline:'nearest'});
+  });
+  group.append(heading);content.append(group);navigation.append(link);
+ }
  searchLabel.className='desktop-options-search';searchLabel.textContent=t('optionsSearch');
  search.type='search';search.id='options-search';search.maxLength=150;search.autocomplete='off';search.spellcheck=false;
  searchStatus.className='desktop-options-search-status';searchStatus.setAttribute('role','status');
@@ -679,8 +696,9 @@ async function showOptions(){
   .normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu,'$1');
  function filterOptions(){
   const terms=searchable(search.value||'').trim().split(/\s+/).filter(Boolean);
+  navigation.hidden=terms.length>0;
   let matched=0;
-  for(const group of groups){
+  for(const [,group] of categories){
    const text=terms.length?searchable(group.textContent||''):'';
    group.hidden=terms.some(term=>!text.includes(term));
    if(!group.hidden)matched++;
@@ -693,11 +711,11 @@ async function showOptions(){
   event.preventDefault();event.stopPropagation();search.value='';filterOptions();
  });
  recoveryRow.className='desktop-recovery-row';actions.className='desktop-dialog-actions';
- searchLabel.append(search);recoveryGroup.append(recoveryRow);box.append(searchLabel,searchStatus,...groups);
- const generalHeading=document.createElement('h3'),interfaceLabel=document.createElement('label'),interfaceSelect=document.createElement('select'),interfaceNote=document.createElement('p');
- generalHeading.textContent=t('generalSettings');interfaceLabel.textContent=t('interfaceSize');interfaceSelect.id='interface-size';interfaceNote.id='interface-size-description';interfaceNote.textContent=t('interfaceSizeDescription');interfaceSelect.setAttribute('aria-describedby',interfaceNote.id);
+ searchLabel.append(search);recoveryGroup.append(recoveryRow);box.append(searchLabel,searchStatus,body);
+ const interfaceLabel=document.createElement('label'),interfaceSelect=document.createElement('select'),interfaceNote=document.createElement('p');
+ interfaceLabel.textContent=t('interfaceSize');interfaceSelect.id='interface-size';interfaceNote.id='interface-size-description';interfaceNote.textContent=t('interfaceSizeDescription');interfaceSelect.setAttribute('aria-describedby',interfaceNote.id);
  for(const size of interfaceOptions.levels){const option=document.createElement('option');option.value=size;option.textContent=size+'%';interfaceSelect.append(option);}
- interfaceSelect.value=String(interfaceOptions.value);interfaceLabel.append(interfaceSelect);generalGroup.append(generalHeading,interfaceLabel,interfaceNote);
+ interfaceSelect.value=String(interfaceOptions.value);interfaceLabel.append(interfaceSelect);generalGroup.append(interfaceLabel,interfaceNote);
  const formatLabel=document.createElement('label'),formatSelect=document.createElement('select'),formatNote=document.createElement('p');
  formatLabel.textContent=t('defaultSaveFormat');formatSelect.id='default-save-format';
  formatNote.id='default-save-format-description';formatNote.textContent=t('defaultSaveFormatDescription');
@@ -705,7 +723,7 @@ async function showOptions(){
  for(const [value,key] of [['office','defaultSaveFormatOffice'],['opendocument','defaultSaveFormatOpenDocument']]){
   const option=document.createElement('option');option.value=value;option.textContent=t(key);formatSelect.append(option);
  }
- formatSelect.value=saveFormat;formatLabel.append(formatSelect);generalGroup.append(formatLabel,formatNote);
+ formatSelect.value=saveFormat;formatLabel.append(formatSelect);recoveryGroup.append(formatLabel,formatNote);
  // Mini Toolbar on right-click (Word and Excel editors read this per-user setting; default on like Office).
  const editorStorage=frame?.Common?.localStorage;
  if(editorStorage?.getBool){const miniLabel=document.createElement('label'),mini=document.createElement('input');mini.type='checkbox';mini.id='mini-toolbar-context';mini.checked=editorStorage.getBool('eo-minitoolbar-context',true);
@@ -729,7 +747,6 @@ async function showOptions(){
  const aiController=(frame?.DE||frame?.SSE||frame?.PE||frame?.PDFE)?.getController('Common.Controllers.ElixirAI');
  if(aiController){const aiButton=modalButton(authorGroup,'Elixir — '+t('settings'),()=>{box.close();aiController.openSettings(false)});aiButton.className='btn desktop-ai-settings';}
  const note=document.createElement('p');note.className='desktop-privacy';note.textContent=t('privacy');box.append(note);
- const windowHeading=document.createElement('h3');windowHeading.textContent=t('window');windowGroup.append(windowHeading);
  const tabsLabel=document.createElement('label'),tabs=document.createElement('input'),homeLabel=document.createElement('label'),home=document.createElement('input'),homeNote=document.createElement('p'),readyLabel=document.createElement('label'),ready=document.createElement('input');
  tabs.type='checkbox';tabs.id='open-documents-in-tabs';tabs.checked=windowOptions.openInTabs===true;
  home.type='checkbox';home.id='show-home-tab';home.checked=windowOptions.showHomeTab===true;home.disabled=!tabs.checked;
@@ -781,7 +798,6 @@ async function showOptions(){
  gpuLabel.append(gpu,document.createTextNode(t('hardwareAcceleration')));windowGroup.append(gpuLabel,gpuNote,gpuRestart);
  const gpuChanged=()=>gpu.checked!==(windowOptions.hardwareAcceleration!==false);
  await addFontOptions(fontGroup);
- const releaseHeading=document.createElement('h3');releaseHeading.textContent=t('releaseUpdates');releaseGroup.append(releaseHeading);
  const releaseLabel=document.createElement('label'),releaseEnabled=document.createElement('input'),releasePrivacy=document.createElement('p');
  releaseEnabled.type='checkbox';releaseEnabled.id='release-checks-enabled';releaseEnabled.checked=releaseOptions.enabled;
  releaseLabel.append(releaseEnabled,document.createTextNode(t('releaseChecks')));releasePrivacy.id='release-checks-privacy';releasePrivacy.textContent=t('releasePrivacy');releaseEnabled.setAttribute('aria-describedby',releasePrivacy.id);releaseGroup.append(releaseLabel,releasePrivacy);
@@ -791,13 +807,13 @@ async function showOptions(){
  automaticLabel.append(automatic,document.createTextNode(t('releaseAutomatic')));
  const refreshAutomatic=()=>{automatic.disabled=!releaseOptions.installationAvailable||!releaseEnabled.checked;automaticNote.textContent=t(releaseOptions.installationAvailable?'releaseAutomaticDescription':'releaseInstallUnavailable');};
  releaseEnabled.addEventListener('change',refreshAutomatic);refreshAutomatic();releaseGroup.append(automaticLabel,automaticNote);
- const languageHeading=document.createElement('h3'),languageLabel=document.createElement('label'),displayLanguage=document.createElement('select'),restartNotice=document.createElement('p');
- languageHeading.textContent=t('displayLanguageHeading');languageLabel.textContent=t('displayLanguage');
+ const languageLabel=document.createElement('label'),displayLanguage=document.createElement('select'),restartNotice=document.createElement('p');
+ languageLabel.textContent=t('displayLanguage');
  displayLanguage.id='display-language';restartNotice.id='display-language-restart';restartNotice.textContent=t('displayLanguageRestart');
  displayLanguage.setAttribute('aria-describedby',restartNotice.id);
  const systemLanguage=document.createElement('option');systemLanguage.value='';systemLanguage.textContent=t('displayLanguageSystem');displayLanguage.append(systemLanguage);
  for(const locale of languageOptions.locales){const option=document.createElement('option');option.value=locale.language;option.textContent=locale.name;displayLanguage.append(option);}
- displayLanguage.value=languageOptions.value;languageLabel.append(displayLanguage);languageGroup.append(languageHeading,languageLabel,restartNotice);
+ displayLanguage.value=languageOptions.value;languageLabel.append(displayLanguage);languageGroup.append(languageLabel,restartNotice);
  let savingOptions=false;
  const restartButton=modalButton(languageGroup,t('displayLanguageRestartNow'),()=>saveOptions(true));restartButton.id='display-language-restart-now';restartButton.className='btn';
  const refreshRestart=()=>{const changed=(displayLanguage.value||languageOptions.system)!==languageOptions.active;restartNotice.hidden=!changed;gpuRestart.hidden=!gpuChanged();restartButton.hidden=!changed&&!gpuChanged();};

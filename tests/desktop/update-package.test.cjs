@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const network=require('./fixtures/deny-update-network.cjs')();
 const {runtimeTarget,createEligibility}=require('../../desktop/update-package.cjs');
-const roots=[];
+const roots=[],windowsVersions={node:'24.22.1',uv:'1.52.1'};
 async function directory(){const p=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'eo-update-package-')));roots.push(p);return p;}
 function image(){const b=Buffer.alloc(128);b.set([127,69,76,70,2,1,1]);b.set([65,73,2],8);b.writeUInt16LE(62,18);return b;}
 test.after(async()=>{assert.equal(network.calls,0);for(const p of roots)await fs.rm(p,{recursive:true,force:true});});
@@ -36,7 +36,7 @@ test('NSIS needs a registered install location, private owned folder and actual 
   await fs.writeFile(exe,'MZ synthetic');if(kind!=='missing')await fs.writeFile(uninstaller,'MZ synthetic');
   if(kind==='symlink'){await fs.rename(uninstaller,uninstaller+'.real');await fs.symlink(uninstaller+'.real',uninstaller);}
   const checks=[];
-  const source=createEligibility({platform:'win32',arch:'x64',packaged:true,execPath:exe,security:{async installed(folder){checks.push(folder);return kind!=='unregistered';},async verify(){return kind!=='acl';}}});
+  const source=createEligibility({platform:'win32',arch:'x64',packaged:true,execPath:exe,versions:windowsVersions,security:{async installed(folder){checks.push(folder);return kind!=='unregistered';},async verify(){return kind!=='acl';}}});
   assert.equal(await source.check(),kind==='valid');if(kind==='valid'){assert.equal(source.details().packageType,'nsis');assert.deepEqual(checks,[dir]);}
  }
 });
@@ -50,4 +50,18 @@ test('failed or changed startup eligibility cannot return a stale capability',as
  const source=createEligibility({platform:'linux',arch:'x64',packaged:true,appImage:file,appDir,execPath});
  assert.equal(await source.check(),true);await fs.chmod(file,0o600);assert.equal(await source.check(),false);assert.throws(()=>source.details());
  await fs.chmod(file,0o755);assert.equal(await source.check(),false,'A changed startup identity needs a new application launch');
+});
+
+test('an unqualified Windows update lock keeps the download-only path before touching the installer',async()=>{
+ const dir=await directory(),execPath=path.join(dir,'ElixirOffice.exe');
+ await fs.writeFile(execPath,'MZ synthetic');
+ await fs.writeFile(path.join(dir,'Uninstall ElixirOffice.exe'),'MZ synthetic uninstaller');
+ let nativeChecks=0;
+ const security={async installed(){nativeChecks++;return true},async verify(){nativeChecks++;return true}};
+ for(const versions of [{node:'24.23.0',uv:'1.52.1'},{node:'24.22.1',uv:'1.53.0'},null]){
+  const source=createEligibility({platform:'win32',arch:'x64',packaged:true,execPath,versions,security});
+  assert.equal(await source.check(),false);
+  assert.throws(()=>source.details(),/Update package unavailable/);
+ }
+ assert.equal(nativeChecks,0);
 });

@@ -1,5 +1,8 @@
 {
   "en": {
+    "optionsCategories": "Settings categories",
+    "optionsSaveRecovery": "Save and recovery",
+    "optionsPersonal": "Personal",
     "quickAccessCommands": "Quick Access buttons",
     "quickAccessCommandsDesc": "Choose the buttons shown in the compact title bar.",
     "optionsSearch": "Search settings",
@@ -205,6 +208,9 @@
     "keepReadyInBackground": "Keep ElixirOffice ready in the background after the last window is closed"
   },
   "fr": {
+    "optionsCategories": "Catégories des paramètres",
+    "optionsSaveRecovery": "Enregistrement et récupération",
+    "optionsPersonal": "Personnel",
     "quickAccessCommands": "Boutons d’accès rapide",
     "quickAccessCommandsDesc": "Choisissez les boutons de la barre de titre compacte.",
     "optionsSearch": "Rechercher dans les paramètres",
@@ -413,6 +419,9 @@
     "keepReadyInBackground": "Garder ElixirOffice prêt en arrière-plan après la fermeture de la dernière fenêtre"
   },
   "de": {
+    "optionsCategories": "Einstellungskategorien",
+    "optionsSaveRecovery": "Speichern und Wiederherstellen",
+    "optionsPersonal": "Persönlich",
     "quickAccessCommands": "Symbolleiste für den Schnellzugriff",
     "quickAccessCommandsDesc": "Wählen Sie die Schaltflächen für die kompakte Titelleiste.",
     "optionsSearch": "Einstellungen durchsuchen",
@@ -613,6 +622,9 @@
     "keepReadyInBackground": "ElixirOffice nach dem Schließen des letzten Fensters im Hintergrund bereithalten"
   },
   "es": {
+    "optionsCategories": "Categorías de ajustes",
+    "optionsSaveRecovery": "Guardado y recuperación",
+    "optionsPersonal": "Personal",
     "quickAccessCommands": "Botones de acceso rápido",
     "quickAccessCommandsDesc": "Elija los botones de la barra de título compacta.",
     "optionsSearch": "Buscar ajustes",
@@ -813,6 +825,9 @@
     "keepReadyInBackground": "Mantener ElixirOffice listo en segundo plano tras cerrar la última ventana"
   },
   "it": {
+    "optionsCategories": "Categorie delle impostazioni",
+    "optionsSaveRecovery": "Salvataggio e ripristino",
+    "optionsPersonal": "Personale",
     "optionsSearch": "Cerca nelle impostazioni",
     "optionsSearchEmpty": "Nessuna impostazione corrispondente.",
     "privacy": "I documenti restano su questo computer",
@@ -1011,6 +1026,9 @@
     "keepReadyInBackground": "Mantieni ElixirOffice pronto in background dopo la chiusura dell'ultima finestra"
   },
   "pt": {
+    "optionsCategories": "Categorias de configurações",
+    "optionsSaveRecovery": "Salvamento e recuperação",
+    "optionsPersonal": "Pessoal",
     "quickAccessCommands": "Botões de acesso rápido",
     "quickAccessCommandsDesc": "Escolha os botões exibidos na barra de título compacta.",
     "optionsSearch": "Pesquisar configurações",
@@ -1211,6 +1229,9 @@
     "keepReadyInBackground": "Manter o ElixirOffice pronto em segundo plano após fechar a última janela"
   },
   "pt-pt": {
+    "optionsCategories": "Categorias de definições",
+    "optionsSaveRecovery": "Gravação e recuperação",
+    "optionsPersonal": "Pessoal",
     "optionsSearch": "Pesquisar definições",
     "optionsSearchEmpty": "Nenhuma definição correspondente.",
     "privacy": "Os documentos ficam neste computador",
@@ -1997,6 +2018,9 @@
     "keepReadyInBackground": "Держать ElixirOffice наготове в фоне после закрытия последнего окна"
   },
   "ja": {
+    "optionsCategories": "設定カテゴリ",
+    "optionsSaveRecovery": "保存と回復",
+    "optionsPersonal": "個人設定",
     "quickAccessCommands": "クイック アクセス ボタン",
     "quickAccessCommandsDesc": "コンパクトなタイトル バーに表示するボタンを選択します。",
     "optionsSearch": "設定を検索",
@@ -2197,6 +2221,9 @@
     "keepReadyInBackground": "最後のウィンドウを閉じた後も ElixirOffice をバックグラウンドで待機させる"
   },
   "zh": {
+    "optionsCategories": "设置类别",
+    "optionsSaveRecovery": "保存和恢复",
+    "optionsPersonal": "个人设置",
     "quickAccessCommands": "快速访问按钮",
     "quickAccessCommandsDesc": "选择要在紧凑标题栏中显示的按钮。",
     "optionsSearch": "搜索设置",
@@ -2397,6 +2424,9 @@
     "keepReadyInBackground": "关闭最后一个窗口后在后台保持 ElixirOffice 就绪"
   },
   "zh-tw": {
+    "optionsCategories": "設定類別",
+    "optionsSaveRecovery": "儲存與復原",
+    "optionsPersonal": "個人設定",
     "optionsSearch": "搜尋設定",
     "optionsSearchEmpty": "找不到符合的設定。",
     "privacy": "文件保留在此電腦上",
@@ -2598,6 +2628,9 @@
     "keepReadyInBackground": "關閉最後一個視窗後在背景保持 ElixirOffice 就緒"
   },
   "ar": {
+    "optionsCategories": "فئات الإعدادات",
+    "optionsSaveRecovery": "الحفظ والاسترداد",
+    "optionsPersonal": "شخصي",
     "quickAccessCommands": "أزرار الوصول السريع",
     "quickAccessCommandsDesc": "اختر الأزرار التي تظهر في شريط العنوان المضغوط.",
     "optionsSearch": "البحث في الإعدادات",

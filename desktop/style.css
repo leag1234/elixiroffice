@@ -18,6 +18,18 @@ button.tile{border:0;background:transparent;padding:0}
 /* Single-page preferences use the shared Fluent tokens and button components. */
 .desktop-preferences{width:min(640px,calc(100vw - 48px));max-width:none;max-height:calc(100dvh - 48px);overflow:auto;padding:24px;line-height:1.45}
 .desktop-preferences h2{font-size:20px;font-weight:600;line-height:1.3;margin:0 0 24px}
+/* Category links jump within one dialog; they never commit staged settings. */
+.desktop-preferences .desktop-options-body{display:grid;grid-template-columns:minmax(132px,.32fr) minmax(0,1fr);gap:16px;align-items:start}
+.desktop-preferences .desktop-options-navigation{position:sticky;inset-block-start:0;display:flex;flex-direction:column;gap:2px;border-inline-end:1px solid var(--border);padding-inline-end:12px}
+.desktop-preferences .desktop-options-navigation a{display:block;padding:6px 8px;color:var(--text);text-decoration:none;border-radius:4px;overflow-wrap:anywhere}
+.desktop-preferences .desktop-options-navigation a:hover{background:color-mix(in srgb,var(--text) 8%,var(--surface))}
+.desktop-preferences .desktop-options-navigation[hidden]+.desktop-options-content{grid-column:1/-1}
+.desktop-preferences .desktop-setting-section h3{scroll-margin-block-start:12px;overflow-wrap:anywhere}
+.desktop-preferences .desktop-options-navigation a:focus-visible,.desktop-preferences .desktop-setting-section h3:focus-visible{outline:2px solid var(--accent-border);outline-offset:2px}
+@media(max-width:640px){
+ .desktop-preferences .desktop-options-body{grid-template-columns:minmax(0,1fr);gap:12px}
+ .desktop-preferences .desktop-options-navigation{position:static;flex-direction:row;flex-wrap:wrap;border-inline-end:0;border-block-end:1px solid var(--border);padding-inline-end:0;padding-block-end:8px}
+}
 .desktop-preferences .desktop-setting-section{padding:0 0 20px;margin:0 0 20px;border:0;border-block-end:1px solid var(--border)}
 .desktop-preferences .desktop-setting-section:last-of-type{padding-block-end:0;margin-block-end:0;border:0}
 .desktop-preferences .desktop-recovery-row{display:grid;grid-template-columns:minmax(0,1fr) 88px;align-items:center;gap:16px}

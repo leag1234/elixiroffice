@@ -41,14 +41,20 @@ const {launch,stop,editable,fixture}=require('./harness.cjs');
    // Exercise the actual relocated footer handlers: Save persists; Cancel does not.
    async function options(){await frame.locator('#file[role=tab]').click();await frame.locator('#fm-btn-settings').click();const box=env.page.locator('dialog.desktop-preferences[open]');await box.locator('.desktop-dialog-actions').waitFor();return box;}
    const savedName='Public reviewer '+language;let dialog=await options();
+   const nav=dialog.locator('nav.desktop-options-navigation');
+   assert.equal(await nav.locator('a').count(),7);
+   const saveCategory=nav.locator('[data-option-category=save]');
+   const heading=dialog.locator(await saveCategory.getAttribute('href'));
+   await saveCategory.focus();await saveCategory.press('Enter');assert(await heading.evaluate(node=>node===document.activeElement));
+   assert(await heading.locator('..').locator('#default-save-format').isVisible());
    const search=dialog.getByRole('searchbox');
    await search.fill(await env.page.evaluate(()=>EODesktopStrings.hardwareAcceleration));
    await dialog.locator('#hardware-acceleration').waitFor({state:'visible'});
-   assert.equal(await dialog.locator('#author-name').isVisible(),false);
+   assert.equal(await dialog.locator('#author-name').isVisible(),false);assert.equal(await nav.isVisible(),false);
    await search.fill('unmatched-public-options-test-932');
    await dialog.locator('.desktop-options-search-status').waitFor({state:'visible'});
    assert.equal(await dialog.locator('.desktop-setting-section:visible').count(),0);
-   await search.press('Escape');assert(await dialog.isVisible());assert.equal(await search.inputValue(),'');
+   await search.press('Escape');assert(await dialog.isVisible());assert.equal(await search.inputValue(),'');assert(await nav.isVisible());
    await dialog.locator('#author-name').waitFor({state:'visible'});
    await dialog.locator('#author-name').fill(savedName);await dialog.locator('#recovery-interval').selectOption('120');await dialog.locator('#recovery-enabled').check();
    await dialog.locator('.desktop-dialog-actions .btn-primary').click();await dialog.waitFor({state:'detached'});

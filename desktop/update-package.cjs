@@ -25,6 +25,9 @@ function createEligibility(options={}){
     valid=true;return true;
    }
    if(target.packageType!=='nsis'||typeof options.execPath!=='string'||!path.isAbsolute(options.execPath)||path.basename(options.execPath).toLowerCase()!=='elixiroffice.exe')return false;
+   // The native cache must be able to acquire its already-qualified Windows
+   // lock. Offer only the release download link if this runtime cannot take it.
+   require('./update-lock.cjs').windowsExclusiveFlag(options.versions);
    const folder=path.dirname(options.execPath);
    if(await fs.realpath(folder)!==folder)return false;
    const uninstall=path.join(folder,'Uninstall ElixirOffice.exe'),stat=await fs.lstat(uninstall);
