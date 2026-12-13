@@ -7,7 +7,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const baseline=process.env.EO_WARM_RENDERER_TEST_SOURCE;
 const source=fs.readFileSync(baseline||path.join(__dirname,'../../desktop/renderer.js'),'utf8');
-const renderer=source.slice(source.indexOf('async function warmEditor()'),source.indexOf("window.addEventListener('eo:backstage-visibility'"));
+const renderer=source.slice(source.indexOf('let recentConverterModule='),source.indexOf("window.addEventListener('eo:backstage-visibility'"));
 const runtime='eoapp://desktop.elixiroffice.invalid/runtime/';
 const conversionUrl='/sdkjs/common/wasm-convert/worker.js';
 

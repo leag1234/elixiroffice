@@ -228,13 +228,38 @@ async function drainPending(){
   try{const selected=await eoDesktop.initial();if(selected?.morePending)pendingRequested=true;await run(async()=>selected?.token?selected:null)}
   finally{pendingRunning=false;if(pendingRequested)setTimeout(drainPending,0)}
 }
+// Reuse code, not converter instances or their document file systems. The
+// renderer keeps at most one module briefly, keyed to the pinned runtime URL.
+let recentConverterModule=null,recentConverterExpiry;
+function legacyConverterWorker(WorkerType,runtime,options){
+ const worker=new WorkerType('/example/local-assets/sdkjs/common/desktop/legacy-worker.js',options);
+ if(typeof MessageChannel!=='function'||typeof runtime!=='string'||!runtime)return worker;
+ try{
+  const entry=recentConverterModule;
+  if(entry?.runtime===runtime){
+   worker.postMessage({type:'eo-converter-compiled-module',runtime,compiled:entry.compiled});
+  }else{
+   const {port1,port2}=new MessageChannel();
+   const release=()=>port1.close();
+   const deadline=setTimeout(release,15000);
+   port1.onmessage=({data})=>{
+    clearTimeout(deadline);release();
+    if(data?.runtime!==runtime||!(data.compiled instanceof WebAssembly.Module))return;
+    clearTimeout(recentConverterExpiry);recentConverterModule={runtime,compiled:data.compiled};
+    recentConverterExpiry=setTimeout(()=>{recentConverterModule=null;},120000);
+   };
+   worker.postMessage({type:'eo-observe-converter-compile'},[port2]);
+  }
+ }catch{/* A browser without module cloning can compile locally as before. */}
+ return worker;
+}
 async function warmEditor() {
   if(opening||editor||frame||window.EOLocalSession)return false;
   opening=true;window.EOLocalFailure=null;abort=new AbortController();
   let preparedWorker;
   try{
     const runtime=await eoDesktop.warmRuntime();
-    eoDesktop.perfTrace({phase:'warm-editor',name:'worker-start',ms:0});preparedWorker=new Worker('/example/local-assets/sdkjs/common/desktop/legacy-worker.js');
+    eoDesktop.perfTrace({phase:'warm-editor',name:'worker-start',ms:0});preparedWorker=legacyConverterWorker(Worker,runtime);
     preparedWorker.postMessage({prepare:true,runtime});
     const kind='word';eoDesktop.perfTrace({phase:'warm-editor',name:'editor-start',ms:0});
     $('home').hidden=true;$('workspace').hidden=false;
@@ -316,7 +341,7 @@ async function open(selected,{copyCandidate=false,fallback=null}={}) {
     if(abort.signal.aborted)throw Object.assign(Error('Opening cancelled'),{name:'AbortError',code:'cancelled'});
     if(file.format!=='pdf'){openingOperation.phase('loading-runtime');
       if(idleWorker){preparedWorker=idleWorker;idleWorker=null;}
-      else{preparedWorker=new Worker('/example/local-assets/sdkjs/common/desktop/legacy-worker.js');preparedWorker.postMessage({prepare:true,runtime:file.runtime});}
+      else{preparedWorker=legacyConverterWorker(Worker,file.runtime);preparedWorker.postMessage({prepare:true,runtime:file.runtime});}
     }
     $('home').hidden=true;$('workspace').hidden=false;status(t('open')+' '+EOOperationFeedback.isolate(file.name)+'…');
     const authorName=await eoDesktop.author();
@@ -340,7 +365,7 @@ async function open(selected,{copyCandidate=false,fallback=null}={}) {
             const parsed=new frame.URL(url,frame.location.href);
             if(parsed.pathname.endsWith('/wasm-convert/worker.js')){
               if(preparedWorker){const worker=preparedWorker;preparedWorker=null;return worker}
-              return new NativeWorker('/example/local-assets/sdkjs/common/desktop/legacy-worker.js',options);
+              return legacyConverterWorker(NativeWorker,file.runtime,options);
             }
             return new NativeWorker(url,options);
           };

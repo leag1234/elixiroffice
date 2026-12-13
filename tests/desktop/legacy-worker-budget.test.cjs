@@ -7,7 +7,8 @@ const vm=require('node:vm');
 const source=readFileSync(require.resolve('../../desktop/legacy-worker.js'),'utf8');
 function fixture({budget=64,output=8,media=4}={}){
  const events=[],writes=[],reads=[],outputPath='/work/output.docx',resourcePath='/work/media/image.png';
- let instantiated=0;
+ let instantiated=0,compiled=0;
+ const module=new WebAssembly.Module(Uint8Array.of(0,97,115,109,1,0,0,0));
  const sizes=new Map([[outputPath,output],[resourcePath,media]]);
  const FS={mkdirTree(){},writeFile:(...args)=>writes.push(args),
   readdir:p=>p==='/work/media'?['.','..','image.png']:['.','..'],
@@ -16,11 +17,11 @@ function fixture({budget=64,output=8,media=4}={}){
  const password={check(){},tags:()=>'',failure:e=>({error:e.message})};
  const self={EOWasmPasswordOptions:password,postMessage:(...args)=>events.push(args)};
  const context=vm.createContext({self,Uint8Array,ArrayBuffer,performance,
-  importScripts(){},fetch:async()=>({ok:true}),WebAssembly:{compileStreaming:async()=>({})},
+  importScripts(){},fetch:async()=>({ok:true}),WebAssembly:{Module:WebAssembly.Module,compileStreaming:async()=>{compiled++;return module;}},
   createX2t:async()=>{instantiated++;return {FS,HEAPU8:new Uint8Array(32),callMain:()=>0};}});
  vm.runInContext(source,context);
  context.stagedBudget=budget;
- return {self,events,writes,reads,instantiated:()=>instantiated};
+ return {self,events,writes,reads,instantiated:()=>instantiated,compiled:()=>compiled,module};
 }
 const input=()=>({runtime:'https://example.invalid/runtime/',from:'odt',to:'docx',bytes:new Uint8Array(12),
  files:[{path:'/fonts/font1.ttf',bytes:new Uint8Array(8)}],resources:[{path:'media/model.png',bytes:new Uint8Array(4)}]});
@@ -49,4 +50,23 @@ test('the input budget counts backing memory once rather than the visible slice 
  assert.equal(denied.instantiated(),0);assert.equal(denied.events.at(-1)[0].code,'memory-budget');
  const accepted=fixture({budget:54});await accepted.self.onmessage({data:job});
  assert.equal(accepted.events.at(-1)[0].bytes.length,8);
+});
+
+test('a worker can reuse a verified module for the same runtime without sharing document state',async()=>{
+ const f=fixture(),job=input();
+ await f.self.onmessage({data:{type:'eo-converter-compiled-module',runtime:job.runtime,compiled:f.module}});
+ await f.self.onmessage({data:job});
+ assert.equal(f.compiled(),0);assert.equal(f.instantiated(),1);assert.equal(f.events.at(-1)[0].stats.wasmCached,true);
+ assert.ok(f.writes.some(([filename])=>filename==='/work/input.odt'));
+ const g=fixture();
+ await g.self.onmessage({data:{type:'eo-converter-compiled-module',runtime:job.runtime+'elsewhere/',compiled:f.module}});
+ await g.self.onmessage({data:input()});
+ assert.equal(g.compiled(),1);assert.equal(g.events.at(-1)[0].stats.wasmCached,false);
+});
+test('the worker responds on a dedicated module port, never on the document result channel',async()=>{
+ const f=fixture(),observed=[];
+ await f.self.onmessage({data:{type:'eo-observe-converter-compile'},ports:[{postMessage:data=>observed.push(data),close(){}}]});
+ await f.self.onmessage({data:input()});
+ assert.equal(observed.length,1);assert.equal(observed[0].compiled,f.module);assert.equal(observed[0].runtime,input().runtime);
+ assert.ok(!f.events.some(([data])=>data.compiled));
 });

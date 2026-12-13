@@ -4,7 +4,7 @@
  * One worker and one module instance per conversion. Cancellation terminates both.
  */
 'use strict';
-var preparation;
+var preparation,seed,observer;
 // Bound staged JavaScript data separately from the native WASM heap. Includes
 // document bytes, fonts, resources and the two live copies of returned files.
 var stagedBudget=1024*1024*1024;
@@ -38,7 +38,13 @@ function directCompile(runtime){
 function prepare(runtime){
  if(!preparation||preparation.runtime!==runtime){
   importScripts(runtime+'x2t.js');
-  preparation={runtime:runtime,promise:directCompile(runtime)};
+  var reused=seed?.runtime===runtime&&seed.compiled instanceof WebAssembly.Module?seed.compiled:null;
+  seed=null;
+  preparation={runtime:runtime,promise:reused?Promise.resolve({compiled:reused,fetchMs:0,compileMs:0,cached:true}):directCompile(runtime)};
+  if(observer){
+   var port=observer;observer=null;
+   preparation.promise.then(function(result){port.postMessage({runtime:runtime,compiled:result.compiled});},function(){}).finally(function(){port.close();}).catch(function(){});
+  }
   // Early preparation reports any failure through the conversion job.
   preparation.promise.catch(function(){});
  }
@@ -46,6 +52,13 @@ function prepare(runtime){
 }
 self.onmessage=async function(event){
  var job=event.data;
+ if(job?.type==='eo-converter-compiled-module'){
+  if(job.compiled instanceof WebAssembly.Module)seed={runtime:job.runtime,compiled:job.compiled};
+  return;
+ }
+ if(job?.type==='eo-observe-converter-compile'){
+  observer=event.ports?.[0];return;
+ }
  if(job.prepare){prepare(job.runtime);return;}
  var start=performance.now(),nativeStatus;
  function progress(stage){self.postMessage({progress:{stage:stage}});}
