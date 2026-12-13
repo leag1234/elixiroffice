@@ -19,6 +19,13 @@
 .recent-remove:hover{background:var(--hover);color:var(--text)}
 @media (hover:none){.recent-remove{opacity:1}}
 
+/* Search adds one compact control and uses the same palette as the recent list. */
+.recent-search{box-sizing:border-box;display:block;inline-size:min(100%,22rem);min-block-size:36px;margin-block:4px 12px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit}
+.recent-search::placeholder{color:var(--text-2);opacity:1}
+.recent-search:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.recent-search-empty:not([hidden]){display:block}
+.files[hidden],.files tr[hidden],.recent-search-empty[hidden]{display:none!important}
+
 .personal-templates{margin-block:24px}
 .personal-templates-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-block-end:12px}
 .personal-templates-heading .section-title{margin:0}

@@ -3,10 +3,27 @@
 (() => {
 'use strict';
 const base='/example/local-assets/desktop-home/';
+const recentSearchState=new WeakMap();
+const recentSearchLabels=Object.freeze({
+ en:['Search recent files','No matching recent files.'],
+ ar:['البحث في الملفات الأخيرة','لا توجد ملفات أخيرة مطابقة.'],
+ de:['Zuletzt verwendete Dateien durchsuchen','Keine passenden zuletzt verwendeten Dateien.'],
+ es:['Buscar archivos recientes','No hay archivos recientes que coincidan.'],
+ fr:['Rechercher dans les fichiers récents','Aucun fichier récent ne correspond.'],
+ pt:['Pesquisar arquivos recentes','Nenhum arquivo recente correspondente.'],
+ 'pt-pt':['Pesquisar ficheiros recentes','Não foram encontrados ficheiros recentes correspondentes.']
+});
+function searchKey(value,language){
+ return String(value||'').toLocaleLowerCase(language||'en').normalize('NFKD').replace(/\p{M}/gu,'');
+}
 function render(container,info,actions,view='home'){
  const doc=container.ownerDocument,t=key=>info.strings[key],element=(tag,cls,text)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el};
  const icon=name=>{const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg'),use=doc.createElementNS(svg.namespaceURI,'use');svg.setAttribute('class','ic');svg.setAttribute('aria-hidden','true');use.setAttribute('href',base+'icons.svg#i-'+name);svg.append(use);return svg};
  const button=(label,fn,cls='btn')=>{const b=element('button',cls,label);b.type='button';b.onclick=fn;return b};
+ const previousSearch=recentSearchState.get(container);
+ const keepSearch=previousSearch?.view===view;
+ const searchFocused=keepSearch&&doc.activeElement===previousSearch.input;
+ if(!keepSearch)recentSearchState.delete(container);
  container.replaceChildren();container.classList.add('eo-desktop-page');window.EOHomeTheme?.bind(container);
  const layout=element('div',info.embedded?'desktop-home-content':'layout'),rail=element('nav','rail');rail.setAttribute('aria-label',t('home'));
  for(const [name,symbol] of [['home','home'],['new','add'],['open','open']]){
@@ -90,16 +107,43 @@ function render(container,info,actions,view='home'){
   drop.append(icon('open'),element('span','btn btn-primary',t('browse')));main.append(drop);
  }
  const table=element('table','files'),thead=element('thead'),tr=element('tr');for(const [text,cls] of [[t('name'),''],[t('modified'),'c-mod'],['','c-act']]){const th=element('th',cls,text);if(!text)th.setAttribute('aria-hidden','true');tr.append(th)}thead.append(tr);table.append(thead);
- const tbody=element('tbody');
+ const tbody=element('tbody'),fileRows=[];
  for(const item of info.recents){
   const row=element('tr'),cell=element('td','c-name'),b=button('',()=>actions('recent',item.id),'file-link');
   const type=/\.pdf$/i.test(item.name)?'pdf':/\.(xlsx|xls|ods|csv|xltx|xlsm)$/i.test(item.name)?'cell':/\.(pptx|ppt|odp|potx|ppsx)$/i.test(item.name)?'slide':'word',symbol=icon(type);symbol.classList.add('t-'+type);
   const label=element('span'),name=element('span','file-name'),where=element('span','file-where');
   name.append(element('bdi','',item.name));where.append(element('bdi','',item.folder));label.append(name,where);b.append(symbol,label);cell.append(b);row.append(cell);
   const remove=button('×',()=>actions('recent-remove',item.id),'recent-remove');remove.setAttribute('title',t('removeRecent'));remove.setAttribute('aria-label',t('removeRecent'));
+  fileRows.push({row,open:b,text:searchKey(item.name+' '+item.folder,info.language)});
   const date=item.modified?new Intl.DateTimeFormat(info.language,{dateStyle:'medium',timeStyle:'short'}).format(new Date(item.modified)):'—';row.append(element('td','c-date c-mod',date));const removeCell=element('td','c-remove c-act');removeCell.append(remove);row.append(removeCell);tbody.append(row);
  }
- table.append(tbody);if(info.recents.length)recent.append(table);else recent.append(element('p','recent-empty',t('noRecent')));main.append(recent);
+ table.append(tbody);
+ if(fileRows.length){
+  if(!info.capture&&view!=='new'&&(fileRows.length>1||keepSearch&&previousSearch.input.value)){
+   const [label,noMatches]=recentSearchLabels[info.language]||recentSearchLabels[info.language?.split('-')[0]]||recentSearchLabels.en;
+   const search=element('input','recent-search'),empty=element('p','recent-empty recent-search-empty',noMatches);
+   search.type='search';search.maxLength=160;search.autocomplete='off';search.dir='auto';
+   search.placeholder=label;search.setAttribute('aria-label',label);empty.setAttribute('role','status');
+   search.value=keepSearch?previousSearch.input.value:'';
+   let matched=[];
+   const filter=()=>{
+    const tokens=searchKey(search.value,info.language).trim().split(/\s+/).filter(Boolean);
+    matched=fileRows.filter(entry=>{
+     const match=tokens.every(token=>entry.text.includes(token));entry.row.hidden=!match;return match;
+    });
+    table.hidden=!matched.length;empty.hidden=!!matched.length;
+   };
+   search.addEventListener('input',filter);
+   search.addEventListener('keydown',event=>{
+    if(event.isComposing||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    if(event.key==='Escape'&&search.value){event.preventDefault();event.stopPropagation();search.value='';filter();}
+    if(event.key==='Enter'&&search.value.trim()&&matched.length===1&&!matched[0].open.disabled){event.preventDefault();matched[0].open.click();}
+   });
+   recent.append(search,table,empty);recentSearchState.set(container,{view,input:search});filter();
+   if(searchFocused){main.append(recent);search.focus({preventScroll:true});}
+  }else{recentSearchState.delete(container);recent.append(table);}
+ }else{recentSearchState.delete(container);recent.append(element('p','recent-empty',t('noRecent')));}
+ if(recent.parentNode!==main)main.append(recent);
  const footer=element('footer','desktop-footer',t('privacy'));container.append(footer);
 }
 window.EODesktopHome={render};
