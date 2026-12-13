@@ -55,16 +55,16 @@
   if(cp>=0xe80&&cp<=0xeff)return ['Noto Sans Lao','Lao Sangam MN','Leelawadee UI'];
   const cjk=cp>=0x1100&&cp<=0x11ff||cp>=0xa960&&cp<=0xa97f||cp>=0xd7b0&&cp<=0xd7ff||cp>=0x2e80&&cp<=0x9fff||cp>=0xac00&&cp<=0xd7af||cp>=0xf900&&cp<=0xfaff||cp>=0x20000&&cp<=0x323af;
   if(!cjk)return [];
-  let region=/CJK JP|Hiragino|Yu |MS (Gothic|Mincho)|Meiryo/i.test(name)?'JP':/CJK TC|PingFang TC|MingLiU|JhengHei/i.test(name)?'TC':/CJK KR|Malgun|Batang|Gulim|Apple SD Gothic/i.test(name)?'KR':'SC';
+  let region=/\b(?:CJK HK|PingFang HK)\b|\bHKSCS\b|_HKSCS\b/i.test(name)?'HK':/CJK JP|Hiragino|Yu |MS (Gothic|Mincho)|Meiryo/i.test(name)?'JP':/CJK TC|PingFang TC|MingLiU|JhengHei/i.test(name)?'TC':/CJK KR|Malgun|Batang|Gulim|Apple SD Gothic/i.test(name)?'KR':'SC';
   if(cp>=0x3040&&cp<=0x30ff)region='JP';
   if(cp>=0xac00&&cp<=0xd7ff||cp>=0x1100&&cp<=0x11ff||cp>=0xa960&&cp<=0xa97f||cp>=0x3130&&cp<=0x318f)region='KR';
   if(cp>=0x3100&&cp<=0x312f)region='TC';
-  const os={JP:['Yu Gothic','MS Gothic','Hiragino Sans','Meiryo'],TC:['Microsoft JhengHei','MingLiU','PingFang TC'],KR:['Malgun Gothic','Batang','Apple SD Gothic Neo'],SC:['Microsoft YaHei','SimSun','PingFang SC']};
+  const os={JP:['Yu Gothic','MS Gothic','Hiragino Sans','Meiryo'],TC:['Microsoft JhengHei','MingLiU','PingFang TC'],KR:['Malgun Gothic','Batang','Apple SD Gothic Neo'],HK:['PingFang HK','MingLiU_HKSCS','PMingLiU_HKSCS'],SC:['Microsoft YaHei','SimSun','PingFang SC']};
   return ['Noto Sans CJK '+region,'Noto Serif CJK '+region,...os[region],'Elixir Fallback CJK '+region];
  }
  function namedCandidates(name){
   const key=normalize(name);
-  for(const [cp,context] of [[0x633,''],[0xd85,''],[0x915,''],[0x1f600,''],[0x4e00,'Noto Sans CJK JP'],[0x4e00,'Noto Sans CJK SC'],[0x4e00,'Noto Sans CJK TC'],[0x4e00,'Noto Sans CJK KR']]){
+  for(const [cp,context] of [[0x633,''],[0xd85,''],[0x915,''],[0x1f600,''],[0x4e00,'Noto Sans CJK JP'],[0x4e00,'Noto Sans CJK SC'],[0x4e00,'Noto Sans CJK TC'],[0x4e00,'Noto Sans CJK KR'],[0x4e00,'Noto Sans CJK HK']]){
    const names=scriptCandidates(cp,context);
    if(names.some(candidate=>normalize(candidate)===key))return names;
   }
