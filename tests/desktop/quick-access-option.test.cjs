@@ -126,3 +126,19 @@ test('live compact shell only sends selected and enabled actions to the active d
   assert(!e.sent.some(event=>event[0]==='eo:action'&&event[1]==='quick-print'));
  }finally{await e.cleanup();}
 });
+
+test('native-framed preferences stay unchanged until user customization and broadcast the saved command list',async()=>{
+ const e=await boot({platform:'linux',overlayAvailable:false,document:true});try{
+  const received=[];for(const contents of e.documents){const send=contents.send;contents.send=(...args)=>{if(args[0]==='eo:quick-access-commands')received.push([...args[1]]);return send.apply(contents,args)};}
+  let options=await e.invoke('window-options');
+  assert.equal(options.customTitleBarAvailable,false);
+  assert.equal(options.quickAccessCustomized,false);
+  await e.invoke('window-settings',{showQuickAccess:true});
+  assert.deepEqual(received,[]);
+  await e.invoke('window-settings',{quickAccessCommands:['save-as','undo']});
+  options=await e.invoke('window-options');
+  assert.equal(options.quickAccessCustomized,true);
+  assert.deepEqual(await disk(e).then(value=>value.quickAccessCommands),['undo','save-as']);
+  assert(received.length);assert.deepEqual(received.at(-1),['undo','save-as']);
+ }finally{await e.cleanup()}
+});

@@ -100,3 +100,15 @@ body{padding-block-end:var(--desktop-release-height,0px);box-sizing:border-box}
 #workspace.pdf-form-workspace{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .pdf-form-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 12px;background:var(--surface);color:var(--text);border-bottom:1px solid var(--border);font:13px system-ui}
 .pdf-form-tools input{color:inherit;background:var(--surface);border:1px solid var(--border);padding:4px 6px;max-width:100%}.pdf-form-tools small{flex-basis:100%;color:var(--text-2)}
+
+/* Layout suggestions use the same desktop theme and keyboard focus colours as Options. */
+.eo-slide-suggestions{box-sizing:border-box;width:min(680px,calc(100% - 24px));max-height:calc(100% - 32px);padding:24px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:14px/1.5 system-ui,sans-serif}
+.eo-slide-suggestions::backdrop{background:#0007}
+.eo-slide-suggestions h2{margin-block:0 8px;font-size:20px}
+.eo-slide-suggestions p{margin-block:0 16px}
+.eo-slide-layout-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:12px;margin-block-end:16px}
+.eo-slide-layout-grid button{display:grid;gap:8px;align-content:start;justify-items:center;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);padding:10px;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.eo-slide-layout-grid button:hover:not(:disabled){border-color:var(--accent-border);background:var(--bg)}
+.eo-slide-layout-grid button:disabled{opacity:.5;cursor:default}
+.eo-slide-layout-grid img{display:block;inline-size:100%;block-size:auto;border:1px solid var(--border);border-radius:3px}
+.eo-slide-suggestions button:focus-visible{outline:2px solid var(--accent-border);outline-offset:2px}

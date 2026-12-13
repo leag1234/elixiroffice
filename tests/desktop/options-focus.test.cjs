@@ -6,7 +6,7 @@ const source=fs.readFileSync(path.join(root,'desktop/renderer.js'),'utf8');
 const start=source.indexOf('async function showOptions(){'),end=source.indexOf('\nasync function',start+2);
 assert(start>=0&&end>start,'Load the complete production Options function');
 
-function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false,customTitleBar=false,customTitleBarAvailable=false,openInTabs=false,showHomeTab=false,defaultSaveFormat='office',appearanceMode='system',appearanceAvailable=true}={}){
+function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false,customTitleBar=false,customTitleBarAvailable=false,nativeQuickCommands,openInTabs=false,showHomeTab=false,defaultSaveFormat='office',appearanceMode='system',appearanceAvailable=true}={}){
  const focused=[],boxes=[],appearanceSaved=[],windowSaved=[],revealSaved=[],languageSaved=[],interfaceSaved=[],defaultFormatSaved=[],restarts=[];let release,opened;const opening=new Promise(r=>opened=r);
  const document={documentElement:{lang:'fr'},activeElement:null,createTextNode:text=>({textContent:text}),createElement:tag=>element(tag),querySelector:selector=>selector==='dialog[open]'?boxes.find(b=>b.open)||null:null};
  function element(tag,doc=document){
@@ -28,7 +28,7 @@ function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false
  if(bodyInvoker)invoker=document.body;
  if(closedInvoker){const old=element('dialog');old.className='desktop-options';old.open=false;invoker=element('button');old.append(invoker);}
  document.activeElement=invoker;
- const context={document,window:{},EOAppearance:{choices:['system','light','dark'],read:()=>({available:appearanceAvailable,value:appearanceMode}),set:(_window,value,frame)=>appearanceSaved.push({value,frame})},frame:originalFrame,file:originalFile,controller:originalController,main:null,
+ const context={document,window:{},EOAppearance:{choices:['system','light','dark'],read:()=>({available:appearanceAvailable,value:appearanceMode}),set:(_window,value,frame)=>appearanceSaved.push({value,frame})},frame:originalFrame,file:originalFile,controller:originalController,main:null,compactChrome:{currentNativeQuickCommands:()=>nativeQuickCommands},
   t:x=>x,eoDesktop:{defaultSaveFormat:async()=>defaultSaveFormat,defaultSaveFormatSet:async value=>defaultFormatSaved.push(value),interfaceSize:async()=>({value:100,levels:require('../../desktop/interface-size.cjs').levels}),interfaceSizeSet:async value=>{interfaceSaved.push(require('../../desktop/interface-size.cjs').validate(value));return {value};},languageOptions:async()=>({value:'',active:'en',system:'en',locales:[{language:'en',name:'English'},{language:'de',name:'Deutsch'},{language:'fr',name:'français'}]}),languageSettings:async value=>languageSaved.push(value),restart:async()=>restarts.push(true),releaseOptions:async()=>({enabled:true}),releaseSettings:async()=>{},windowOptions:async()=>({customTitleBar,customTitleBarAvailable,openInTabs,showHomeTab,effectiveFrame:'native'}),windowSettings:async value=>windowSaved.push(value),autoRevealFullScreenTitleBarSet:async value=>revealSaved.push(value),recoveryOptions:async()=>({enabled:false,seconds:30}),author:()=>pending?new Promise(r=>release=r):Promise.resolve('Public author'),recoverySettings:async()=>{},authorSave:async v=>v},
   modal:()=>{const box=element('dialog');box.className='desktop-options';box.open=true;boxes.push(box);document.activeElement=document.body;opened();return box;},
   addFontOptions:async()=>{},modalButton:(box,label,fn)=>{const b=element('button');b.textContent=label;b.action=fn;box.append(b);return b;}
@@ -179,7 +179,7 @@ test('Options search matches localized text, keeps edits intact, and clears with
  assert.deepEqual(f.defaultFormatSaved,['opendocument']);
 });
 
-test('Options stages compact Quick Access buttons only on supported desktops',async()=>{
+test('Options stages Quick Access buttons for both frame types',async()=>{
  const f=fixture({customTitleBarAvailable:true}),{box,result}=await f.open();await result;
  const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box);
  const find=id=>nodes.find(node=>node.id===id);
@@ -189,11 +189,15 @@ test('Options stages compact Quick Access buttons only on supported desktops',as
  assert.deepEqual(f.windowSaved,[]);
  await nodes.find(n=>n.className==='btn btn-primary').action();
  assert.deepEqual(Array.from(f.windowSaved[0].quickAccessCommands),['save','redo','save-as','print']);
- const unsupported=fixture(),opened=await unsupported.open();await opened.result;
+ const native=fixture({nativeQuickCommands:['save','undo','redo','print']}),opened=await native.open();await opened.result;
  const controls=all(opened.box);
- assert.equal(controls.some(n=>n.id==='quick-access-print'),false);
+ assert.equal(controls.find(n=>n.id==='quick-access-print').checked,true);
  await controls.find(n=>n.className==='btn btn-primary').action();
- assert.equal(Object.hasOwn(unsupported.windowSaved[0],'quickAccessCommands'),false);
+ assert.equal(Object.hasOwn(native.windowSaved[0],'quickAccessCommands'),false,'unrelated Settings saves must not customize the toolbar');
+ const changed=fixture({nativeQuickCommands:['save','undo','redo','print']}),editing=await changed.open();await editing.result;
+ const nativeControls=all(editing.box);nativeControls.find(n=>n.id==='quick-access-save-as').checked=true;
+ await nativeControls.find(n=>n.className==='btn btn-primary').action();
+ assert.deepEqual(Array.from(changed.windowSaved[0].quickAccessCommands),['save','undo','redo','save-as','print']);
 });
 
 test('Options stages the fullscreen reveal separately and requires a supported custom frame',async()=>{

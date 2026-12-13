@@ -704,6 +704,12 @@ function broadcastQuickAccess(){
   try{if(document.live&&!document.contents.isDestroyed())document.contents.send('eo:quick-access',visible);}catch{}
  }
 }
+function broadcastQuickAccessCommands(){
+ const commands=quickAccess.read(settings.quickAccessCommands);
+ for(const owner of registry.windows())for(const document of registry.documents(owner.id)){
+  try{if(document.live&&!document.contents.isDestroyed())document.contents.send('eo:quick-access-commands',commands);}catch{}
+ }
+}
 
 function authorize(event) {
  if(safety.failed)throw Error(t('fatalMessage'));
@@ -1413,6 +1419,7 @@ async function start() {
     customTitleBar:settings.customTitleBar===true,
     autoRevealFullScreenTitleBar:!captureOptions&&settings.autoRevealFullScreenTitleBar===true,
     showQuickAccess:settings.showQuickAccess!==false,quickAccessCommands:quickAccess.read(settings.quickAccessCommands),
+    quickAccessCustomized:Array.isArray(settings.quickAccessCommands),
     rememberWindowPlacement:settings.rememberWindowPlacement!==false,
     openInTabs:settings.openInTabs===true,showHomeTab:settings.showHomeTab===true,
     compactDocumentTabs:!captureOptions&&settings.compactDocumentTabs===true,
@@ -1459,7 +1466,7 @@ async function start() {
      });
      if('compactDocumentTabs' in next)for(const owner of registry.windows())tabHost.bounds(owner);
     }else await persist();
-    for(const owner of registry.windows())registry.changed(owner.id);if('showQuickAccess' in value)broadcastQuickAccess();if('keepReadyInBackground' in value){refreshResidentTray();if(!value.keepReadyInBackground)disposeWarmEditor();else if(!visibleWindows().length)scheduleWarmEditor();}return true;
+    for(const owner of registry.windows())registry.changed(owner.id);if('showQuickAccess' in value)broadcastQuickAccess();if(commands!==undefined&&!captureOptions)broadcastQuickAccessCommands();if('keepReadyInBackground' in value){refreshResidentTray();if(!value.keepReadyInBackground)disposeWarmEditor();else if(!visibleWindows().length)scheduleWarmEditor();}return true;
   });
   handle('recovery-options',()=>({enabled:settings.recoveryEnabled!==false,seconds:[15,30,60,120,300].includes(settings.recoverySeconds)?settings.recoverySeconds:60}));
   handle('recovery-settings',async(value)=>{

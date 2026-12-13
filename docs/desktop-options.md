@@ -475,17 +475,24 @@ The owner decides on integration after W3; D stops here for review.
 
 ### Writer word completion
 
-In an editable Writer document, choose **Aa+** on the status bar to look up
-words that start with at least four letters already typed. To see a suggestion
-while typing, check **Suggest words as I type (this document)** in the same
-dialog. This is off by default, and the choice only lasts while that document
-is open. **Alt+Enter** accepts the visible suggestion, **Esc** dismisses it, and
-regular **Enter**, **Tab**, and the arrow keys keep their usual behavior.
-Continue typing to ignore any suggestion.
+Go to **File > Options > General > Writer word completion** to turn on
+suggestions and choose how many letters must be typed first, then select
+**Save**. Suggestions are
+off by default; the default minimum is four letters. The **Aa+** status-bar
+button can also look up completions manually, even if automatic suggestions
+are off.
 
-Completion uses the bundled spelling dictionary for supported interface
-languages. It matches the exact prefix and never sends typed text to a service.
-It does not use the current document's vocabulary or the personal dictionary.
+While a suggestion is visible, use **↑** or **↓** to choose an alternative and
+**Enter** to accept. **Esc** dismisses it, so **Esc**, then **Enter** starts a
+new paragraph without accepting. The normal editing keys are unchanged when
+suggestions are disabled or hidden.
+
+Suggestions stay on your device. They look for matching words in the bundled
+dictionary for supported interface languages, the spellchecker's personal
+dictionary, and nearby paragraphs of the current document. When a prefix
+has no exact matches, the editor also checks a one-letter typo or a swapped
+pair of neighboring letters. Nearby document words aren't saved to a
+dictionary, preference, or file.
 
 ### Interface theme
 
@@ -495,3 +502,9 @@ updates the start page, title bar and open editors. This uses the same
 profile preference as the editor's theme menu; opening Options without
 changing the theme keeps any existing custom theme. The document's page
 theme setting, document colors and saved contents are unchanged.
+
+In Presentations, **File → Design suggestions** ranks three alternate layouts
+from the active slide's theme by its text and visual placeholders. Choose a
+thumbnail to apply that layout to the selected slide, or press Escape to make
+no change. This uses the editor's normal undoable Change Layout command and
+works offline without sending the document anywhere.

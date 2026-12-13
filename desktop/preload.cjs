@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('eoDesktop', Object.freeze({
   releaseSettings: value => ipcRenderer.invoke('eo:release-settings', value),
   releaseAction: (name, version) => ipcRenderer.invoke('eo:release-action', name, version),
   onQuickAccess: callback => { const listener = (_event, value) => callback(value === true); ipcRenderer.on('eo:quick-access', listener); return () => ipcRenderer.removeListener('eo:quick-access', listener); },
+  onQuickAccessCommands: callback => { const listener = (_event, value) => callback(value); ipcRenderer.on('eo:quick-access-commands', listener); return () => ipcRenderer.removeListener('eo:quick-access-commands', listener); },
   onReleaseNotice: callback => { const listener = (_event, value) => callback(value); ipcRenderer.on('eo:release-notice', listener); return () => ipcRenderer.removeListener('eo:release-notice', listener); },
   recoverySettings: value => ipcRenderer.invoke('eo:recovery-settings', value),
   recoveryList: () => ipcRenderer.invoke('eo:recovery-list'),
