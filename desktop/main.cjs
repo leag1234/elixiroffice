@@ -1380,10 +1380,15 @@ async function start() {
   handle('font-permission',async()=>!captureOptions&&settings.fontConsent===true);
   handle('font-consent',()=>operation(async()=>{
     if(captureOptions)throw Error('Capture mode does not read computer fonts');
-    if(settings.fontConsent===true)return true;
+    const retryDiscovery=()=>{
+      if(settings.fontConsent!==true||!fonts.retryFailedDiscovery())return;
+      homeFontDiscovery=null;
+      discoverFontsInBackground();
+    };
+    if(settings.fontConsent===true){retryDiscovery();return true;}
     const result=await dialog.showMessageBox(documentWindow(),{type:'question',title:'ElixirOffice',message:t('fontAsk'),detail:t('fontDetail'),buttons:decisions.buttons([t('cancel'),t('allow')]),normalizeAccessKeys:true,defaultId:0,cancelId:0});
     if(result.response!==1){settings.fontChoice='declined';await persist();return false;}
-    settings.fontChoice='granted';settings.fontConsent=true;await persist();return true;
+    settings.fontChoice='granted';settings.fontConsent=true;await persist();retryDiscovery();return true;
   }).catch(async error=>{await safety.log('font-consent-error');throw error}));
   handle('fonts',async()=>{
     try{return !captureOptions&&settings.fontConsent===true?await fonts.enumerate():[]}
