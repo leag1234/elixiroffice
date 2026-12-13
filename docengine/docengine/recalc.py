@@ -20,6 +20,15 @@ MODES = ("full", "none", "auto")
 
 NS_MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
+# Match literals and quoted sheet names as whole tokens before looking for
+# function calls. Excel escapes a quote by doubling it within either token.
+_FORMULA_TOKENS = re.compile(
+    r'"(?:[^"]|"")*"'
+    r"|'(?:[^']|'')*'"
+    r"|(?<![A-Za-z0-9_.])(?:_xlfn\.)?([A-Za-z][A-Za-z0-9.]*)\s*\(",
+    re.I | re.ASCII,
+)
+
 ERROR_VALUES = {
     "#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A",
     "#GETTING_DATA", "#SPILL!", "#CALC!", "#FIELD!", "#UNKNOWN!",
@@ -72,7 +81,6 @@ def scan_errors(xlsx_path):
     formulas = 0
     error_cells = []
     unsupported = set()
-    func_re = re.compile(r"(?:^|[^A-Za-z0-9_.])(_xlfn\.)?([A-Za-z][A-Za-z0-9.]*)\s*\(")
     try:
         zf = zipfile.ZipFile(xlsx_path)
     except zipfile.BadZipFile:
@@ -92,8 +100,10 @@ def scan_errors(xlsx_path):
                 val = (v.text or "") if v is not None else ""
                 if val in ERROR_VALUES:
                     error_cells.append({"cell": ref, "sheet": name, "error": val})
-                for m in func_re.finditer(f.text or ""):
-                    fname = m.group(2).upper()
+                for m in _FORMULA_TOKENS.finditer(f.text or ""):
+                    if m.group(1) is None:
+                        continue
+                    fname = m.group(1).upper()
                     if fname not in known:
                         unsupported.add(fname)
     return {
