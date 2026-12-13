@@ -83,3 +83,24 @@ test('named opens/crypto stages stay indeterminate and print only describes prep
  assert.equal(Feedback.label({kind:'print',phase:'awaiting-output'}),'Preparing…');
  assert.equal(Feedback.canCancel({kind:'print',phase:'converting'}),true);assert.equal(Feedback.canCancel({kind:'print',phase:'writing'}),false);
 });
+
+test('built-in blank opens keep operation feedback indeterminate without changing other progress',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync(path.join(__dirname,'../../desktop/renderer.js'),'utf8'),updates=[],announcements=[];
+ const start=source.indexOf('function operationEvent('),end=source.indexOf('function outputOutcome(',start);assert(start>=0&&end>start);
+ const context={file:{token:'doc',blankStart:true},lastOperation:null,statusOperation:null,feedback:{update:event=>updates.push(event)},backstage:null,
+  window:{dispatchEvent:event=>announcements.push(event.detail)},CustomEvent:class{constructor(_type,{detail}){this.detail=detail;}}};
+ vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+ const open={scope:'doc',id:'one',kind:'open',phase:'converting',name:'Untitled.docx',completed:1,total:2,cancellable:true};
+ context.operationEvent(open);
+ assert.deepEqual({...updates[0]},{scope:'doc',id:'one',kind:'open',phase:'converting',name:'Untitled.docx',cancellable:true});
+ assert.equal(Feedback.label(updates[0]),'Opening \u2068Untitled.docx\u2069…');
+ assert.equal(announcements[0],updates[0]);
+ assert.equal(open.completed,1);assert.equal(open.total,2);
+ context.operationEvent({...open,id:'export',kind:'pdf-export',phase:'preparing'});
+ const pdf={...open,id:'export',kind:'pdf-export'};
+ context.operationEvent(pdf);
+ assert.equal(updates[2],pdf);assert.equal(Feedback.label(updates[2]),'Preparing pages: 1 of 2');
+ context.file={token:'doc'};context.lastOperation=null;
+ context.operationEvent(open);
+ assert.equal(updates[3],open);assert.equal(Feedback.label(updates[3]),'Preparing pages: 1 of 2');
+});
