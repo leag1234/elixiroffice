@@ -570,6 +570,7 @@ async function performClose(document){
   const state=await rendererState();validate();
   if(documentState().busy||state.opening)throw Error('close-busy');
   await closeDeadline(flushPreferences());validate();
+  await closeDeadline(drainOpenRecents());validate();
   const confirmed=await rendererState(false);validate();
   if(documentState().busy||confirmed.opening)throw Error('close-busy');
   documentState().dirty=confirmed.dirty===true;title();
@@ -590,7 +591,11 @@ async function performClose(document){
   closeReason(error.message==='close-busy'?'busy-choice':'state-or-cleanup-failure');
   documentWindow().show();
   const result=await dialog.showMessageBox(documentWindow(),decisions.busy(t,documentState().current?.name));validate();
-  if(result.response===1){await cancelRendererOperation();validate();await finishClose();}
+  if(result.response===1){
+   // The forced-close write barrier would otherwise cancel a queued history write.
+   await closeDeadline(drainOpenRecents());validate();
+   await cancelRendererOperation();validate();await finishClose();
+  }
   else settleClose(document,false);
  }
 }
@@ -642,6 +647,7 @@ function quitApplication(reason='unknown',{restart=false}={}){
    disposeWarmEditor();
    for(const owner of registry.windows())if(!await closeWindow(owner))return false;
    if(registry.windows().some(owner=>!owner.window.isDestroyed()))return false;
+   await closeDeadline(drainOpenRecents());
    if(installing||restart){
     if(!updateExitSafe||systemExiting)return false;
     await closeDeadline(preferenceWriteQueue);await closeDeadline(preferences.barrier());await closeDeadline(recovery.barrier());
@@ -725,6 +731,8 @@ function finishClose(){
  const document=registry.context(),state=documentState(),validate=registry.capture(document.id);
  if(state.finishClosePending)return state.finishClosePending;
  state.finishClosePending=(async()=>{
+  // The busy/discard path can reach here without draining general preferences.
+  await closeDeadline(drainOpenRecents());validate();
   const token=state.current?.token;
   for(const warning of files.writeWarnings()){
    const scope=JSON.parse(warning.key)[0];if(!token||scope!==token)continue;
@@ -792,7 +800,8 @@ async function discard(allowSave=false) {
   const state=await rendererState();
   if(state.opening)throw Error('Wait for the document to finish opening');
   documentState().dirty=state.dirty===true;
-        await flushPreferences();
+  await closeDeadline(flushPreferences());
+  await closeDeadline(drainOpenRecents());
   if(allowSave){const confirmed=await rendererState(false);if(confirmed.opening)throw Error('Wait for the document to finish opening');documentState().dirty=confirmed.dirty===true;}
   if(!documentState().dirty){if(documentState().current)await recovery.remove(documentState().current.recoveryId||documentState().current.token);return true;}
   const result=await dialog.showMessageBox(documentWindow(),decisions.unsaved(t,allowSave,documentState().current?.name,process.platform));
@@ -809,6 +818,17 @@ async function remember(target) {
   try{await persist();return true}
   catch(error){await safety.log('file-error');await safety.log(error?.code);return false}
 }
+// File selection must not wait on preferences, but closing must wait on these writes.
+const openRecentWrites=new Set();
+function rememberOpen(target){
+  const write=remember(target).catch(()=>safety.log('file-error'));
+  openRecentWrites.add(write);
+  const done=()=>openRecentWrites.delete(write);
+  void write.then(done,done);
+}
+async function drainOpenRecents(){
+  while(openRecentWrites.size)await Promise.allSettled([...openRecentWrites]);
+}
 async function select(filename,prepared,{readOnly=false}={}) {
   let opened;
   try{opened=prepared||await files.read(filename)}
@@ -824,7 +844,8 @@ async function select(filename,prepared,{readOnly=false}={}) {
   documentState().current={...metadata,sourceTarget:opened.target,token:crypto.randomUUID(),name:path.basename(opened.target),format,sourceFormat,temporary:tempLocation.isTemporaryPath(opened.target),readOnly:readOnly===true};
   documentState().current.protected=password.encrypted(bytes,sourceFormat);documentState().current.recoveryLocked=documentState().current.protected;
   if(format!==sourceFormat){documentState().current.target=null;documentState().current.name=path.basename(opened.target).replace(/\.[^.]+$/,'.'+format)}
-  documentState().dirty=false;title();await remember(opened.target);
+  documentState().dirty=false;title();
+  rememberOpen(opened.target);
   return {token:documentState().current.token,name:documentState().current.name,bytes:new Uint8Array(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,runtime:conversionRuntime};
 }
 let homeFontDiscovery,homeFontGeneration;
