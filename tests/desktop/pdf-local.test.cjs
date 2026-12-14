@@ -38,6 +38,26 @@ test('local PDF export routes only PDF to the local callback; read-only original
  await controller.exportAs('pdf',{isPdfPrint:true});assert.equal(e.exports.length,1);assert.equal(e.exports[0][1],'pdf');assert.equal(e.exports[0][2].isPdfPrint,true);
  assert.equal(controller.isModified(),true,'export must not acknowledge the unsaved original');
 });
+test('the shared controller delegates PDF save, download and print without accessing the Office converter',async()=>{
+ const e=setup(true,true),writes=[],controllerSource=fs.readFileSync(path.join(upstream,'web-apps/apps/common/main/lib/elixir-local/Controller.js'),'utf8');
+ // Guard both the converter API and the Office password controller. Loading an
+ // encrypted PDF is handled by the PDF editor's own DRM dialog, not this module.
+ Object.defineProperty(e.context,'EOWasmConvert',{get(){assert.fail('PDF must not access the Office converter');}});
+ const officeOnly={install(){assert.fail('PDF must not install Office password handling');}};
+ e.context.define=(_deps,factory)=>{factory(null,e.Pdf,officeOnly,null,{resolve(){assert.fail('PDF must not resolve Office filenames');}});};
+ e.context.define.amd=true;
+ vm.runInNewContext(controllerSource,e.context);
+ const controller=e.context.Common.ElixirLocal.install(e.api,{...e.options,format:'pdf',onSave:async bytes=>writes.push(bytes)});
+ await controller.open(new Uint8Array(Buffer.from('%PDF-public-input')));
+ await controller.save();
+ assert.equal(writes.length,1);
+ assert.equal(e.api.asc_DownloadAs({fileType:513}),true);
+ await new Promise(setImmediate);
+ assert.equal(e.api.asc_Print({}),true);
+ await new Promise(setImmediate);
+ assert.deepEqual(e.exports.map(([,target,options])=>[target,!!options.isPdfPrint]),[['pdf',false],['pdf',true]]);
+ assert.deepEqual(e.errors,[]);
+});
 test('invalid PDF input can be retried, and unavailable script isolation fails closed',async()=>{
  const e=setup(),controller=e.Pdf.install(e.api,e.options);
  await assert.rejects(controller.open(new Uint8Array([1,2,3])),/Invalid PDF/);
