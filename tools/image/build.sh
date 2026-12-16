@@ -58,6 +58,8 @@ overlay() {
 }
 
 base() {
+  # No image from core/server sources without the DocBuilder and JWT fixes (CVE-2026-110385, CVE-2026-113627).
+  python3 "$HERE/upstream_fixes.py" "$DS"
   overlay
   # Exporting the layer cache to /tmp failed twice on the full core cache ("client connection is closing");
   # opt in with CACHE_EXPORT=1. The builder keeps its own cache either way.

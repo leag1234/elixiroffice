@@ -1,3 +1,9 @@
 {$EO_DOMAIN} {
+    # The DocBuilder API is used neither by the editors nor by Nextcloud or WOPI hosts: keep it closed
+    # (CVE-2026-110385, CVE-2026-113627). Any "docbuilder" segment, in any case: the document server
+    # also serves it under the versioned prefix (/<version>/docbuilder) and matches routes case-insensitively.
+    @docbuilder path_regexp (?i)(^|/)docbuilder(/|$)
+    respond @docbuilder 403
+
     reverse_proxy documentserver:80
 }
