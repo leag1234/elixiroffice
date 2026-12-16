@@ -60,6 +60,27 @@ Excel references) before it is integrated.
 Every release follows the two mandatory checks in [docs/release-security-gate.md](docs/release-security-gate.md):
 a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 hours).
 
+### 2026-12-16 (server security update 0.9.8-security.1)
+
+- **CVE-2026-110385 and CVE-2026-113627 (document builder API).** Every server image from 0.9.4 to 0.9.8 was affected.
+  - The first flaw let a script sent to `POST /docbuilder` add parameters to the converter task and run commands as the server user.
+  - The second let it read files outside the job folder, including the key that signs session tokens.
+  - An ordinary editor token was enough, and public proofs of concept exist.
+  - The desktop app does not run this API and is not affected.
+- **Fixed in the server image `ghcr.io/leag1234/elixiroffice-server:v0.9.8-security.1`** (`sha256:42cf7f9f79a606e76d19ea3cf36ea8b1f2188a114521c0f95ea2230fb82f2f97`):
+  - The document builder API is off by default (`services.CoAuthoring.server.docbuilderEnable`), and `/docbuilder` answers 403. The editors and the Nextcloud connector do not use it.
+  - Each token is bound to the operation it authorizes, so an editor token is refused for other operations.
+  - The converter and the document builder start with a short list of environment variables, without the database or token secrets.
+  - Downloads, the AI proxy, storage paths, save keys and redirects get further checks from Euro-Office's stable 9.3 branch. A download address that a verified token does not name is now refused.
+  - Only the server services change: the converter, the editors and the fonts are those of 0.9.8.
+- **Converter part.** The same fixes inside the converter (unsafe converter parameters rejected, native file reads checked by path components), and 22 memory-safety fixes of the converters, are in the public `security/0.9.8-docbuilder` branches of the server and core repositories. They ship in release 0.9.9.
+- **Checks.**
+  - Server unit tests: 399 passed.
+  - Nextcloud with the ONLYOFFICE connector: connection check, opening of Word, Excel and PowerPoint files, and saving back all work.
+  - Image scan (Trivy): no critical or high finding. The 298 medium findings are in Ubuntu 24.04 base packages, as in 0.9.8.
+- **Why our checks did not catch it.** Euro-Office published the fixes on 2026-12-07 and 08, before our 0.9.8 checks of 2026-12-09. Those checks look for vulnerable packages, which these flaws are not. From now on, a daily review also reads the security commits of the projects we build on and compares them with our code.
+- **Macros.** In the editors, a macro could reach the browser's global `eval` and the async function constructors, and so run code outside the limits of a macro. This is fixed in 0.9.9.
+
 ### 2026-12-09 (release 0.9.8)
 
 - Pre-build security check (S1) ran on the release commit.
