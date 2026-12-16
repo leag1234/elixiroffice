@@ -60,6 +60,21 @@ Excel references) before it is integrated.
 Every release follows the two mandatory checks in [docs/release-security-gate.md](docs/release-security-gate.md):
 a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 hours).
 
+### 2026-12-16 (server security update 0.9.8-security.3)
+
+- **Current server image:** `ghcr.io/leag1234/elixiroffice-server:v0.9.8-security.3` (`sha256:8f83c7df45d876fe599af250a68e874fac1d303599de3624440e273be87ae06d`). Source: release `v0.9.8-security.3`, archive SHA-256 `bb0ca8fc08f8194f453eb4c431ac1b8a6cbb91b90c299869e7a9feedd6515bd1`. It replaces `security.1` and `security.2`.
+- **Fixes beyond security.1:**
+  - The converter fixes for CVE-2026-110385 and CVE-2026-113627: unsafe converter parameters are rejected, and native file and font reads are checked by path component.
+  - 22 memory-safety fixes of the format readers.
+  - The server's private-address filter now also covers HTTPS: request-filtering-agent 2.0.1 with a wrapper that turns a blocked address into a request error instead of a crash (GHSA-r3r9-wp5j-pq5g). Reported by the Murena infrastructure team.
+- **Build fix:** V8 8.9.45 is checked out by commit hash, because chromium.googlesource.com no longer publishes its tag. `security.2` had the same runtime code, but could not be built without an existing V8 cache.
+- **Checks:**
+  - full build from scratch, without any cache;
+  - health check, `POST /docbuilder` answers 403;
+  - fix markers present in the converter libraries and the server;
+  - Nextcloud with the ONLYOFFICE connector: connection, Word, Excel and PowerPoint open, saving back;
+  - Trivy: no critical or high finding.
+
 ### 2026-12-16 (server security update 0.9.8-security.1)
 
 - **CVE-2026-110385 and CVE-2026-113627 (document builder API).** Every server image from 0.9.4 to 0.9.8 was affected.
