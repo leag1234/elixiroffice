@@ -44,7 +44,10 @@ async function launch({file,sourceExecutable=process.env.EO_SOURCE_ELECTRON,prof
    try{browser=await chromium.connectOverCDP('http://127.0.0.1:'+port);break}catch(error){await sleep(100)}
   }
   assert(browser,'Desktop debugging endpoint did not become ready');
-  const command=process.platform==='darwin' ? cp.execFileSync('/bin/ps',['-ww','-p',String(application.pid),'-o','command='],{encoding:'utf8'}) : (await fs.readFile('/proc/'+application.pid+'/cmdline')).toString();
+  const command=process.platform==='win32' ? cp.execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+   `(Get-CimInstance Win32_Process -Filter 'ProcessId=${application.pid}').CommandLine`],{encoding:'utf8',timeout:10000}).trim() :
+   process.platform==='darwin' ? cp.execFileSync('/bin/ps',['-ww','-p',String(application.pid),'-o','command='],{encoding:'utf8'}) : (await fs.readFile('/proc/'+application.pid+'/cmdline')).toString();
+  if(process.platform==='win32')assert(command.includes('--remote-debugging-port='+port),'Could not verify command line of the owned app');
   assert(!command.includes('--no-sandbox')&&!command.includes('--disable-setuid-sandbox'),'Sandbox bypass forbidden');
   let sourceIdentity=null;
   if(!executable){
