@@ -370,6 +370,11 @@ async function open(selected) {
         // Report readiness only after the native file actions have been installed.
         openPerformance('document-ready',performance.now()-timings.selected);
         window.EOLocalSession={controller,format,stats,api:main.api,file,win:frame,timings,editableMs:performance.now()};
+        if(kind!=='pdf'&&!file.readOnly&&!info.capture){
+          const session=window.EOLocalSession;
+          window.EODrawShortcut?.mount(frame,kind,()=>window.EOLocalSession===session&&!file.readOnly&&!main.api.isViewMode&&
+            !opening&&!closeCheck&&!operationBusy&&!choosingSaveAs&&!document.querySelector('dialog[open]'));
+        }
         status(kind==='pdf'&&!controller.canSave()?controller.readOnlyMessage():file.readOnly?t('readOnlySave'):'');
         if(file.temporary){
         status(t('temporaryLocation'));
