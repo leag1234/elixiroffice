@@ -60,6 +60,19 @@ Excel references) before it is integrated.
 Every release follows the two mandatory checks in [docs/release-security-gate.md](docs/release-security-gate.md):
 a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 hours).
 
+### 2026-12-18 (server security update 0.9.8-security.4)
+
+- **Current server image:** `ghcr.io/leag1234/elixiroffice-server:v0.9.8-security.4` (`sha256:b5a4fdff273accf4035f5c00bf6c3c9c0d64a1243f61b96833ccb430b98c55d9`). Source: release `v0.9.8-security.4`, archive SHA-256 `5e80b1849daaad13e6644eff7abeee266f913989f63a6891f335c2016faaf6ee`. It replaces `security.3`.
+- **Fix:** the open download of an editor is an authorized request only for the url that a verified token signed. Before, a signed-in user who reconnected to a session could make the server download a url of their choice. That download skipped the private-address filter, with the default `directIfIn.jwtToken` setting (server-side request forgery into the internal network). Severity high, no CVE. Backport of the upstream fix (two commits), with its unit tests.
+- **Pre-build check (S1):** upstream server and core security commits since 0.9.8-security.3 reviewed; this was the only one we did not have. npm audit of the shipped server components: no new high or critical finding (request-filtering-agent is used with our crash-safe wrapper; the SpellChecker findings are not in the image).
+- **Checks:**
+  - server unit tests, including the 6 new ones (4 of them fail without the fix);
+  - health check, `POST /docbuilder` answers 403;
+  - the fix is present in the server binary;
+  - Word, Excel and PowerPoint documents open in the editors;
+  - Trivy, standard and Murena images: no critical or high finding;
+  - full build of the source archive without any cache.
+
 ### 2026-12-16 (server security update 0.9.8-security.3)
 
 - **Current server image:** `ghcr.io/leag1234/elixiroffice-server:v0.9.8-security.3` (`sha256:8f83c7df45d876fe599af250a68e874fac1d303599de3624440e273be87ae06d`). Source: release `v0.9.8-security.3`, archive SHA-256 `bb0ca8fc08f8194f453eb4c431ac1b8a6cbb91b90c299869e7a9feedd6515bd1`. It replaces `security.1` and `security.2`.
