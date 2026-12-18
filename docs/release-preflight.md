@@ -15,10 +15,11 @@ Regression checks: tests/release/desktop-beta.test.py covers missing pip, absent
 
 Linux release planning also requires every file in the reviewed
 tools/release/appimage-tools.json manifest. The default raw store is
-/srv/elixiroffice/cache/release-tools/appimage/<manifest-SHA256>. Its namespace
+`cache/release-tools/appimage/<manifest-SHA256>` under the working directory.
+`EO_RELEASE_TOOLS_CACHE` changes the protected `cache/release-tools` root. Its namespace
 uses the entire manifest, so a future pin change cannot silently reuse an old
-set. --appimage-tool-cache selects another root under
-/srv/elixiroffice/cache/release-tools; --cache remains disposable build caching
+set. `--appimage-tool-cache` selects another directory under the protected root;
+`--cache` remains disposable build caching
 and does not change the raw store.
 
 Both planning and execution read all eight pinned regular files and verify
@@ -42,12 +43,12 @@ the unchanged exact pins.
 
 ### Retention and restoration
 
-Keep the complete /srv/elixiroffice/cache/release-tools tree outside all task
+Keep the complete protected raw tool cache outside all task
 and release-directory cleanup sweeps. The provisioned AppImage root contains
 a .release-tool-cache-protected marker. Retain each manifest namespace still
 needed by a supported release; the marker is a retention contract, not an OS
 access-control boundary. Current raw inputs are read-only files. Never move
-this store into /srv/elixiroffice/wt or reuse it as a derived extraction cache.
+this store into the release worktree root or reuse it as a derived extraction cache.
 
 Restore missing inputs only from already retained bytes independently verified
 against the current manifest (or a separately reviewed provisioning attempt).

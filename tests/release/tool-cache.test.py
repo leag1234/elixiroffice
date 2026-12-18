@@ -171,6 +171,7 @@ class ToolCache(unittest.TestCase):
                 if failure == "missing": path.unlink()
                 driver = object.__new__(release.Build)
                 driver.plan, driver.env, driver.info = self.plan(), {}, {}
+                driver.args = SimpleNamespace(build_only=True)
                 driver.out = self.root / ("never-created-" + failure)
                 with patch.object(release.subprocess, "run", side_effect=self.healthy),                      patch.object(release.appimage_update, "pins", return_value=self.manifest),                      patch.object(release.build_identity, "reserve") as reserve:
                     with self.assertRaises(ValueError): driver.execute()
@@ -215,15 +216,19 @@ class ToolCache(unittest.TestCase):
             plan["appimage_update"]["pins_sha256"] = "0"*64
             with self.assertRaises(ValueError): release.host_preflight(plan, {})
     def test_default_is_persistent_and_independent_of_per_build_cache(self):
-        args = release.parser().parse_args(["--product-rev","main","--documentserver-rev","elixir/dev",
-            "--build-number","42","--channel","rc","--published-versions","/owned/published.json",
-            "--build-ledger","/owned/ledger.json","--cache","/srv/elixiroffice/cache/disposable"])
-        self.assertEqual(args.appimage_tool_cache, Path("/srv/elixiroffice/cache/release-tools/appimage"))
-        cache = release.appimage_tool_cache(args.appimage_tool_cache)
-        self.assertEqual(cache.parent, args.appimage_tool_cache)
-        self.assertEqual(cache.name, release.digest(ROOT / "tools/release/appimage-tools.json"))
-        with self.assertRaises(ValueError): release.appimage_tool_cache(Path("/srv/elixiroffice/wt/disposable"))
-        with self.assertRaises(ValueError): release.appimage_tool_cache(Path("/srv/elixiroffice/cache/disposable"))
+        base = ["--product-rev","main","--documentserver-rev","elixir/dev",
+                "--build-number","42","--channel","rc","--published-versions","/owned/published.json",
+                "--build-ledger","/owned/ledger.json","--cache","cache/disposable"]
+        for env, protected in (({}, Path.cwd() / "cache/release-tools"),
+                               ({"EO_RELEASE_TOOLS_CACHE": "other-tools"}, Path.cwd() / "other-tools")):
+            with self.subTest(env=env), patch.dict(os.environ, env, clear=True):
+                args = release.parser().parse_args(base)
+                self.assertEqual(args.appimage_tool_cache, protected / "appimage")
+                cache = release.appimage_tool_cache(args.appimage_tool_cache)
+                self.assertEqual(cache.parent, args.appimage_tool_cache)
+                self.assertEqual(cache.name, release.digest(ROOT / "tools/release/appimage-tools.json"))
+                with self.assertRaises(ValueError): release.appimage_tool_cache(Path("wt/disposable"))
+                with self.assertRaises(ValueError): release.appimage_tool_cache(Path("cache/disposable"))
 
 if __name__ == "__main__":
     unittest.main()
