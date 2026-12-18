@@ -73,6 +73,10 @@ before the site block:
         email office-admin@example.org
     }
 
+The installed Caddyfile answers 403 to the DocBuilder API (`/docbuilder`, also under the
+versioned prefix and in any case). The editors, Nextcloud and WOPI hosts do not use it. If you
+put your own reverse proxy in front instead of Caddy, block it there the same way.
+
 Keep certificate state across recreations. Repeated fresh issuance can hit
 [Let's Encrypt rate limits](https://letsencrypt.org/docs/rate-limits/).
 For issuance tests, use the staging ACME endpoint via the global option
