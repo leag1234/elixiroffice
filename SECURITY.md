@@ -60,6 +60,17 @@ Excel references) before it is integrated.
 Every release follows the two mandatory checks in [docs/release-security-gate.md](docs/release-security-gate.md):
 a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 hours).
 
+### 2026-12-19 (release 0.9.9)
+
+- Pre-build security check (S1) ran on the release commit.
+- Desktop: Electron 44.13.3, with the Node.js 24.24.0 security release of 2026-12-07 (deferred in 0.9.8) and backported ANGLE, Chromium, Dawn, icu, libvpx, Skia, V8 and WebRTC fixes.
+- Engine: the converter and the editors include the upstream fixes of the last two months, among them bounded reads in the SVM image reader, the PDF writer under memory pressure, escaping of frame titles in OpenDocument files, the plugin HTML paste and the macro sandbox (no access to the global eval or the async function constructors). The server includes the signed-url fix shipped in 0.9.8-security.4 and the V8 14.6 JavaScript engine.
+- Node.js in the packaged server binaries stays on 24.23.0: the base binary used to package the server is still not available for 24.24.0. The server runs behind its reverse proxy, which terminates TLS, and does not use HTTP/2. Deferred until that binary is available.
+- Upstream hardening of the document builder and of WOPI tokens that is only on the 9.3 maintenance branch is not merged yet; both features are off by default.
+- Dependency scan (OSV): the 28 new findings are in build and test tooling only. In the production dependencies of released components, the high findings left are request-filtering-agent (reviewed as not affected) and tedious (only reachable from a hostile Microsoft SQL server; the server uses PostgreSQL). npm audit of the desktop production dependencies: no high or critical finding.
+- Container images: the 0.9.8-security.4 server image, the matching Murena Office image and an image built from the 0.9.9 server sources have no critical or high finding.
+- Vendored C/C++ check: V8 is now 14.6; xpdf 4.03, dcraw 8.93, ICU 74.2 and HarfBuzz stay on the plan.
+
 ### 2026-12-18 (server security update 0.9.8-security.4)
 
 - **Current server image:** `ghcr.io/leag1234/elixiroffice-server:v0.9.8-security.4` (`sha256:b5a4fdff273accf4035f5c00bf6c3c9c0d64a1243f61b96833ccb430b98c55d9`). Source: release `v0.9.8-security.4`, archive SHA-256 `5e80b1849daaad13e6644eff7abeee266f913989f63a6891f335c2016faaf6ee`. It replaces `security.3`.
@@ -119,6 +130,7 @@ a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 h
 - Dependency scan (OSV): no new finding. In the production dependencies of released components, the only high or critical finding left is request-filtering-agent 1.0.5 in the server, still reviewed as not affected. npm audit of the desktop production dependencies: 0 findings.
 - Container images: the published 0.9.7 server image has no critical or high finding. The 0.9.7 Murena Office image has high findings in two Ubuntu 24.04 base packages (dbus CVE-2026-143951, glibc CVE-2026-136270); fixed packages are available and the 0.9.8 images install them when they are built.
 - Vendored C/C++ check: unchanged (xpdf 4.03, dcraw 8.93, V8 8.9, ICU 74.2 and HarfBuzz stay on the plan).
+- Container images built for 0.9.8 (2026-12-10): the server image ghcr.io/leag1234/elixiroffice-server:v0.9.8 (sha256:9e83cced...) has no critical or high finding (Trivy; medium 127, low 37); the Murena Office image v0.9.8_murena.20261210 has no high or critical finding in its merge request scan; the docengine 0.9.8 image passed its hostile-file acceptance set (17/17).
 
 ### 2026-12-05 (release 0.9.7)
 
@@ -226,7 +238,7 @@ a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 h
   and restore on Linux. Server example app: save notices queue and idempotent retried final saves (Nextcloud connector).
   No new network access.
 
-### 2026-11-19 (desktop 0.9.3, published 2026-11-19)
+### 2026-11-19 (desktop 0.9.3, candidate)
 
 - Release with the fixes and changes listed in the changelog since 0.9.2; the DocumentServer pins carry the editor and
   converter changes (sdkjs, web-apps; core unchanged).
@@ -255,7 +267,7 @@ a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 h
   authorities of the operating system; certificate verification is never switched off, and public hosts still need HTTPS.
   No other new network access or file access.
 
-### 2026-11-17 (desktop 0.9.2, published 2026-11-17)
+### 2026-11-17 (desktop 0.9.2, candidate)
 
 - Corrective release on top of 0.9.1 with two product-only fixes; the DocumentServer pins and the engine are unchanged.
 - Dependency scan (OSV, nightly) of 2026-11-17: 0 new findings since 2026-11-16 (917 findings against 919, two left
@@ -271,7 +283,7 @@ a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 h
   save path skips a refused chmod on mounted volumes such as NTFS or FAT (only EPERM on the permission step of the
   temporary file, which is created with the original mode; other errors still fail the save). No new network access.
 
-### 2026-11-16 (desktop 0.9.1, published 2026-11-16)
+### 2026-11-16 (desktop 0.9.1, candidate)
 
 - Dependency scan (OSV, nightly) of 2026-11-16: 0 new findings since 2026-11-15; one finding (a zlib copy under openjpeg
   thirdparty, not compiled) left the database. The shipped high finding (request-filtering-agent 1.0.5 in the server)
@@ -290,7 +302,7 @@ a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 h
   existing file-open path and adds no new access. All run in the sandboxed renderer or the
   existing main-process update check, and add no new network access or file access.
 
-### 2026-11-16 (desktop 0.9.0, published 2026-11-16)
+### 2026-11-16 (desktop 0.9.0, candidate)
 
 - Dependency scan (OSV, nightly) of 2026-11-15: 1 new finding since 2026-11-13, CVE-2026-85091 (zlib gzwrite, high) in the
   zlib copy under openjpeg-2.4.0/thirdparty. That folder only serves the openjpeg command-line tools and is not compiled
@@ -312,7 +324,7 @@ a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 h
   PowerPoint ribbon features (Sort, Thesaurus, Workbook Statistics, WordArt, charts, tables) run in the editor inside the
   sandboxed renderer; the PPTX reader change (no-fill table borders) runs in the same renderer.
 
-### 2026-11-13 (desktop 0.8.0, published 2026-11-13)
+### 2026-11-13 (desktop 0.8.0, candidate)
 
 - Dependency scan (OSV, nightly) of 2026-11-13: 6 new findings. The high ones (GHSA-xcvg-w56q-r89m, Pillow) concern
   the Python requirements of the desktop and fidelity test tools, which are not shipped. The shipped high finding
@@ -326,7 +338,7 @@ a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 h
 - New code in this release that reads document data (style ids, WordArt text paths, extended chart data and labels)
   runs in the WebAssembly converter and the editor inside the sandboxed renderer.
 
-### 2026-11-12 (desktop 0.7.3, published 2026-11-12)
+### 2026-11-12 (desktop 0.7.3, candidate)
 
 - Dependency scan (OSV, nightly) of 2026-11-12: 18 new findings. Seven are in the libtiff copy under
   openjpeg-2.4.0/thirdparty (CVE-2023-52355, CVE-2023-52356, CVE-2025-61144, CVE-2025-9900, CVE-2026-4775,

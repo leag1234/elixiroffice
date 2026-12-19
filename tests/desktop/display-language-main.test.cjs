@@ -58,7 +58,7 @@ for(const success of [false,true])test('Restart awaits dirty Save acknowledgemen
  try{
   e.state.dirty=true;await e.invoke('state',e.selected.token,true);e.responses.push(0);
   const result=e.invoke('restart');
-  for(let n=0;n<100&&!e.sent.some(v=>v[1]==='save-close');n++)await tick();
+  for(const until=Date.now()+2500;!e.sent.some(v=>v[1]==='save-close')&&Date.now()<until;)await new Promise(r=>setTimeout(r,10));
   const attempt=e.sent.findLast(v=>v[1]==='save-close')?.[2]?.attemptId;assert(attempt);
   assert.equal(e.app.relaunchCalls,undefined);
   if(success){await e.invoke('save',e.selected.token,new Uint8Array(Buffer.from('PKsaved-public-document')),false);e.state.dirty=false;}

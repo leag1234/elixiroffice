@@ -38,7 +38,7 @@ function prepare({source,output,manifest,seal}={}){
  const files=new Map();
  for(const name of Object.keys(observed)){const b=regular(source,name);if(hash(b)!==observed[name])fail();if(name.startsWith('desktop/'))files.set(name.slice(8),b);}
  const pkg=JSON.parse(files.get('package.json'));
- if(pkg.build.appId!=='org.elixiroffice.desktop'||pkg.build.productName!=='ElixirOffice'||pkg.main!=='main.cjs'||pkg.build.electronVersion!=='44.12.1')fail();
+ if(pkg.build.appId!=='org.elixiroffice.desktop'||pkg.build.productName!=='ElixirOffice'||pkg.main!=='main.cjs'||pkg.build.electronVersion!=='44.13.3')fail();
  let main=files.get('main.cjs').toString();
  main=replaceExact(main,"const defaultProfile=app.getPath('userData');","const qa=require('./qa/composition.cjs').load(__dirname,require('./package.json').qaManifestSha256);\nconst defaultProfile=app.getPath('userData');");
  main=replaceExact(main,"if (process.env.EO_DESKTOP_PROFILE) app.setPath('userData',path.resolve(process.env.EO_DESKTOP_PROFILE));",'// QA profile is compile-time isolated; no environment profile override.');
@@ -50,7 +50,7 @@ function prepare({source,output,manifest,seal}={}){
  let security=files.get('update-windows-security.cjs').toString();
  security=replaceExact(security,'5fa5daf2-a61b-5cb4-8b40-2391c8734adc',NSIS_GUID,2);
  security=replaceExact(security,'Uninstall ElixirOffice.exe',QA_UNINSTALLER);
- security=replaceExact(security,"-ceq 'ElixirOffice'","-ceq '"+PRODUCT+"'");
+ security=replaceExact(security,"^ElixirOffice( [0-9][0-9A-Za-z.+-]*)?$","^"+PRODUCT+"( [0-9][0-9A-Za-z.+-]*)?$");
  files.set('update-windows-security.cjs',Buffer.from(security));
  files.set('update-package.cjs',Buffer.from(replaceExact(files.get('update-package.cjs').toString(),'Uninstall ElixirOffice.exe',QA_UNINSTALLER)));
  const id=identity.create('0.0.0','rc',m.currentBuild,m.productRevision,m.documentserverRevision);

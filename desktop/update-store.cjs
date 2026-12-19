@@ -6,11 +6,26 @@ const C=fs.constants;
 function failure(){const e=Error('Update cache refused');e.code='ERR_UPDATE_CACHE';return e;}
 function same(a,b){return ['dev','ino','size','mtimeMs','ctimeMs','mode','nlink','uid'].every(k=>a[k]===b[k]);}
 function stamp(s){return Object.freeze(Object.fromEntries(['dev','ino','size','mtimeMs','ctimeMs','mode','nlink','uid'].map(k=>[k,s[k]])));}
-async function verifyLinuxParents(directory,io=p){
+function privateGroup(gid,groupFile='/etc/group'){
+ if(!Number.isInteger(gid)||gid<0)return false;
+ const user=process.env.USER;
+ let entries;
+ try{entries=fs.readFileSync(groupFile,'utf8');}catch{return false;}
+ const matches=entries.split('\n').map(entry=>entry.split(':')).filter(fields=>Number(fields[2])===gid);
+ if(matches.length!==1)return false;
+ const fields=matches[0];
+ if(user&&fields[0]===user)return true;
+ return fields.length>=4&&!fields[3].trim();
+}
+// Is a path its own real path (no link or junction)? Windows ignores the case: a shortcut or the registry can
+// say "elixiroffice" for the folder "ElixirOffice".
+function samePath(real,asked,platform){return real===asked||(platform==='win32'&&real.toLowerCase()===asked.toLowerCase());}
+async function verifyLinuxParents(directory,io=p,reason='appimage-parent-not-owned'){
  const uid=process.getuid?.();
  for(let current=directory;;current=path.dirname(current)){
   const s=await io.lstat(current);
-  if(!s.isDirectory()||s.isSymbolicLink()||![uid,0].includes(s.uid)||((s.mode&0o022)&&!(s.mode&0o1000)))throw failure();
+  const shared=(s.mode&0o002)&&!(s.mode&0o1000),group=((s.mode&0o002)&&(s.mode&0o1000))||((s.mode&0o020)&&s.uid===uid&&s.gid===process.getgid?.()&&privateGroup(s.gid));
+  if(!s.isDirectory()||s.isSymbolicLink()||![uid,0].includes(s.uid)||shared||((s.mode&0o020)&&!group)){const error=failure();error.reason=reason;throw error;}
   if(current===path.dirname(current))break;
  }
 }
@@ -29,13 +44,13 @@ function createStore({root,platform=process.platform,windowsSecurity,io=p,legacy
   return s;
  }
  async function guard(){
-  if(platform==='linux')await verifyLinuxParents(path.dirname(root),p);
-  if(await p.realpath(path.dirname(root))!==path.dirname(root)||await p.realpath(root)!==root)throw failure();
+  if(platform==='linux')await verifyLinuxParents(path.dirname(root),p,'cache-lock');
+  if(!samePath(await p.realpath(path.dirname(root)),path.dirname(root),platform)||!samePath(await p.realpath(root),root,platform))throw failure();
   const s=await owned(root,true);if(identity&&(s.ino!==identity.ino||s.dev!==identity.dev))throw failure();return s;
  }
  async function prepare(){
-  if(platform==='linux')await verifyLinuxParents(path.dirname(root),p);
-  if(await p.realpath(path.dirname(root))!==path.dirname(root))throw failure();
+  if(platform==='linux')await verifyLinuxParents(path.dirname(root),p,'cache-lock');
+  if(!samePath(await p.realpath(path.dirname(root)),path.dirname(root),platform))throw failure();
   if(platform==='win32'&&(typeof windowsSecurity?.verify!=='function'||await windowsSecurity.verify(path.dirname(root),true)!==true))throw failure();
   try{await p.mkdir(root,{mode:0o700});}catch(e){if(e.code!=='EEXIST')throw failure();}
   const s=await guard();identity={dev:s.dev,ino:s.ino};return root;
@@ -98,4 +113,4 @@ function createStore({root,platform=process.platform,windowsSecurity,io=p,legacy
  }
  return Object.freeze({promote,root,name,prepare,guard,open,read,atomic,syncDir,removeOwned,lock,owned,stamp,same});
 }
-module.exports={verifyLinuxParents,createStore,failure,stamp,same};
+module.exports={verifyLinuxParents,createStore,failure,stamp,same,samePath,privateGroup};

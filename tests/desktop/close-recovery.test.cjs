@@ -19,7 +19,7 @@ async function boot({extraArgs=[],platform=process.platform,document=false,failR
  const directory=await fs.mkdtemp(path.join(os.tmpdir(),'eo-close-recovery-')),handlers=new Map(),dialogs=[],dialogParents=[],saveDialogs=[],responses=[],saveResponses=[],state={dirty:false},sent=[],windows=[],documentContents=[],app=new EventEmitter();
  if(fontSettings)await fs.writeFile(path.join(directory,'desktop-settings.json'),JSON.stringify({recents:[],...fontSettings}));
  await fs.writeFile(path.join(directory,'desktop-manifest.json'),JSON.stringify({conversion:{artifact_version:'test'}}));
- await fs.mkdir(path.join(directory,'assets'),{recursive:true});await fs.writeFile(path.join(directory,'assets/desktop-manifest.json'),JSON.stringify({conversion:{artifact_version:'test'}}));
+ await fs.mkdir(path.join(directory,'assets'),{recursive:true});await fs.writeFile(path.join(directory,'assets/desktop-manifest.json'),JSON.stringify({packed:{archive:'help.asar',files:{'web-apps/apps/documenteditor/main/resources/help/fr/index.htm':4,'web-apps/apps/documenteditor/main/resources/help/en/index.htm':4}},conversion:{artifact_version:'test'}}));
  const printSentinelPath=path.join(directory,'print-jobs','job-PUBLIC','document.pdf');
  if(printSentinel){await fs.mkdir(path.dirname(printSentinelPath),{recursive:true});await fs.writeFile(printSentinelPath,'%PDF-public-sentinel');}
  const releaseRequests=[],externalOpened=[];let releaseController,releaseDone=Promise.resolve();

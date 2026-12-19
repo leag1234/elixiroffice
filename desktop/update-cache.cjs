@@ -53,7 +53,7 @@ function createCache({root,policy=production,runtime,currentVersion,now=Date.now
    unlock=await store.lock();await assess(c);txActive();
    const available=await availableBytes(root);if(!Number.isFinite(available)||available<c.artifact.size+1024*1024)throw failure();
    held=await store.open(temp,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL);
-  }catch(e){await unlock?.().catch(()=>{});if(e.message==='Update candidate refused')throw e;throw failure();}
+  }catch(e){await unlock?.().catch(()=>{});if(e.message==='Update candidate refused')throw e;const error=failure();error.reason='cache-lock';throw error;}
   function cleanup(){
    if(!cleanupPromise){completed=true;cleanupPromise=(async()=>{
     await held.h.close().catch(()=>{});await store.removeOwned(temp,held.stat).catch(()=>{});await unlock();
@@ -101,7 +101,7 @@ function createCache({root,policy=production,runtime,currentVersion,now=Date.now
       await store.syncDir();
      }
      txActive();await cleanup();txActive();return receipt(c,snapshot);
-    }catch{aborted=true;await cleanup().catch(()=>{});throw failure();}
+   }catch(error){aborted=true;await cleanup().catch(()=>{});const refused=failure();refused.reason=error?.reason||'cache-begin';throw refused;}
    })();return commitPromise;
   }
   return Object.freeze({sink,abort,commit});
@@ -115,7 +115,7 @@ function createCache({root,policy=production,runtime,currentVersion,now=Date.now
    if(c.identity!==s.identity)throw failure();await assess(c);const held=await store.open(filename(c));
    try{if(!same(held.stat,s.payloadStat))throw failure();await checkFile(held,c,signal);}finally{await held.h.close();}
    return receipt(c,s.payloadStat);
-  }catch{throw failure();}finally{await unlock?.();}
+  }catch(error){const refused=failure();refused.reason=error?.reason||'verify';throw refused;}finally{await unlock?.();}
  }
  async function acquire(r,{signal}={}){
   const record=receipts.get(r);if(!record||record.owner!==owner)throw failure();data(record.c);active(signal);
@@ -137,7 +137,7 @@ function createCache({root,policy=production,runtime,currentVersion,now=Date.now
     },
    });
    leases.set(lease,{owner,c:record.c,store,live});return lease;
-  }catch{await held?.h.close().catch(()=>{});await unlock?.().catch(()=>{});throw failure();}
+  }catch(error){await held?.h.close().catch(()=>{});await unlock?.().catch(()=>{});const refused=failure();refused.reason=error?.reason||'verify';throw refused;}
  }
  return Object.freeze({root,begin,restore,acquire});
 }

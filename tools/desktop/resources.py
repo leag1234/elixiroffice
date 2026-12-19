@@ -2,6 +2,7 @@
 """Assemble manifest-verified production assets; never read documents or secrets."""
 import argparse, hashlib, json, shutil, subprocess
 from prune import prune
+from help_archive import pack_help
 from pathlib import Path
 
 parser=argparse.ArgumentParser()
@@ -68,7 +69,8 @@ for name in ['sdkjs','web-apps','core','document-server-integration']:
 from shell_assets import assemble
 assemble(args.upstream,Path(__file__).resolve().parents[2],out)
 pruning=prune(out)
-manifest={'pruning':pruning,'fontSet':args.font_set,'source':identities,'conversion':pin,'pdf':pdf,'files':{}}
+packed=pack_help(out)
+manifest={'pruning':pruning,'packed':packed,'fontSet':args.font_set,'source':identities,'conversion':pin,'pdf':pdf,'files':{}}
 for file in sorted(out.rglob('*')):
     if file.is_file():manifest['files'][str(file.relative_to(out))]={'bytes':file.stat().st_size,'sha256':hashlib.sha256(file.read_bytes()).hexdigest()}
 (out/'desktop-manifest.json').write_text(json.dumps(manifest,sort_keys=True,indent=2)+'\n')

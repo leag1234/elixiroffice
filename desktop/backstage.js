@@ -189,6 +189,11 @@ window.EODesktopBackstage=async function(win,main,info,action){
    return localDownloadAs.call(main.api,requested,options);
   return options?.fileType===win.Asc.c_oAscFileType.PDF?action(options.isPdfPrint?'print-now':'pdf-now',options):action(options?.asc_getIsSaveAs?.()?'save-as':'save');
  };
+ // F12, Ctrl+Shift+S and Cmd+Shift+S ask the File menu for its Save As page: here they open the Save As window at once, like Office.
+ for(const name of ['show','selectMenu']){
+  const open=fm[name];if(typeof open!=='function')continue;
+  fm[name]=function(panel){if(panel!=='saveas')return open.apply(this,arguments);this.hide();return action('save-as');};
+ }
  const link=win.document.createElement('link');link.rel='stylesheet';link.href='/example/local-assets/desktop-home/backstage-home.css';win.document.head.append(link);
  const style=win.document.createElement('style');
  style.textContent='.eo-info-action{width:auto!important;min-width:120px;min-height:36px;padding:6px 16px;justify-self:start;white-space:normal;text-align:start} .eo-desktop-page .file-link{display:flex;align-items:center;gap:12px;border:0;background:none;text-align:start;width:100%;cursor:pointer}.eo-desktop-page .file-link .ic{width:28px;height:28px;flex:none}.eo-desktop-page .file-name{display:block;font-weight:600} body.elx-chrome .elx-docname .elx-docstate{display:none!important} body.elx-chrome #id-box-doc-name.elx-docname-box{padding-right:4px!important} @media(min-width:900px){body.elx-chrome .elx-search{left:60%!important} body.elx-chrome.rtl .elx-search,.rtl body.elx-chrome .elx-search{left:40%!important} body.elx-chrome #id-box-doc-name.elx-docname-box{flex:1 1 auto!important;min-width:160px!important}}';

@@ -183,3 +183,16 @@ test("releaseSync removes both lock files synchronously and leaves a foreign loc
  locks.releaseSync(foreign);
  assert.equal(await fs.readFile(path.join(dir,'.~lock.a.xlsx#'),'utf8'),'changed by someone');
 });
+
+test('lock files are hidden on macOS and Windows, untouched elsewhere', async () => {
+  const calls = [];
+  const run = (cmd, args, opts, done) => { calls.push([cmd, args]); done(); };
+  const locks = require('../../desktop/file-locks.cjs');
+  await locks.hide('/tmp/a/~$file.pptx', 'darwin', run);
+  await locks.hide('C:\\a\\~$file.pptx', 'win32', run);
+  await locks.hide('/tmp/a/.~lock.file.pptx#', 'linux', run);
+  assert.deepStrictEqual(calls[0], ['/usr/bin/chflags', ['hidden', '/tmp/a/~$file.pptx']]);
+  assert.match(calls[1][0], /attrib\.exe$/);
+  assert.deepStrictEqual(calls[1][1], ['+H', 'C:\\a\\~$file.pptx']);
+  assert.strictEqual(calls.length, 2);
+});

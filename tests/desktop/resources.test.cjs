@@ -29,6 +29,23 @@ test('native file transport serves only manifest assets and retains bytes and HE
  }finally{await fs.rm(dir,{recursive:true,force:true})}
 });
 
+test('Help files are served from the archive, other files from the folder',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'eo-desktop-help-'));
+ try{
+  const {createHandler,hasAsset}=require('../../desktop/resources.cjs'),page='web-apps/apps/documenteditor/main/resources/help/fr/index.htm';
+  const manifest={files:{'web-apps/apps/documenteditor/main/app.js':{bytes:2},'help.asar':{bytes:9}},packed:{archive:'help.asar',files:{[page]:4}}};
+  await fs.writeFile(path.join(dir,'desktop-manifest.json'),JSON.stringify(manifest));
+  const calls=[],handler=await createHandler(dir,dir,async url=>{calls.push(url);return new Response('Aide')});
+  const result=await handler(new Request(ORIGIN+'/example/local-assets/'+page));
+  assert.equal(result.status,200);assert.equal(result.headers.get('content-type'),'text/html');assert.equal(result.headers.get('content-length'),'4');
+  assert(calls[0].endsWith('/help.asar/'+page),calls[0]);
+  await handler(new Request(ORIGIN+'/example/local-assets/web-apps/apps/documenteditor/main/app.js'));assert(!calls[1].includes('help.asar'));
+  assert.equal((await handler(new Request(ORIGIN+'/example/local-assets/'+page.replace('index','missing')))).status,404);
+  assert.equal((await handler(new Request(ORIGIN+'/example/local-assets/help.asar'))).status,404);
+  assert.equal(hasAsset(manifest,page),true);assert.equal(hasAsset(manifest,page.replace('/fr/','/ja/')),false);
+ }finally{await fs.rm(dir,{recursive:true,force:true})}
+});
+
 test('picked media transport serves only tokenized files and rejects arbitrary paths',async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'eo-desktop-media-'));
  try{

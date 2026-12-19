@@ -41,7 +41,7 @@ function reader(platform,stage,code,{transient=false,replaced=false}={}){
  const counts={lstat:0,open:0,read:0,close:0,delays:[],flags:[]};let failed=false;
  const stat=(bigint,ino=1)=>({ino:bigint?BigInt(ino):ino,dev:bigint?1n:1,size:8,mode:0o600,isFile:()=>true,isSymbolicLink:()=>false});
  function inject(at){if(stage===at&&(!transient||!failed)){failed=true;throw fault(code)}}
- const promises={lstat:async()=>{counts.lstat++;inject('lstat');return stat(true,replaced&&failed?2:1)},open:async(_target,flags)=>{counts.open++;counts.flags.push(flags);inject('open');return {stat:async options=>stat(!!options?.bigint,replaced&&failed?2:1),readFile:async()=>{counts.read++;inject('read');return Buffer.from('PKpublic')},close:async()=>{counts.close++}}}};
+ const promises={realpath:async target=>target,lstat:async()=>{counts.lstat++;inject('lstat');return stat(true,replaced&&failed?2:1)},open:async(_target,flags)=>{counts.open++;counts.flags.push(flags);inject('open');return {stat:async options=>stat(!!options?.bigint,replaced&&failed?2:1),readFile:async()=>{counts.read++;inject('read');return Buffer.from('PKpublic')},close:async()=>{counts.close++}}}};
  const scope={exports:{}},real=createRequire(path.join(product,'desktop/files.cjs'));
  vm.runInNewContext(fs.readFileSync(path.join(product,'desktop/files.cjs'),'utf8'),{module:scope,Buffer,TextDecoder,process:{platform},setTimeout:(fn,ms)=>{counts.delays.push(ms);return setImmediate(fn)},require:name=>name==='node:fs/promises'?promises:real(name)});
  return {read:scope.exports.read,counts};

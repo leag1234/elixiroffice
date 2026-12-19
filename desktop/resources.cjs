@@ -47,9 +47,11 @@ async function response(request,assets,shell,transport,mediaFiles){
   }catch(error){return new Response('Missing',{status:error.code==='ENOENT'?404:500})}
  }
  const item=resolve(url,assets,shell);if(item.status)return new Response('Missing',{status:item.status});
- const {root,relative,filename}=item;
+ const {root,relative}=item;let {filename}=item;
  try{
-  const record=transport&&root===assets?transport.files[relative]:null;
+  const packed=transport&&root===assets&&Object.hasOwn(transport.packed.files,relative);
+  if(packed)filename=path.join(assets,transport.packed.archive,relative);
+  const record=packed?{bytes:transport.packed.files[relative]}:transport&&root===assets?transport.files[relative]:null;
   if(transport&&root===assets&&!record)return new Response('Missing',{status:404});
   let body=null,length=record?.bytes,range=null;
   const requested=request.method==='GET'?request.headers?.get('range'):null;
@@ -95,9 +97,12 @@ function createFileFetch({net,session,capture=false,identity}){
   return isolated.fetch(url);
  };
 }
+function hasAsset(manifest,relative){return Object.hasOwn(manifest.files??{},relative)||Object.hasOwn(manifest.packed?.files??{},relative);}
 async function createHandler(assets,shell,fetch,mediaFiles){
  const manifest=JSON.parse(await fs.readFile(path.join(assets,'desktop-manifest.json'),'utf8'));
- const transport={files:manifest.files,html:new Map(),fetch};
+ // Help is in one asar archive (tools/desktop/help_archive.py); Electron reads it like a folder.
+ const packed=manifest.packed?.archive==='help.asar'?manifest.packed:{archive:'',files:{}};
+ const transport={files:manifest.files,packed,html:new Map(),fetch};
  return request=>response(request,assets,shell,transport,mediaFiles);
 }
-module.exports={SCHEME,ORIGIN,response,policy,createHandler,createFileFetch,byteRange};
+module.exports={SCHEME,ORIGIN,response,policy,createHandler,createFileFetch,byteRange,hasAsset};

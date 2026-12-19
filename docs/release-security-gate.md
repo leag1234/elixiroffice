@@ -11,7 +11,8 @@ Run S1 immediately before the final build, on the exact release commit and shipp
 - Trivy scan of the newest plain and Murena server images.
 - Trivy scan of the Murena release image: scan the image Murena CI published for that tag, or the same archive built locally.
 - Check Electron 44.x / Chromium and Node security releases.
-- Check upstream ONLYOFFICE and Euro-Office security commits since the last release.
+- List every upstream ONLYOFFICE and Euro-Office security commit since the last release, each with a verdict (present, not affected, missing) and its proof. An empty or incomplete list fails S1 (see `docs/security-process.md`).
+- Check the upstream merge gap of server, core, sdkjs and web-apps, and the review dates in `security/pins.md`.
 - Review vendored C/C++ libraries in core third-party code.
 - Check Ubuntu USNs for the server base image.
 

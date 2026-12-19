@@ -31,6 +31,11 @@ def save_as_strings(translated, extra):
         raise ValueError('Missing Save As locale field')
     return result
 
+# Labels whose editor translation is wrong here ("Disabled" was translated like a disability, Undo like Redo).
+LABEL_FIXES={'bg':{'off':'Изключено'},'ur':{'off':'بند'},'uk':{'off':'Вимкнено','undo':'Скасувати'},'ms':{'undo':'Buat asal'},
+    'lv':{'redo':'Atcelt atsaukšanu'},'pt-pt':{'save':'Guardar'},'de':{'undo':'Rückgängig'},'sl':{'saveAs':'Shrani kot'}}
+
+
 def assemble(upstream, product, out):
     home=upstream/'document-server-integration/web/documentserver-example/nodejs/public/elixir'
     destination=out/'desktop-home';destination.mkdir()
@@ -91,7 +96,9 @@ def assemble(upstream, product, out):
         translated={kind:json.loads((folder/(language+'.json')).read_text()) for kind,folder in editors.items()}
         strings=dict(extra[language])
         for key,candidates in choices.items():
-            value=next((translated[kind][name] for kind,name in candidates if translated[kind].get(name)),None)
+            # A catalog can keep one of the candidates in English: prefer a translated one (German "Save").
+            found=[(translated[kind][name],english[kind][name]) for kind,name in candidates if translated[kind].get(name)]
+            value=next((text for text,source in found if text!=source),found[0][0] if found else None)
             if not value:
                 if key in strings:continue
                 if key=='saveCopy' and strings.get('saveAs'):strings[key]=strings['saveAs'];continue
@@ -110,6 +117,7 @@ def assemble(upstream, product, out):
             web=json.loads(web_file.read_text())
             for key,name in {'home':'nav.home','new':'nav.new','open':'nav.open','blankDoc':'tile.blank.word','blankBook':'tile.blank.cell','blankSlide':'tile.blank.slide','recent':'recent.title','name':'col.name','modified':'col.modified'}.items():
                 if web.get(name):strings[key]=web[name]
+        strings.update(LABEL_FIXES.get(language,{}))
         strings['fonts']=strings['fontUse']
         if language=='en':strings['fontUse']='Use my fonts'
         if language=='fr':strings['fontUse']='Utiliser mes polices'

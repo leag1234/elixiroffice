@@ -476,7 +476,8 @@ function exportCopy(){
 async function chooseExport(copy=false){
  if(!controller||operationBusy||choosingSaveAs)return false;
  const selectedFile=file,selectedController=controller;
- choosingSaveAs=true;window.EOLocalFailure=null;
+ let keepDestination=false;
+ choosingSaveAs=true;window.EOLocalFailure=null;pdfDestination=null;
  try{
   const options=await eoDesktop.saveAsInfo(file.token);
   // An exported copy never rebinds the open document, so the document's own format is not offered for it.
@@ -491,12 +492,18 @@ async function chooseExport(copy=false){
   if(format==='pdf'&&file.format!=='pdf'&&frame?.Common?.NotificationCenter&&main?.appOptions?.canPrint){setTimeout(()=>openPrint(false),0);return false;}
   const selected=await eoDesktop.saveAsChoose(file.token,format,file.format==='pdf'&&!controller.canSave(),copy);
   if(!selected||file!==selectedFile||controller!==selectedController)return false;
+  // The system dialog of Windows and macOS chooses the name and the format together. A spreadsheet still goes through
+  // the print panel (active sheet, chosen sheets or entire workbook, scale), which then writes to the chosen file (#190).
+  if(selected.format==='pdf'&&['xlsx','ods'].includes(file.format)&&frame?.Common?.NotificationCenter&&main?.appOptions?.canPrint){
+   keepDestination=true;pdfDestination={ticket:selected.ticket,token:file.token,at:Date.now()};
+   setTimeout(()=>openPrint(false,true),0);return false;
+  }
   saveAsTicket=selected.ticket;
   return await exportAs(selected.format);
  }catch(error){fail(error,true);return false}
  finally{
   saveAsTicket=null;choosingSaveAs=false;
-  await eoDesktop.saveAsCancel(selectedFile.token).catch(()=>{});
+  if(!keepDestination)await eoDesktop.saveAsCancel(selectedFile.token).catch(()=>{});
   if(pendingRequested)setTimeout(drainPending,0);
   if(fontRefreshRequested)setTimeout(refreshFonts,0);
  }
@@ -514,8 +521,9 @@ async function exportAs(format){
 }
 // Office-style print preview panel of the editor (page range, sheets, scaling, margins...) for Office documents.
 // Its Print and Save as PDF buttons come back through api.asc_Print / api.downloadAs as the "print-now" / "pdf-now" actions.
-function openPrint(print=false){
+function openPrint(print=false,keepDestination=false){
   if(!controller||operationBusy)return;
+  if(!keepDestination)dropPdfDestination();
   if(file.format==='pdf'||!frame?.Common?.NotificationCenter||!main?.appOptions?.canPrint)return pdf(print);
   // one panel, two entry points: the panel reads this once when it is shown (Print vs Export as PDF title and primary button)
   frame.Common.Utils?.InternalSettings?.set('eo-print-mode',print?'print':'pdf');
@@ -531,9 +539,25 @@ function selectedPrinterName(printOptions){
 function isPdfPrinterSelected(printOptions){
   return selectedPrinterName(printOptions)===frame?.EOPdfPrinterName&&!!frame?.EOPdfPrinterName;
 }
+// The file chosen in the system dialog before the print panel opened. It serves one export from that panel; the main
+// process forgets a destination after 10 minutes, so an old one is dropped and the dialog asks again.
+const PDF_DESTINATION_MS=9*60*1000;
+var pdfDestination=null;
+function dropPdfDestination(){
+  const destination=pdfDestination;pdfDestination=null;
+  if(destination)eoDesktop.saveAsCancel(destination.token).catch(()=>{});
+}
+function takePdfDestination(){
+  const destination=pdfDestination;
+  if(!destination)return undefined;
+  if(destination.token!==file.token||Date.now()-destination.at>PDF_DESTINATION_MS){dropPdfDestination();return undefined;}
+  pdfDestination=null;return destination.ticket;
+}
 async function pdf(print=false,ticket,printOptions){
   const pdfPrinter=isPdfPrinterSelected(printOptions);
-  if(!controller||operationBusy)return;window.EOLocalFailure=null;buttons(true);abort=new AbortController();
+  if(!controller||operationBusy)return;
+  if(print)dropPdfDestination();else ticket=ticket||takePdfDestination();
+  window.EOLocalFailure=null;buttons(true);abort=new AbortController();
   let operation,openAfter=null;
   try {
     operation=controller.beginOperation(print?'print':'pdf-export');
@@ -694,7 +718,7 @@ async function showOptions(){
  automatic.type='checkbox';automatic.id='release-install-automatically';automatic.checked=releaseOptions.automatic===true;
  automaticNote.id='release-install-privacy';automatic.setAttribute('aria-describedby',automaticNote.id);
  automaticLabel.append(automatic,document.createTextNode(t('releaseAutomatic')));
- const refreshAutomatic=()=>{automatic.disabled=!releaseOptions.installationAvailable||!releaseEnabled.checked;automaticNote.textContent=t(releaseOptions.installationAvailable?'releaseAutomaticDescription':'releaseInstallUnavailable');};
+ const refreshAutomatic=()=>{automatic.disabled=!releaseOptions.installationAvailable||!releaseEnabled.checked;automaticNote.textContent=t(releaseOptions.installationAvailable?'releaseAutomaticDescription':releaseOptions.installationReason==='appimage-parent-not-owned'?'releaseInstallUnavailableFolder':'releaseInstallUnavailable').replaceAll('{path}',releaseOptions.installationPath||'');};
  releaseEnabled.addEventListener('change',refreshAutomatic);refreshAutomatic();releaseGroup.append(automaticLabel,automaticNote);
  const languageHeading=document.createElement('h3'),languageLabel=document.createElement('label'),displayLanguage=document.createElement('select'),restartNotice=document.createElement('p');
  languageHeading.textContent=t('displayLanguageHeading');languageLabel.textContent=t('displayLanguage');
@@ -782,7 +806,7 @@ document.addEventListener('dragleave',()=>document.body.classList.remove('drag')
  eoDesktop.onQuickAccess(value=>{showQuickAccess=value===true;applyQuickAccess(false).catch(fail)});
  compactMode=(await eoDesktop.chromeMode()).compact===true;eoDesktop.onChromeMode(value=>{compactMode=value?.compact===true;compactChrome?.configure(compactMode)});
  info=await eoDesktop.locale();$('message').querySelector('.eo-message-close').setAttribute('aria-label',t('opClose'));window.EODesktopStrings=Object.freeze(info.strings);document.documentElement.lang=info.language;document.documentElement.dir=['ar','he','ur'].includes(info.language)?'rtl':'ltr';
- releaseBanner=EOReleaseBanner.create({document,bridge:eoDesktop,t});
+ releaseBanner=EOReleaseBanner.create({document,bridge:eoDesktop,t,path:(await eoDesktop.releaseOptions()).installationPath});
  window.addEventListener('pagehide',()=>releaseBanner?.dispose(),{once:true});
  eoDesktop.onWarmEditor(warmEditor);void eoDesktop.warmEditor();
  if(!info.warm){await refreshHome();pendingRequested=true;await drainPending();}

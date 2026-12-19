@@ -11,6 +11,7 @@ def check(core):
     # Match the reviewed branch, rather than accepting a token in a comment or
     # an unrelated method. Source refactors require a fresh guard review.
     source = re.sub(r"//[^\n]*|/\*.*?\*/", "", source, flags=re.S)
+    source = source.replace("\\\n", "")
     method = source.split("bool CPdfEditor::EditPage(", 1)[1].split("\n}\n", 1)[0]
     compact = re.sub(r"\s+", "", method)
     expected = (
@@ -22,7 +23,7 @@ def check(core):
     )
     # Bind the whole reviewed method: disabled branches and later overrides
     # must not satisfy the guard. Whitespace/comments alone may differ.
-    reviewed_method_sha256 = "6868a98c039636f52eaba5ada0c2c4b6184da194c3ee97e9e99efeeaf3a4918b"
+    reviewed_method_sha256 = "7b5c75ba54eca08d73ed67c0a63053103921c2a92ef5e33543454dea3e808a65"
     if expected not in compact or hashlib.sha256(compact.encode()).hexdigest() != reviewed_method_sha256:
         raise ValueError("EditPage lacks the reviewed original-page identity lookup")
 

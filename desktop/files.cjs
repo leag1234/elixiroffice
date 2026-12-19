@@ -12,6 +12,12 @@ const {validatePath,saveFailure}=require('./file-policy.cjs');
 const deferredBackups=new Map();
 let diagnostic=()=>{};
 const modeUnsupported=error=>process.platform!=='win32'&&['EPERM','ENOTSUP','EOPNOTSUPP','ENOSYS'].includes(error?.code);
+const backupSuffix=()=>'.eo-'+crypto.randomBytes(4).toString('hex')+'.bak';
+const temporaryName=(parent,target)=>{
+  const suffix='.eo-'+crypto.randomBytes(4).toString('hex')+'.tmp';
+  const name='.'+path.basename(target)+suffix;
+  return path.join(parent,name.length>255?'~'+suffix:name);
+};
 function report(step,error,retries=0,outcome='failure'){
   try{diagnostic({step,code:error?.code,retries,outcome});}catch{}
 }
@@ -19,7 +25,7 @@ async function cleanupBackups(run=(_step,work)=>work(),fresh){
   for(const [filename,selected] of deferredBackups){
     if(fresh&&filename!==fresh)continue;
     try{
-      if(!selected.target||path.dirname(filename)!==path.dirname(selected.target)||!filename.startsWith(selected.target+'.eo-')||!/^.+\.eo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.bak$/.test(filename)){deferredBackups.delete(filename);continue;}
+      if(!selected.target||path.dirname(filename)!==path.dirname(selected.target)||!filename.startsWith(selected.target+'.eo-')||!/\.eo-[0-9a-f]{8}\.bak$/.test(filename)){deferredBackups.delete(filename);continue;}
       let actual;
       if(filename===fresh){
         // This copy was hashed before replacement; unchanged metadata binds that
@@ -37,6 +43,32 @@ async function cleanupBackups(run=(_step,work)=>work(),fresh){
 const formats = Object.keys(require('./formats.cjs').codes);
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const extension = filename => path.extname(filename).slice(1).toLowerCase();
+const codePages = {
+  ja:'shift_jis',ko:'euc-kr',tr:'windows-1254',he:'windows-1255',iw:'windows-1255',
+  ar:'windows-1256',fa:'windows-1256',ur:'windows-1256',el:'windows-1253',vi:'windows-1258',
+  cs:'windows-1250',pl:'windows-1250',hu:'windows-1250',sk:'windows-1250',sl:'windows-1250',
+  hr:'windows-1250',ro:'windows-1250',bs:'windows-1250',sq:'windows-1250',
+  ru:'windows-1251',uk:'windows-1251',bg:'windows-1251',sr:'windows-1251',mk:'windows-1251',be:'windows-1251',
+  lt:'windows-1257',lv:'windows-1257',et:'windows-1257'
+};
+function systemCodePage(localeName) {
+  const locale = (localeName||process.env.LC_ALL||process.env.LC_CTYPE||process.env.LANG||
+    Intl.DateTimeFormat().resolvedOptions().locale).toLowerCase();
+  const parts = locale.split(/[-_.@]/);
+  if (parts[0]==='zh') return ['tw','hk','mo'].includes(parts[1])?'big5':'gbk';
+  return codePages[parts[0]]||'windows-1252';
+}
+function decodeText(bytes, target) {
+  const ext = extension(target);
+  if (ext==='md'||ext==='markdown') {
+    try { return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes); }
+    catch { throw Error('Text documents must use UTF-8'); }
+  }
+  if (bytes.length>=2 && bytes[0]===0xff && bytes[1]===0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+  if (bytes.length>=2 && bytes[0]===0xfe && bytes[1]===0xff) return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+  try { return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes); }
+  catch { return new TextDecoder(systemCodePage()).decode(bytes); }
+}
 async function realDirectory(directory) {
   // A link the user created in the chosen path (NAS or sync folders) is resolved once; the strict check
   // and every later step of the write then use the canonical path, where no component may be a link.
@@ -50,7 +82,17 @@ async function realDirectory(directory) {
   return resolved;
 }
 async function read(filename,options={}) {
-  const target = validatePath(path.resolve(filename));
+  let target = validatePath(path.resolve(filename));
+  // The user chose this name, including when it is a link; resolve it once and
+  // then apply the same regular-file checks to the document it points to.
+  try { target = validatePath(await fs.realpath(target)); }
+  catch(error) {
+    if(error.code==='ENOENT') {
+      if (!formats.includes(extension(target))) throw Error('Unsupported document format');
+      try { await fs.lstat(target); } catch(missing) { throw missing; }
+    }
+    throw error;
+  }
   if (!formats.includes(extension(target))) throw Error('Unsupported document format');
   const maxBytes=options.maxBytes===undefined?512*1024*1024:options.maxBytes;
   if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>512*1024*1024)throw Error('Invalid document read limit');
@@ -79,8 +121,10 @@ async function readSelected(target,selected,maxBytes){
     if (!stat.isFile() || stat.size > maxBytes) throw Error(maxBytes===20*1024*1024?'Choose a recipient file under 20 MiB':'Choose a regular document under 512 MiB');
     const bytes = await handle.readFile();
     if (bytes.length > maxBytes) throw Error(maxBytes===20*1024*1024?'Recipient file grew beyond 20 MiB during read':'Document grew beyond 512 MiB during read');
-    if(['txt','csv','md','markdown'].includes(extension(target))){try{new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{throw Error('Text documents must use UTF-8');}}
-    return {target, bytes, hash: hash(bytes), mode: stat.mode, inode: stat.ino, device: stat.dev, embeddedObjects:['odt','ods','odp'].includes(extension(target))?packageGuard.embeddedObjects(bytes):0};
+    // Text that is not UTF-8 (system code page, UTF-16 with a BOM) is handed on as UTF-8; UTF-8 bytes stay as read.
+    let out=bytes;
+    if(['txt','csv','md','markdown'].includes(extension(target))){const utf8=Buffer.from(decodeText(bytes,target),'utf8');if(!utf8.equals(bytes))out=utf8;}
+    return {target, bytes:out, hash: hash(bytes), mode: stat.mode, inode: stat.ino, device: stat.dev, embeddedObjects:['odt','ods','odp'].includes(extension(target))?packageGuard.embeddedObjects(bytes):0};
   } finally { await handle.close(); }
 }
 // access 'private': app-owned files (recovery copies, settings) stay readable by the user only (0600);
@@ -113,15 +157,14 @@ async function atomicWrite(target, bytes, expected,options,access) {
     original = await run('target-fingerprint',()=>fingerprint(target));
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
   if (expected && (expected.absent ? !!original : !original || original.hash !== expected.hash || original.inode !== expected.inode || expected.device !== undefined && original.device !== expected.device)) throw Error('The original changed on disk. Use Save As to preserve both versions.');
-  let backup = original ? target + '.eo-' + crypto.randomUUID() + '.bak' : null;
-  if(backup)validatePath(backup);
+  let backup = original ? target + backupSuffix() : null;
   const temporaries=[],staleBackups=[],outputHash=hash(bytes);
   let temporary,handle,backed=false,replaced=false,retained,staged;
   const unchanged=(actual,selected)=>actual.hash===selected.hash&&actual.inode===selected.inode&&actual.device===selected.device;
   try {
     handle = await run('temporary-open',async()=>{
       // A refused exclusive open may leave a quarantined file: use a fresh name.
-      temporary=validatePath(path.join(parent,'.'+path.basename(target)+'.eo-'+crypto.randomUUID()+'.tmp'));
+      temporary=temporaryName(parent,target);
       temporaries.push(temporary);
       // A new document gets the OS default permissions (0o666 minus the user umask), like Microsoft Office; an existing file keeps its own mode.
       return fs.open(temporary,'wx',(original?original.mode&0o777:privateFile?0o600:0o666));
@@ -149,12 +192,11 @@ async function atomicWrite(target, bytes, expected,options,access) {
         try {
           await run('backup-copy-fallback',async()=>{
             // Remove a partial backup only when the name is this save's own random one.
-            if (/^.+\.eo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.bak$/.test(backup))
+            if (/\.eo-[0-9a-f]{8}\.bak$/.test(backup))
               await fs.unlink(backup).catch(unlinkError=>{if(unlinkError.code!=='ENOENT')throw unlinkError;});
             // GVfs mounts can still expose the removed name to an exclusive create
             // (EEXIST), so the fallback copy must use a fresh random name.
-            const fresh=target + '.eo-' + crypto.randomUUID() + '.bak';
-            validatePath(fresh);
+            const fresh=target + backupSuffix();
             staleBackups.push(backup);
             backup=fresh;
             const source=await fs.open(target,'r');
@@ -323,4 +365,4 @@ async function scoped(options,run){
  let failure;
  try{retryWindow.check(entry.context);return await run(entry.context)}catch(error){failure=error;throw error}finally{entry.finish(failure)}
 }
-module.exports = {setDiagnostics:callback=>{diagnostic=typeof callback==='function'?callback:()=>{}},cleanupBackups,resumeWrites:()=>writes.resume(),writeWarnings:()=>writes.warnings(),acknowledgeWriteWarning:key=>writes.acknowledge(key),scoped,cancelPending:options=>writes.cancel(options),fingerprint, read, atomic, rename, renameName, hash, formats, extension};
+module.exports = {setDiagnostics:callback=>{diagnostic=typeof callback==='function'?callback:()=>{}},cleanupBackups,resumeWrites:()=>writes.resume(),writeWarnings:()=>writes.warnings(),acknowledgeWriteWarning:key=>writes.acknowledge(key),scoped,cancelPending:options=>writes.cancel(options),fingerprint, read, atomic, rename, renameName, hash, formats, extension, systemCodePage, decodeText};

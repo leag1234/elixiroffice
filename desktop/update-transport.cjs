@@ -90,7 +90,7 @@ function createTransport({policy=production,runtime,request=https.request,lookup
    await transfer(initialURL(selectedTag,name+'.sig.json'),op,{max:LIMITS.envelope,write:b=>envelope.push(b)});
    await transfer(initialURL(selectedTag,name),op,{max:LIMITS.metadata,write:b=>metadata.push(b)});
    op.live();return createCandidate({policy,runtime:target,selectedTag,envelope:Buffer.concat(envelope),metadata:Buffer.concat(metadata),now:now()});
-  }catch{throw error();}finally{op.dispose();}
+  }catch(e){const refused=error();refused.reason=e?.reason||'candidate';throw refused;}finally{op.dispose();}
  }
  async function download(candidate,sink,{signal,progress}={}){
   // Private owner-policy provenance must be checked before sink or I/O access.
@@ -104,7 +104,7 @@ function createTransport({policy=production,runtime,request=https.request,lookup
    if(result.sha512!==a.sha512)fail();
    readCandidate(candidate,policy,{now:now(),runtime:target});await op.race(Promise.resolve().then(()=>sink.finish()));op.live();
    readCandidate(candidate,policy,{now:now(),runtime:target});return Object.freeze(result);
-  }catch{try{await sink.abort();}catch{}throw error();}finally{op.dispose();}
+  }catch(e){try{await sink.abort();}catch{}const refused=error();refused.reason=e?.reason||'download';throw refused;}finally{op.dispose();}
  }
  function dispose(){closed=true;for(const op of [...operations])op.stop();}
  return Object.freeze({getCandidate,download,dispose});

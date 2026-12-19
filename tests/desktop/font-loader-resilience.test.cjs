@@ -29,7 +29,7 @@ test('actual font Core and SDK polling settle after one lazy font read fails, wh
  vm.createContext(context);
  for(const name of ['CFontFileLoader','CFontInfo','CFont'])vm.runInContext(actualFunction(new RegExp('function\\s+'+name+'\\s*\\(')),context);
  for(const method of ['CheckLoaded','SetStreamIndex','LoadFontFromData'])vm.runInContext('CFontFileLoader.prototype.'+method+'='+actualFunction(new RegExp('CFontFileLoader\\.prototype\\.'+method+'\\s*=\\s*function')),context);
- vm.runInContext('CFontInfo.prototype.CheckFontLoadStyles='+actualFunction(/["']CheckFontLoadStyles["']\s*:\s*function/),context);
+ vm.runInContext('CFontInfo.prototype.CheckFontLoadStyles='+actualFunction(/CFontInfo\.prototype\s*=\s*\{\s*["']?CheckFontLoadStyles["']?\s*:\s*function/),context);
  Object.assign(context.AscFonts,{CFontFileLoader:context.CFontFileLoader,CFontInfo:context.CFontInfo,CFont:context.CFont});
  vm.runInContext(fs.readFileSync(path.join(upstream,'sdkjs/common/GlobalLoaders.js'),'utf8'),context);
  context.define=(_dependencies,factory)=>factory();

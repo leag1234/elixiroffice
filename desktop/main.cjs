@@ -26,7 +26,7 @@ app.commandLine.appendSwitch('disable-component-update');
 if(process.platform==='linux'&&require('./speech.cjs').daemonAvailable()){app.commandLine.appendSwitch('enable-speech-dispatcher');if(app.isPackaged)void require('./speech.cjs').ensureDaemon();}
 protocol.registerSchemesAsPrivileged([{scheme:resources.SCHEME,privileges:{standard:true,secure:true,supportFetchAPI:true,codeCache:true,corsEnabled:true}}]);
 const assets = app.isPackaged ? path.join(process.resourcesPath,'assets') : path.join(__dirname,'assets');
-let conversionRuntime;
+let conversionRuntime,assetManifest;
 let win, settings={recents:[],fontConsent:false},tabHost,appClosing=false,documentHandlersReady=false,updateController,systemExiting=false,updateExitSafe=true,residentTray=null,warmEditorManager=null;
 const {DocumentRegistry,MAX_DOCUMENTS}=require('./document-registry.cjs');
 const registry=new DocumentRegistry({documentURL:resources.ORIGIN+'/index.html',shellURL:resources.ORIGIN+'/tabs.html',report:()=>safety.log('tab-notification-failure')});
@@ -952,9 +952,10 @@ async function start() {
   // Capture the packaged startup destination before discovery, but never probe
   // files/registry or load the library while production qualification is closed.
   const eligible=!captureOptions&&policy.capability(eligibility.target).enabled?perfTrace.span('startup','updater-eligibility-check',()=>eligibility.check()):Promise.resolve(false);
+  eligible.then(value=>{if(value!==true)safety.log('update-refused-'+(eligibility.reason||'unknown'));},()=>{});
   require('./update-lock.cjs').registerProfileAuthority(app.getPath('userData'),()=>app.hasSingleInstanceLock?.()===true);
   updateController=require('./update-controller.cjs').createController({
-   version:app.getVersion(),runtime:eligibility.target,policy,eligible:()=>eligible,
+   version:app.getVersion(),runtime:eligibility.target,policy,eligible:async()=>{const value=await eligible;if(value!==true)throw Object.assign(Error('Update package refused'),{reason:eligibility.reason||'unknown'});return true;},
    initial:{enabled:releaseNotice.options().enabled,automatic:settings.updateAutomatic===true},
    persist:async value=>{
     await releaseNotice.configure(value.enabled);
@@ -967,7 +968,7 @@ async function start() {
   if(!captureOptions)void updateController.offer(releaseNotice.notice()).catch(()=>safety.log('update-state-failure'));
   if(!captureOptions){await persist();}
   const manifestBytes=await fs.readFile(path.join(assets,'desktop-manifest.json'));
-  const manifest=JSON.parse(manifestBytes);
+  const manifest=JSON.parse(manifestBytes);assetManifest=manifest;
   if(!/^[a-zA-Z0-9-]+$/.test(manifest.conversion.artifact_version))throw Error('Invalid bundled conversion runtime');
   conversionRuntime=resources.ORIGIN+'/example/local-assets/sdkjs/common/wasm-convert/runtime/'+manifest.conversion.artifact_version+'/';
   const assetIdentity=crypto.createHash('sha256').update(manifestBytes).digest('hex').slice(0,16);
@@ -1469,9 +1470,8 @@ async function start() {
   const action=name=>()=>dispatchDocumentAction(registry.context(),name);
   const help=async()=>{
     const editor=['xlsx','ods'].includes(documentState().current?.format)?'spreadsheeteditor':['pptx','odp'].includes(documentState().current?.format)?'presentationeditor':'documenteditor';
-    const base=path.join(assets,'web-apps/apps',editor,'main/resources/help');
     let language=languageInfo.language;
-    try{await fs.access(path.join(base,language,'index.htm'))}catch{language='en'}
+    if(!resources.hasAsset(assetManifest,'web-apps/apps/'+editor+'/main/resources/help/'+language+'/index.htm'))language='en';
     const prefix=resources.ORIGIN+'/example/local-assets/web-apps/apps/'+editor+'/main/resources/help/'+language+'/';
     const helpWindow=new BrowserWindow({parent:documentWindow(),width:1000,height:800,title:'ElixirOffice '+t('help'),webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false}});
     if(process.platform!=="darwin")helpWindow.setMenuBarVisibility(false);

@@ -17,13 +17,17 @@ def capabilities_for(kind, patches):
             if k == kind and patches.get(patch) == digest}
 
 
-def generate(output, core, tools, flags):
+def generate(output, core, tools, flags, product_commit=None):
     artifacts = {}
     for name in ("x2t.js", "x2t.wasm", "x2t.js.br", "x2t.js.gz", "x2t.wasm.br", "x2t.wasm.gz"):
         data = (output / name).read_bytes()
         artifacts[name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
-    revision = lambda directory: subprocess.check_output(
-        ["git", "-C", str(directory), "rev-parse", "HEAD"], text=True).strip()
+    def revision(directory):
+        try:
+            return subprocess.check_output(
+                ["git", "-C", str(directory), "rev-parse", "HEAD"], text=True).strip()
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            return None
     patches = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                for p in sorted((tools / "patches").glob("*.patch"))}
     sources = {str(p.relative_to(tools)): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -32,7 +36,7 @@ def generate(output, core, tools, flags):
                                    or p.name == "Dockerfile")}
     tools_hash = hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()
     manifest = {"schema": 1, "tools_sha256": tools_hash, "sources": sources, "core_commit": revision(core),
-                "product_commit": revision(tools), "build_flags": flags,
+                "product_commit": product_commit or revision(tools), "build_flags": flags,
                 "patches": patches, "artifacts": artifacts}
     capabilities = capabilities_for(flags.get("module_kind"), patches)
     if capabilities:
@@ -53,6 +57,7 @@ if __name__ == "__main__":
     parser.add_argument("--post-opt", required=True)
     parser.add_argument("--variant", required=True)
     parser.add_argument("--image-id", required=True)
+    parser.add_argument("--product-commit", default=None)
     parser.add_argument("--kind", choices=("full", "pdf"), default="full")
     args = parser.parse_args()
     generate(args.output, args.core, args.tools, {
@@ -60,4 +65,5 @@ if __name__ == "__main__":
         "post_opt": args.post_opt, "variant": args.variant,
         "module_kind": args.kind, "pdf_original_append": args.kind == "pdf", "emsdk": "5.0.4", "image_id": args.image_id,
         "build_type": "Release", "boost_opt": "-Os", "initial_memory": 67108864,
-        "maximum_memory": 4294967296, "stack_size": 8388608})
+        "maximum_memory": 4294967296, "stack_size": 8388608},
+        product_commit=args.product_commit)

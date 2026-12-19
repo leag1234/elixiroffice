@@ -59,7 +59,7 @@ const hash=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).diges
    for(const name of fs.readdirSync(path.join(root,'desktop')).filter(name=>(/\.(cjs|js|html|css)$/.test(name)||name==='icon.png')&&name!==buildOnlyHook))
     assert(fs.readFileSync(path.join(root,'desktop',name)).equals(asar.extractFile(archive,name)),name+' packaged source mismatch');
    const assets=path.join(contents,'Resources','assets'),manifest=JSON.parse(fs.readFileSync(path.join(assets,'desktop-manifest.json')));
-   assert.equal(manifest.fontSet,'standard');assert.equal(manifest.pruning.staticHelpAnimations,44);
+   assert.equal(manifest.fontSet,'standard');assert.equal(manifest.pruning.staticHelpAnimations,0); // upstream Help ships its animations as videos since December 2026: no large GIF left to freeze
    assert(!Object.keys(manifest.files).some(name=>/visio|monaco|_ie\.js$/.test(name)));
    for(const [name,dest] of [['LICENSE','LICENSE.electron'],['LICENSES.chromium.html','LICENSES.chromium.html']])assert.equal(hash(path.join(contents,'Resources',dest)),hash(path.join(root,'desktop/mac-licenses',name)));
    console.log('PASS arm64 plist/nineteen associations/icon/ad-hoc-no-publisher/source/resources',bundle);

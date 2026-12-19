@@ -19,13 +19,45 @@ test('atomic save preserves modes, rejects concurrent changes, and leaves origin
   assert.deepEqual(await fs.readdir(dir),['public.docx']);
  }finally{await fs.rm(dir,{recursive:true,force:true})}
 });
-test('symbolic link targets cannot grant file access or overwrite another file',async()=>{
+test('symbolic links open their regular document targets but cannot overwrite through a link name',async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'eo-desktop-links-'));
  try{
   const original=path.join(dir,'original.docx'),link=path.join(dir,'link.docx');await fs.writeFile(original,'PK original');await fs.symlink(original,link);
-  await assert.rejects(files.read(link));
+  const opened=await files.read(link);
+  assert.equal(opened.target,await fs.realpath(original));
+  assert.equal(opened.hash,files.hash(Buffer.from('PK original')));
   await assert.rejects(files.atomic(link,Buffer.from('PK edited')),/regular file/);
   assert.equal((await fs.readFile(original)).toString(),'PK original');
+ }finally{await fs.rm(dir,{recursive:true,force:true})}
+});
+
+test('a link is opened by its resolved extension and nested links resolve',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'eo-desktop-link-formats-'));
+ try{
+  const text=path.join(dir,'notes.txt'),xlsxToText=path.join(dir,'document.xlsx');
+  await fs.writeFile(text,'plain text');await fs.symlink(text,xlsxToText);
+  const opened=await files.read(xlsxToText);
+  assert.equal(opened.target,await fs.realpath(text));
+  assert.equal(opened.hash,files.hash(Buffer.from('plain text')));
+
+  const document=path.join(dir,'document.docx'),first=path.join(dir,'first.xlsx'),second=path.join(dir,'second.xlsx');
+  await fs.writeFile(document,'PK document');await fs.symlink(document,first);await fs.symlink(first,second);
+  const nested=await files.read(second);
+  assert.equal(nested.target,await fs.realpath(document));
+  assert.equal(nested.hash,files.hash(Buffer.from('PK document')));
+ }finally{await fs.rm(dir,{recursive:true,force:true})}
+});
+
+test('broken links and links to directories are refused',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'eo-desktop-bad-links-'));
+ try{
+  const missing=path.join(dir,'missing.docx'),broken=path.join(dir,'broken.docx');
+  await fs.symlink(missing,broken);
+  await assert.rejects(files.read(broken),error=>error.code==='ENOENT');
+
+  const folder=path.join(dir,'folder.docx'),folderLink=path.join(dir,'folder-link.docx');
+  await fs.mkdir(folder);await fs.symlink(folder,folderLink,process.platform==='win32'?'junction':'dir');
+  await assert.rejects(files.read(folderLink),/regular document/);
  }finally{await fs.rm(dir,{recursive:true,force:true})}
 });
 test('unsupported format and oversized document rejected before exposing bytes',async()=>{
@@ -164,4 +196,33 @@ test('a GVfs-style mount where the removed backup name still collides saves via 
   assert(events.some(event=>event.step==='backup-copy'&&event.code==='ENOTSUP'&&event.outcome==='failure'),JSON.stringify(events));
   assert(events.some(event=>event.step==='backup-copy-fallback'&&event.outcome==='success'),JSON.stringify(events));
  }finally{fs.copyFile=copy;fs.open=open;fs.unlink=unlink;files.setDiagnostics(null);await fs.rm(dir,{recursive:true,force:true})}
+});
+
+test('text and CSV files decode like Excel when opened',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'eo-desktop-text-'));
+ try{
+  const csv=Buffer.from([0x54,0xf4,0x6c,0x65,0x3b,0xc9,0x70,0x61,0x69,0x73,0x73,0x65,0x75,0x72,0x0d,0x0a]);
+  await fs.writeFile(path.join(dir,'cad.csv'),csv);
+  const read=await files.read(path.join(dir,'cad.csv'));
+  assert.deepEqual(read.bytes,Buffer.from('Tôle;Épaisseur\r\n','utf8'));
+  assert.equal(read.hash,files.hash(csv));
+  const utf8=Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from('Tôle','utf8')]);
+  await fs.writeFile(path.join(dir,'bom.csv'),utf8);
+  assert.deepEqual((await files.read(path.join(dir,'bom.csv'))).bytes,utf8);
+  const utf16=Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from('Tôle','utf16le')]);
+  await fs.writeFile(path.join(dir,'unicode.csv'),utf16);
+  assert.deepEqual((await files.read(path.join(dir,'unicode.csv'))).bytes,Buffer.from('Tôle','utf8'));
+  await fs.writeFile(path.join(dir,'note.md'),Buffer.from([0xf4]));
+  await assert.rejects(files.read(path.join(dir,'note.md')),/Text documents must use UTF-8/);
+ }finally{await fs.rm(dir,{recursive:true,force:true})}
+});
+
+test('legacy code page follows the locale language',()=>{
+ assert.equal(files.systemCodePage('fr-FR'),'windows-1252');
+ assert.equal(files.systemCodePage('pl_PL.UTF-8'),'windows-1250');
+ assert.equal(files.systemCodePage('ru'),'windows-1251');
+ assert.equal(files.systemCodePage('zh-TW'),'big5');
+ assert.equal(files.systemCodePage('zh-CN'),'gbk');
+ assert.equal(files.systemCodePage('ar-EG'),'windows-1256');
+ assert.equal(files.systemCodePage('pt-BR'),'windows-1252');
 });

@@ -417,6 +417,8 @@
     "name": "book_open",
     "color": true
   },
+  "documenteditor/big/btn-elx-focus": "full_screen_maximize",
+  "documenteditor/small/btn-elx-sb-focus": "full_screen_maximize",
   "documenteditor/big/btn-elx-print-layout": "document_one_page",
   "documenteditor/big/btn-elx-zoom-100": "ratio_one_to_one",
   "common/small/btn-align-top": "align_top",

@@ -4,7 +4,7 @@
 // only our signed cache receipt can authorize the eventual platform adapter.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {createStore,same}=require('./update-store.cjs'),{assertLease}=require('./update-cache.cjs'),{compareVersions}=require('./release-notice.cjs'),{createNSISAdapter}=require('./update-installers.cjs');
-function refused(){throw Error('Update library bridge refused');}
+function refused(reason){const error=Error('Update library bridge refused');error.reason=reason;throw error;}
 function createLibraryBridge({cache,provider,download,windowsSecurity}){
  if(typeof cache?.begin!=='function'||typeof provider?.candidateFor!=='function'||typeof download!=='function')refused();
  const attached=new WeakSet(),readyRecords=new WeakMap(),lifetime=new AbortController();let armed=null,disposed=false;
@@ -41,7 +41,8 @@ function createLibraryBridge({cache,provider,download,windowsSecurity}){
    active(signal);let receipt=await cache.restore({signal}).catch(()=>null);active(signal);
    if(receipt?.identity!==candidate.identity){
     const tx=await cache.begin(candidate,{signal});
-    try{await download(candidate,tx.sink,{signal});active(signal);receipt=await tx.commit();}catch(e){await tx.abort();throw e;}
+    try{await download(candidate,tx.sink,{signal});active(signal);receipt=await tx.commit();}
+    catch(e){await tx.abort();if(e?.reason)throw e;const refused=Error('Update library bridge refused');refused.reason='download';throw refused;}
    }
    lease=await cache.acquire(receipt,{signal});
    const lib=createStore({root:path.join(cache.root,'library'),windowsSecurity});await lib.prepare();
@@ -66,7 +67,7 @@ function createLibraryBridge({cache,provider,download,windowsSecurity}){
    if(!Array.isArray(paths)||paths.length!==1||paths[0]!==expected)refused();
    await verify(lease,candidate,pending,candidate.artifact.name,signal);active(signal);
    readyRecords.set(updater,{receipt});return Object.freeze([expected]);
-  }catch{readyRecords.delete(updater);refused();}finally{token?.removeListener('cancel',cancel);await lease?.release();}
+  }catch(error){readyRecords.delete(updater);refused(error?.reason||'library');}finally{token?.removeListener('cancel',cancel);await lease?.release();}
  }
  function install({updater,options}){
   if(disposed||!armed||armed.updater!==updater||armed.used||options.isSilent!==armed.silent||options.isForceRunAfter!==armed.relaunch||options.isAdminRightsRequired!==false)return false;
@@ -103,7 +104,7 @@ function createLibraryBridge({cache,provider,download,windowsSecurity}){
      }finally{await lease.release();}
     })();
    }});
-  }catch{await lease.release();refused();}
+  }catch(error){await lease.release();refused(error?.reason||'library');}
  }
  return Object.freeze({attach,download:perform,install,ready,prepare,dispose(){disposed=true;lifetime.abort();}});
 }

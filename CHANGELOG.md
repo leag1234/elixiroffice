@@ -1,5 +1,44 @@
 # Changelog
 
+## Desktop 0.9.9 — published 2026-12-19
+
+- Presentations: typing a hyphen or a space in a shape or a text box showed "An error occurred while working with the document" and blocked editing, since 0.9.8: fixed (#193).
+- Opening a .csv or .txt file that is not in UTF-8 (for example exported in Windows-1252 by a Windows program) failed with "The file could not be read". Such files now open in the code page of the system, like in Excel (#194).
+- Windows and Linux: holding Alt and pressing J opens the Draw tab, as in Word; the Alt, J, I key tip sequence is unchanged (#138, contribution by Lohith Mahesh).
+- Word: table styles such as Grid Table 1 Light set Arial on every other row, so a table mixed two fonts; every cell now keeps the document font, like Word (#196).
+- Word: in a window that is not maximized, a style chosen in the Styles dropdown was not applied, or another one was, when the ribbon gallery also showed it (#195).
+- Linux: a document opened through a symbolic link (for example a desktop link to a file on a server) was refused; it now opens the document the link points to, and saving changes that file (#198).
+- Server deployment: the bundled Caddy configuration refuses the DocBuilder API, which the editors, Nextcloud and WOPI hosts do not use, and server images can no longer be built from engine sources without its security fixes (contribution by Akhil).
+- Engine: the converter and the editors include two months of upstream fixes (December 2026): format readers, security fixes and the V8 14.6 JavaScript engine of the server. Measured before release: Word layout of the 74 reference documents, 8,576 Excel formulas and the interface tests give the same results as 0.9.8.
+- macOS: the ~$ lock file that tells Office and other users that a document is open was visible in the Finder next to the document. It is now hidden, as Office for Mac does; it is still removed when the document closes.
+- Security (server): the document builder API is off by default and tokens are bound to their operation (CVE-2026-110385, CVE-2026-113627). The converter rejects unsafe parameters and checks native file reads by path component. The private-address filter also covers HTTPS. 22 memory-safety fixes of the format readers. These shipped first as the 0.9.8-security.1 to .3 server images.
+- Security (desktop): Electron 44.13.3, with the Node.js 24.24.0 security release and Chromium and V8 security fixes.
+- Security (editors): a macro can no longer reach the browser's global eval or the async function constructors, and so cannot run code outside the limits of a macro. The plugin HTML paste is parsed in a sandboxed frame.
+- Interface: the desktop-only strings (saving, recent files, updates, errors) are translated in all 44 interface languages. In German and Spanish, the Save button of the start page was in English: fixed.
+- Windows: in-app updates failed in 0.9.7 and 0.9.8 with "The update couldn't be installed": the update cache lock required Node.js 24.22.1 exactly, while Electron 44.12.1 ships Node.js 24.23.0. The lock now accepts the qualified libuv family (1.x from 1.52). Windows users of 0.9.7 and 0.9.8 must install the next version by hand once (#74, #155, #122).
+- Spreadsheets: an error in a range is no longer hidden. MEDIAN, STDEV, CORREL, SLOPE, NPV, IRR and other functions skipped it and showed a plausible number; they now return the error, like Excel. After an AGGREGATE or SUBTOTAL formula failed, SUM could skip errors or hidden rows for the rest of the session: fixed. SUMPRODUCT and PRODUCT no longer count numbers stored as text in a range, AVERAGE of an empty range is #DIV/0!, and CORREL works on whole columns. If a formula now shows an error, a cell of its range contains one.
+- Spreadsheets: ordinary functions follow Excel for more argument values. 8,909 formulas of 290 functions were measured in desktop Excel. WORKDAY, FIXED, DOLLAR, BASE, CUMPRINC and POISSON.DIST no longer calculate for ever with a huge argument; FLOOR of a negative number, DDB without salvage value, HOUR of an empty cell, ROUND of a number stored as text, SWITCH with NA() as default, MROUND and the BIT functions with large numbers are fixed; decimal row and column numbers are truncated.
+- Spreadsheets: XMATCH and XLOOKUP with the fast search modes (2 and -2) returned a wrong row or #N/A when the exact value was not in the list: fixed. CHAR and CODE use the Windows characters for 128 to 159 (euro sign, quotes, dashes), VALUE reads "1.23E+10", UNICHAR and UNICODE handle emoji.
+- Spreadsheets: COUNTIF, SUMIF, SUMIFS, AVERAGEIF and similar functions treat empty values like Excel. A criterion that points to an empty cell looks for 0 (it counted the empty cells), "<>" keeps the cells whose formula returns an empty text, and "=" finds only cells that are really empty.
+- Spreadsheets: formulas such as =MAX(A1:A5*B1:B5), =AVERAGE(IF(A1:A5>2,B1:B5)) or =INDEX(B1:B5,MATCH(1,(A1:A5=5)*(C1:C5="x"),0)) showed #VALUE! or a wrong number when they were typed; they now calculate and are saved like in Excel, which also reads them correctly.
+- Spreadsheets: in a file from an older Excel, opening =SUMPRODUCT(A1:A5*B1:B5) for editing showed @ signs and pressing Enter changed the result to #VALUE!. The @ now only appears where Excel shows it (checked on 8,576 formulas), and entering the formula again keeps its result.
+- Spreadsheets: VLOOKUP and HLOOKUP find texts with * and ? ("smith*"); VLOOKUP to the left with IF({1,0},...) or CHOOSE({1,2},...) works; functions that combine a row and a column of values, such as SUMPRODUCT(MOD(A1:A5,{2,3})), no longer use only part of them.
+- Spreadsheets: MATCH, LOOKUP, XMATCH and XLOOKUP follow the order of texts of Excel in approximate searches (capital letters and accents gave a wrong row), MATCH is much faster on long sorted lists, and MATCH and XMATCH no longer mix up their results in the same sheet.
+- OpenDocument spreadsheets (.ods): times and date formats were damaged on save. A time such as 13:05 became 0:00 in LibreOffice, a cell with the format hh:mm could show 0.545, quoted text in a format ("31 de dezembro") was read as a day, and durations over 24 hours were wrong. Dates with the format DD.MM.YY opened as 31,12,26 in German and other languages with a decimal comma. Saving and opening are both fixed (#17).
+- Windows: installation is much faster (3 minutes instead of 7 on the slowest test computer): the 15,800 offline Help files are now in one archive (#161).
+- Windows: the in-app update was refused when the name of the installation folder only differed in upper and lower case from the shortcut.
+- Windows and macOS: saving a whole workbook as PDF was no longer possible from Save As or Export since 0.9.6, only the active sheet was written. After the file name, the PDF panel opens again with the print range (active sheet, chosen sheets, entire workbook, selection), the page setup and the preview (#190).
+- Spreadsheets: after copying or cutting cells, Enter pastes them into the selected cell or group of cells, like Excel (#189).
+- F12 opens the Save As window directly (it showed an almost empty page), also in presentations.
+- Word: Focus mode, like Office (View > Focus or the status bar): only the document, full screen (#185).
+- Word: F7 and Review > Spelling open a Spelling pane, as in Word: the misspelled word and its suggestions, with Change, Change All, Ignore, Ignore All, Add to Dictionary and Next (#159).
+- Word and PowerPoint: the left panel check box of the View tab opens the left panel again (#181).
+- Quick Access Toolbar: right-click a ribbon button and choose "Add to Quick Access Toolbar", as in Office; right-click it again to remove it (#184).
+- Windows: saving to a long path works up to Word's limit of 259 characters; it failed from about 215 characters with "This Windows path is too long" (#156).
+- Linux: "Install updates automatically" works when the AppImage is in a folder you made yourself, such as ~/apps; it stayed off on Ubuntu and similar systems (#157).
+- Home and New: the template thumbnails are aligned (#182).
+- Contributions by Lohith Mahesh: documents open without waiting for the Recent list to be saved; PDF files open without starting the Office converter; the desktop messages are translated in Spanish and Portuguese; Hong Kong font names use Hong Kong glyphs; the document engine reports the real PDF page count and writes each PDF page the same way every time.
+
 ## Desktop 0.9.8 — published 2026-12-09
 
 - New: Presentations: Presenter View works in the desktop app, with the current slide, the speaker notes, the next slide and a timer; the slideshow covers the whole screen (#140).

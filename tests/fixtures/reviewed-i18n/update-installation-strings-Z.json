@@ -6,6 +6,7 @@
     "releaseAutomatic",
     "releaseAutomaticDescription",
     "releaseInstallUnavailable",
+    "releaseInstallUnavailableFolder",
     "releasePreparing",
     "releaseDownloading",
     "releaseReady",

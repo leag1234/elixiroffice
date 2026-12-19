@@ -44,9 +44,9 @@ console.log('PASS application icon bytes');
 for(const base of [unpacked,payload]) {
  assert(fs.statSync(path.join(base,'LICENSES.chromium.html')).size>1000);
  const assets=path.join(base,'resources/assets'),manifest=JSON.parse(fs.readFileSync(path.join(assets,'desktop-manifest.json')));
- assert.equal(manifest.fontSet,'standard');assert.equal(manifest.pruning.staticHelpAnimations,44);
+ assert.equal(manifest.fontSet,'standard');assert.equal(manifest.pruning.staticHelpAnimations,0); // upstream Help ships its animations as videos since December 2026: no large GIF left to freeze
  for(const relative of ['sdkjs/visio','web-apps/apps/visioeditor','web-apps/vendor/monaco'])assert(!fs.existsSync(path.join(assets,relative)));
- const names=Object.keys(manifest.files);assert(!names.some(n=>n.endsWith('_ie.js')));
+ const names=[...Object.keys(manifest.files),...Object.keys(manifest.packed.files)];assert(!names.some(n=>n.endsWith('_ie.js')));
  for(const editor of ['documenteditor','spreadsheeteditor','presentationeditor']) {
   assert(names.some(n=>n.startsWith('web-apps/apps/'+editor+'/')&&n.includes('/help/')));
   assert(names.some(n=>n.startsWith('web-apps/apps/'+editor+'/')&&n.includes('/locale/')));

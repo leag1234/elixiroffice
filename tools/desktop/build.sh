@@ -20,6 +20,7 @@ GENERATED_FONT_SET="$(cat "$FONT_FILES/../font-set.txt")"
 FONT_SET="${FONT_SET:-$GENERATED_FONT_SET}"
 [ "$FONT_SET" = "$GENERATED_FONT_SET" ] || { echo "Font set metadata does not match generated inputs" >&2; exit 1; }
 python3 "$ROOT/tests/desktop/prune.test.py"
+python3 "$ROOT/tests/desktop/help-archive.test.py"
 python3 "$ROOT/tools/desktop/resources.py"  --font-set "$FONT_SET" --themes "$THEMES" --sdk "$SDK_OUTPUT" --apps "$WEBAPPS_OUTPUT" --fonts "$FONT_FILES" --allfonts "$ALL_FONTS" --pdf-runtime "$PDF_RUNTIME" --templates "$TEMPLATES" --upstream "$UPSTREAM" --font-images "$FONT_IMAGES" --font-source "$CORE_FONTS" --font-source "$FONT_PACK" --font-source "$DESKTOP_FALLBACKS" --out "$ROOT/desktop/assets"
 cd "$ROOT/desktop"
 if [ "$DESKTOP_TARGET" = windows ]; then

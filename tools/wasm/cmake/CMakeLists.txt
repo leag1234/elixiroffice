@@ -30,6 +30,45 @@ endif()
 set(CORE_ROOT_DIR "${EO_CORE_DIR}")
 include("${EO_CORE_DIR}/common.cmake")
 
+# The ODF reader needs the header-only utf8cpp package (find_package CONFIG).
+# Upstream sets its prefix only for native builds, and the Emscripten toolchain
+# searches packages only under its sysroot: name the config directory itself.
+set(utf8cpp_DIR "${EO_CORE_3RD_PARTY_INSTALL_DIR}/utf8cpp/share/utf8cpp/cmake" CACHE PATH "utf8cpp package config" FORCE)
+
+# Full x2t consumes OfficeUtils and Apple code that use the native core's
+# zlib-ng/minizip targets. Upstream's WebAssembly branch builds the same
+# libraries under the -wasm install prefix but does not define these imports.
+set(ZLIBNG_WASM_DIR "${EO_CORE_3RD_PARTY_INSTALL_DIR}/zlib-ng-wasm")
+set(ZLIBNG_INCLUDEDIR_ABS "${ZLIBNG_WASM_DIR}/include")
+set(ZLIBNG_LIBDIR_ABS "${ZLIBNG_WASM_DIR}/lib")
+add_library(z STATIC IMPORTED GLOBAL)
+set_target_properties(z PROPERTIES IMPORTED_LOCATION "${ZLIBNG_LIBDIR_ABS}/libz.a")
+add_library(minizip STATIC IMPORTED GLOBAL)
+set_target_properties(minizip PROPERTIES IMPORTED_LOCATION "${ZLIBNG_LIBDIR_ABS}/libminizip.a")
+
+# Upstream's editor-only WebAssembly branch omits HEIF/AVIF, but full x2t
+# compiles the graphics HEIF sources and links the decoding-only libraries.
+set(LIBDE265_WASM_DIR "${EO_CORE_3RD_PARTY_INSTALL_DIR}/libde265")
+set(LIBAOM_WASM_DIR "${EO_CORE_3RD_PARTY_INSTALL_DIR}/libaom")
+set(LIBHEIF_WASM_DIR "${EO_CORE_3RD_PARTY_INSTALL_DIR}/libheif")
+add_library(de265 STATIC IMPORTED GLOBAL)
+set_target_properties(de265 PROPERTIES
+    IMPORTED_LOCATION "${LIBDE265_WASM_DIR}/lib/libde265.a"
+    INTERFACE_LINK_LIBRARIES m
+)
+add_library(aom STATIC IMPORTED GLOBAL)
+set_target_properties(aom PROPERTIES
+    IMPORTED_LOCATION "${LIBAOM_WASM_DIR}/lib/libaom.a"
+    INTERFACE_LINK_LIBRARIES m
+)
+add_library(heif STATIC IMPORTED GLOBAL)
+set_target_properties(heif PROPERTIES
+    IMPORTED_LOCATION "${LIBHEIF_WASM_DIR}/lib/libheif.a"
+    INTERFACE_INCLUDE_DIRECTORIES "${LIBHEIF_WASM_DIR}/include"
+    INTERFACE_COMPILE_DEFINITIONS LIBHEIF_STATIC_BUILD
+    INTERFACE_LINK_LIBRARIES "de265;aom"
+)
+
 # ICU is linked statically from the Emscripten port: nothing to copy.
 function(copy_icu_libs artifact)
 endfunction()

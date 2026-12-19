@@ -6,12 +6,12 @@ const {parseVersion,compareVersions,validReleaseURL}=require('./release-notice.c
 const {readCandidate}=require('./update-candidate.cjs'),{createTransport}=require('./update-transport.cjs');
 const {createCache}=require('./update-cache.cjs'),{createVerifiedProvider,bindVerifiedUpdater}=require('./update-provider.cjs');
 const {createLibraryBridge}=require('./update-library-bridge.cjs'),{createNSISAdapter,createAppImageAdapter}=require('./update-installers.cjs');
-function refused(){throw Error('Update runtime refused');}
+function refused(reason){const error=Error('Update runtime refused');error.reason=reason;throw error;}
 async function createRuntimeSession({runtime,policy=production,eligibility,app,version,cacheRoot,transport:injectedTransport,makeAdapter,signal:outerSignal,now=Date.now}={}){
  const target=Object.freeze({...runtime});
  if(!policy.capability(target).enabled)refused();
  if(!eligibility||await eligibility.check()!==true)refused();
- if(outerSignal?.aborted||parseVersion(version)?.version!==version)refused();
+ if(outerSignal?.aborted||parseVersion(version)?.version!==version)refused('candidate');
  const library=require('electron-updater');
  const {CancellationToken}=require('builder-util-runtime');
  const root=cacheRoot||path.join(app.getPath('userData'),'signed-updates-v1');
@@ -50,7 +50,7 @@ async function createRuntimeSession({runtime,policy=production,eligibility,app,v
     await updater.doDownloadUpdate({updateInfoAndProvider:{info:await provider.getLatestVersion(),provider},requestHeaders:null,cancellationToken:token});
     live();if(selectedSignal.aborted)refused();lastReceipt=bridge.ready(updater);return lastReceipt;
    }finally{selectedSignal.removeEventListener('abort',cancel);}
-  }catch{dispose();refused();}
+   }catch(error){dispose();refused(error?.reason||'candidate');}
  }
  async function install(receipt,options={}){
   live();
@@ -66,7 +66,7 @@ async function createRuntimeSession({runtime,policy=production,eligibility,app,v
     return target.platform==='win32'?createNSISAdapter(args):createAppImageAdapter({...args,startup:details.startup});
    }});
    return Object.freeze({adapter:result.adapter,revalidate:async()=>{live();const value=await result.revalidate();live();return value;},release:result.release});
-  }catch{dispose();refused();}
+  }catch(error){dispose();refused(error?.reason||'handoff');}
  }
  return Object.freeze({prepare,install,dispose});
 }

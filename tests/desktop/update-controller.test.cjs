@@ -52,6 +52,12 @@ test('two windows share one preparation job and completion never quits or instal
  pending.resolve(Object.freeze({testReceipt:true}));const results=await Promise.all([a,b]);
  assert(results.every(r=>r.accepted&&!r.exitRequested));assert.equal(e.calls.prepare,1);assert.equal(e.calls.install,0);assert.equal(e.calls.quit,0);e.c.dispose();
 });
+test('a failed preparation reports the prepare error state',async()=>{
+ const e=environment({prepare:()=>Promise.reject(Error('synthetic prepare failure'))});await e.c.offer(notice);
+ assert.equal((await e.c.request(notice.version)).accepted,false);await tick();
+ assert.equal(e.c.state().phase,'error');assert.equal(e.c.state().error,'prepare');
+ assert(e.calls.events.some(value=>value.diagnostic==='update-refused-prepare'));e.c.dispose();
+});
 test('a new ready Install click authorizes ordinary exit after barriers and independent ack',async()=>{
  const e=environment({autoAck:false});await e.c.offer(notice);assert.equal((await e.c.request(notice.version)).exitRequested,false);
  assert.equal(e.c.state().phase,'ready');assert.equal((await e.c.request(notice.version)).exitRequested,true);
@@ -213,7 +219,8 @@ test("an up-to-date qualified install reports automatic installation as availabl
  assert.equal(c.options().installationAvailable,true);
  assert.ok(calls.events.some(value=>value.installationAvailable===true));
  assert.equal(calls.factory,0);
- const refused=environment({eligible:async()=>false});
+ const refused=environment({eligible:async()=>{throw Object.assign(Error('Update package refused'),{reason:'appimage-parent-not-owned'});}});
  await refused.c.offer(null);
  assert.equal(refused.c.options().installationAvailable,false);
+ assert.equal(refused.c.options().installationReason,'appimage-parent-not-owned');
 });

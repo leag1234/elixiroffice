@@ -5,6 +5,7 @@ module.exports=Object.freeze({
   "releaseAutomatic": "Install updates automatically",
   "releaseAutomaticDescription": "Downloads updates in the background. Installs them when you choose File > Quit, after you save or discard your changes.",
   "releaseInstallUnavailable": "Automatic installation is unavailable for this app. Use Download to get the latest version.",
+  "releaseInstallUnavailableFolder": "Automatic installation is off because other users can change the folder {path}. Move ElixirOffice to a folder only you can change, or run: chmod 755 {path}",
   "releasePreparing": "Preparing your update…",
   "releaseDownloading": "Downloading update: {percent}%",
   "releaseReady": "Update ready. Choose Install update to save your work and quit.",

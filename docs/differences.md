@@ -30,6 +30,7 @@ Learn more: [Keyboard shortcuts](shortcuts.md) and [Interface notes](ui.md).
 |---|---|---|---|
 | Comments | Word-style balloons in the right margin with reply, resolve, edit and delete; a Comments pane on demand. | Comments in the margin (desktop app). | A Comments pane or a floating bubble on the text. |
 | Document views | Read Mode, Print Layout, Outline view with level controls, and Draft view, with Word's keys. | Print, Web and outline views (Navigator); no Read Mode. | Print Layout and a read-only mode; no outline or draft view. |
+| Focus mode | Like Word: View > Focus or the status-bar button shows only the document, full screen; the ribbon appears when the pointer reaches the top edge; Esc restores the previous view. | Full Screen (Ctrl+Shift+J). | — |
 | Fields | Insert an empty field (Ctrl+F9), show codes (Alt+F9), update (F9) and lock fields; locks are saved in .docx. | A Fields dialog. | A field dialog with a code toggle; no empty field or lock. |
 | Task panes | Reveal Formatting (Shift+F1), Selection pane (Alt+F10) and an offline Thesaurus (Shift+F7). | A sidebar (Properties, Navigator) and a thesaurus dialog. | No Reveal Formatting or Selection pane; the thesaurus is a plugin. |
 | Read Aloud | Review > Read Aloud (Ctrl+Alt+Space) reads the selection, or the document from the cursor, with the voices of the operating system; Pause, Stop, speed and voice in a bar. Nothing leaves the computer. | Needs an extension or a text-to-speech service. | A plugin. |
@@ -45,6 +46,10 @@ Learn more: [Interface notes](ui.md) and [Keyboard shortcuts](shortcuts.md).
 
 | Feature | ElixirOffice | LibreOffice | ONLYOFFICE |
 |---|---|---|---|
+| Errors inside a range | MEDIAN, STDEV, CORREL, SLOPE, NPV, IRR and similar functions return an error found in their range, like Excel; about 60 functions were measured against desktop Excel with errors, text, blanks and booleans in their arguments. | Not compared. | Several of these functions skip the error and return a number (sdkjs of May 2026). |
+| Unusual argument values | 8,909 formulas of 290 functions compared with desktop Excel; the differences that matter are fixed, including the fast search of XMATCH and XLOOKUP, CHAR 128 to 159 and calculations that never ended. Known limits: dates of January and February 1900 and a few extreme values. | Not compared. | The fast search of XMATCH has the same fault (sdkjs of May 2026). |
+| Typed array formulas and @ | A typed formula with one result that needs dynamic arrays (`=MAX(A1:A5*B1:B5)`) is calculated and saved as Excel does. In files from older versions of Excel, @ is shown only where Excel shows it, so editing a formula keeps its result. VLOOKUP and HLOOKUP accept wildcards; approximate text searches follow the order of texts of Excel. Known limits: the order of accented letters follows English rules; INDEX and VLOOKUP return all values of an array constant, where Excel uses only the first one |
+| LET and LAMBDA formulas | LET, inline LAMBDA calls such as `=LAMBDA(x,x+1)(A1)` and LAMBDA functions defined in the Name Manager (`=ADDONE(A1)`) calculate like Excel and are saved in Excel's own form, so files from Excel keep working after an edit. A named LAMBDA that calls itself gives #NUM! instead of a value. | LET from version 24.8; no LAMBDA. | Neither function (#NAME?). |
 | Excel shortcuts | Every Excel shortcut the editor can serve works on Windows and macOS, including Repeat (F4), End mode, Extend and Add modes, Point mode and Paste Special. | Its own defaults, with partial Excel keys. | Partial, without Repeat, End or Extend modes. |
 | Flash Fill and Quick Analysis | Ctrl+E fills a column from examples; Ctrl+Q offers data bars, color scales, icon sets, charts and totals. | No Flash Fill, no Quick Analysis. | None. |
 | Auto Fill Options | After a drag, a button next to the filled cells offers Copy Cells, Fill Series, Fill Formatting Only and more. | The fill handle uses the default, with no options button. | None. |
@@ -108,6 +113,7 @@ Learn more: [AI features](ai-features.md) and [Passwords](local-passwords.md).
 | Updates | A daily check for new releases on GitHub (turn it off in Options); signed updates install from inside the app on Windows and Linux AppImage. | — | — |
 | Compact title bar | Optional, on Linux/X11. | — | — |
 | Hide the Quick Access Toolbar | Optional, like Word: right-click the quick access toolbar or the ribbon tab row, or Options > Window; the title row is 8 px shorter and the choice applies at once to every open document. | — | — |
+| Add commands to the Quick Access Toolbar | Like Office: right-click any ribbon button and choose Add to Quick Access Toolbar, or Remove from Quick Access Toolbar on the added command; kept separately for Word, Excel and PowerPoint. | Customize Toolbars dialog. | A fixed list of commands to show or hide. |
 
 Learn more: [Desktop app](desktop.md) and [Display language](desktop-display-language.md).
 

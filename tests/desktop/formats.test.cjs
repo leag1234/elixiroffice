@@ -19,8 +19,8 @@ test('short UTF-8 exports retain atomic write safety',async()=>{
  finally{await fs.rm(directory,{recursive:true,force:true})}
 });
 
-test('text imports reject invalid UTF-8 rather than silently changing characters',async()=>{
+test('text imports decode invalid UTF-8 with the legacy code page',async()=>{
  const directory=await fs.mkdtemp(path.join(os.tmpdir(),'eo-text-input-'));
- try{const target=path.join(directory,'public.csv');await fs.writeFile(target,Buffer.from([0xe9]));await assert.rejects(files.read(target),/UTF-8/);assert.deepEqual(await fs.readFile(target),Buffer.from([0xe9]));await fs.writeFile(target,Buffer.from('é,中文,😀'));assert.equal((await files.read(target)).bytes.toString(),'é,中文,😀');}
+ try{const target=path.join(directory,'public.csv');await fs.writeFile(target,Buffer.from([0xe9]));assert.equal(Buffer.from((await files.read(target)).bytes).toString(),'é');assert.deepEqual(await fs.readFile(target),Buffer.from([0xe9]));await fs.writeFile(target,Buffer.from('é,中文,😀'));assert.equal(Buffer.from((await files.read(target)).bytes).toString(),'é,中文,😀');}
  finally{await fs.rm(directory,{recursive:true,force:true})}
 });

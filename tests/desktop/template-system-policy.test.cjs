@@ -91,7 +91,8 @@ test('font-ready Home refresh preserves the current view and respects close/save
  let handler;const views=[],home={hidden:false,querySelector:()=>({dataset:{view:'new'}})};
  const context=vm.createContext({eoDesktop:{onAction:callback=>{handler=callback;}},$:()=>home,refreshHome:async view=>views.push(view),refreshFonts:async()=>{},fontRefreshRequested:false,closeCheck:false,choosingSaveAs:false});
  vm.runInContext(code,context);
- await handler('font-index-ready');assert.deepEqual(views,['new']);
+ // refreshHome() keeps the page that is active when the data arrives (home-refresh.test.cjs).
+ await handler('font-index-ready');assert.deepEqual(views,[undefined]);
  home.hidden=true;await handler('font-index-ready');assert.equal(views.length,1);
  home.hidden=false;context.closeCheck=true;await handler('font-index-ready');assert.equal(views.length,1);
  context.closeCheck=false;context.choosingSaveAs=true;await handler('font-index-ready');assert.equal(views.length,1);

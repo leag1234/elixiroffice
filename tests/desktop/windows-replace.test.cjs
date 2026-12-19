@@ -112,7 +112,7 @@ function bootMain(graph,{fontModule}={}){
 }
 test('font consent persistence recovers from a transient Windows replacement refusal before listing fonts',async()=>{
  const proxy=Object.create(io),graph=modules(proxy);let settingsWrites=0,armed=false,env,listCalls=0;
- const publicFaces=[{id:'public-font',family:'Public Sans',style:'Regular'}],fontModule={Fonts:class{configure(){} clear(){} peek(){return null} async enumerate(){listCalls++;return publicFaces}}};
+ const publicFaces=[{id:'public-font',family:'Public Sans',style:'Regular'}],fontModule={Fonts:class{configure(){} clear(){} peek(){return null} retryFailedDiscovery(){return false} async enumerate(){listCalls++;return publicFaces}}};
  proxy.rename=async(a,b)=>{if(armed&&String(b).endsWith('desktop-settings.json')&&settingsWrites++===0)throw fault('EPERM');return io.rename(a,b)};
  try{
   env=await bootMain(graph,{fontModule});await env.invoke('font-disable');armed=true;env.responses.push(1);

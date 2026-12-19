@@ -158,6 +158,43 @@ test('choosing PDF in Export a copy or Save As opens the print panel instead of 
   same(panel,[false]);assert.equal(chosen.length,0,'no native save dialog before the panel');
  }
 });
+function systemDialogEnv(format,selected='pdf'){
+ const log=[],timers=[];
+ const operation={id:'op1',progress(){},phase(){},finish(){},fail(){}};
+ const context=vm.createContext({AbortController,Error,Object,Promise,Date,window:{},abort:null,savingAs:false,operationBusy:false,choosingSaveAs:false,
+  controller:{canSave:()=>true,beginOperation:()=>operation,snapshot:async()=>{},confirmUnprotectedExport:async()=>true,exportCopy:async target=>log.push(['export',target])},
+  file:{format,token:'tok'},saveAsTicket:null,pdfDestination:null,pendingRequested:false,fontRefreshRequested:false,info:{language:'en',strings:{}},
+  EOOperationFeedback:{paint:async()=>{}},status(){},t:key=>key,script:async()=>{},buttons(){},fail:error=>log.push(['fail',error.message]),
+  setTimeout:run=>timers.push(run),main:{api:{},appOptions:{canPrint:true}},
+  frame:{Common:{NotificationCenter:{trigger:name=>log.push([name])}},EODesktopPdf:async(api,type,options)=>{log.push(['engine',options.advancedOptions?.scope]);return {bytes:new Uint8Array([1]),stats:{backend:'wasm'}}}},
+  EOFormatDialog:{open:async()=>{throw Error('the system dialog already asks for the format')}},
+  eoDesktop:{saveAsInfo:async()=>({nativeFormats:true,defaultFormat:format,formats:[]}),saveAsChoose:async()=>({ticket:'t1',format:selected}),
+   saveAsCancel:async()=>{log.push(['cancel'])},pdf:async(...args)=>{log.push(['write',args[2],args[5]]);return {name:'x.pdf'}},cancelWrite:async()=>{}}});
+ vm.runInContext(slice('function outputOutcome','async function exportOutput')+slice('function exportCopy','async function recoveryCopy')+'\nthis.api={chooseExport,openPrint,pdf};',context);
+ return {log,context,...context.api,settle:()=>{while(timers.length)timers.shift()()}};
+}
+test('#190: PDF chosen in the system dialog of Windows and macOS opens the panel, which writes to the chosen file',async()=>{
+ for(const format of ['xlsx','ods'])for(const copy of [false,true]){
+  const e=systemDialogEnv(format);assert.equal(await e.chooseExport(copy),false);e.settle();
+  same(e.log,[['file:print']]);
+  await e.pdf(false,undefined,{advancedOptions:{scope:'workbook'}});
+  same(e.log.slice(1),[['engine','workbook'],['write',false,'t1']]);
+  await e.pdf(false,undefined,{advancedOptions:{scope:'sheet'}});
+  same(e.log.slice(3),[['engine','sheet'],['write',false,null]],'the chosen file serves one export');
+ }
+});
+test('#190: printing, reopening the panel or a long wait forgets the chosen file',async()=>{
+ let e=systemDialogEnv('xlsx');await e.chooseExport();e.settle();e.openPrint(false);
+ await e.pdf(false,undefined,{advancedOptions:{}});same(e.log.at(-1),['write',false,null]);assert.equal(e.log.filter(x=>x[0]==='cancel').length,1);
+ e=systemDialogEnv('xlsx');await e.chooseExport();e.settle();await e.pdf(true,undefined,{advancedOptions:{}});
+ same(e.log.at(-1),['write',true,null]);assert.equal(e.log.filter(x=>x[0]==='cancel').length,1);
+ e=systemDialogEnv('xlsx');await e.chooseExport();e.settle();e.context.pdfDestination.at-=10*60*1000;
+ await e.pdf(false,undefined,{advancedOptions:{}});same(e.log.at(-1),['write',false,null]);
+});
+test('#190: documents and presentations are written at once, other formats are unchanged',async()=>{
+ for(const format of ['docx','pptx']){const e=systemDialogEnv(format);assert.equal(await e.chooseExport(),true);e.settle();same(e.log,[['engine',null],['write',false,'t1'],['cancel']]);}
+ const e=systemDialogEnv('xlsx','ods');await e.chooseExport();e.settle();same(e.log,[['export','ods'],['cancel']]);
+});
 test('the backstage Export item and the native dialog use the export wording',()=>{
  const backstage=fs.readFileSync(path.join(desktop,'backstage.js'),'utf8'),main=fs.readFileSync(path.join(desktop,'main.cjs'),'utf8'),preload=fs.readFileSync(path.join(desktop,'preload.cjs'),'utf8');
  assert.match(backstage,/'elx-export':'export'/);assert.match(backstage,/asc_Print=options=>options\?\.advancedOptions\?panelAction\('print-now',options\)/);

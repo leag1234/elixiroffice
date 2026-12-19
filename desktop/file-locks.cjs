@@ -116,9 +116,13 @@ async function inspect(filename,me,alive){
 async function writable(filename){
  try{await fs.access(filename,sync.constants.W_OK);return true;}catch{return false;}
 }
-async function hide(file,platform=process.platform){
- if(platform!=='win32')return;
- try{await new Promise(resolve=>require('node:child_process').execFile(path.join(process.env.SystemRoot||'C:\\Windows','System32','attrib.exe'),['+H',file],{windowsHide:true,timeout:5000},()=>resolve()));}catch{}
+// Lock files are hidden like Office does: the hidden attribute on Windows, the Finder hidden
+// flag on macOS (Office for Mac hides its ~$ owner files too). Never allowed to fail.
+async function hide(file,platform=process.platform,run=require('node:child_process').execFile){
+ const command=platform==='win32'?[path.join(process.env.SystemRoot||'C:\\Windows','System32','attrib.exe'),['+H',file]]
+  :platform==='darwin'?['/usr/bin/chflags',['hidden',file]]:null;
+ if(!command)return;
+ try{await new Promise(resolve=>run(command[0],command[1],{windowsHide:true,timeout:5000},()=>resolve()));}catch{}
 }
 // Writes our lock files next to the document. Files that already exist are never
 // touched (except stale ones of ours, removed first). A GVfs mount can return EEXIST
@@ -176,4 +180,4 @@ async function isOriginal(current,target){
  if(path.resolve(original)===path.resolve(target))return true;
  try{const [a,b]=await Promise.all([fs.stat(original),fs.stat(target)]);return a.ino!==0&&a.ino===b.ino&&a.dev===b.dev;}catch{return false;}
 }
-module.exports={officeOwnerNames,officeOwnerName,libreLockName,parseOwnerFile,buildOwnerFile,parseLibreLock,buildLibreLock,decide,inspect,writable,acquire,release,releaseSync,identity,isOriginal,processAlive,isGvfsPath,MARK};
+module.exports={hide,officeOwnerNames,officeOwnerName,libreLockName,parseOwnerFile,buildOwnerFile,parseLibreLock,buildLibreLock,decide,inspect,writable,acquire,release,releaseSync,identity,isOriginal,processAlive,isGvfsPath,MARK};

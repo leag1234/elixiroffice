@@ -5,6 +5,9 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.tile{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.tile .thumb{flex:0 0 170px}
+.tile-label{flex:0 0 auto}
 :root{--eo-module-word:#2B579A;--eo-module-cell:#217346;--eo-module-slide:#C43E1C;--eo-module-pdf:#B30B00}
 :root[data-eo-theme=dark]{--eo-module-word:#5A82C4;--eo-module-cell:#3E9A6B;--eo-module-slide:#E06A4A;--eo-module-pdf:#D94030}
 .tile-blank .thumb{border-inline-start:3px solid var(--eo-module-word)}

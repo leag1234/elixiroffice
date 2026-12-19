@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 // Main-only coordination. No Electron, dependency loader, disk or network import.
-const {parseVersion,compareVersions,validReleaseURL}=require('./release-notice.cjs'),{production}=require('./update-policy.cjs');
+const {parseVersion,compareVersions,validReleaseURL}=require('./release-notice.cjs'),{production}=require('./update-policy.cjs'),path=require('node:path');
 const {completeHandoff}=require('./update-handoff.cjs');
 function failure(){return Error('Invalid update settings');}
 function validateSettings(value){
@@ -19,11 +19,11 @@ function createController({version,runtime,policy=production,eligible=async()=>f
  if(!parseVersion(version)||typeof eligible!=='function'||typeof persist!=='function'||typeof report!=='function')throw failure();
  const target=Object.freeze({...runtime,checksEnabled:true}),qualified=policy.capability(target).enabled;
  let prefs={enabled:initial.enabled!==false,automatic:qualified&&initial.automatic===true},physical=false,eligibility=null;
- let current=null,epoch=0,job=null,ready=null,phase='idle',percent=null,error=null,disposed=false,manualArmed=false;
+ let current=null,epoch=0,job=null,ready=null,phase='idle',percent=null,error=null,disposed=false,manualArmed=false,eligibilityReason=qualified?null:'not-packaged';
  let preferenceQueue=Promise.resolve(),preferenceRevision=0,exitFlight=null,exitAbort=null,lastProgress=0,acknowledgedInstall=null;
  const disposedSessions=new WeakSet();
  const active=(generation,signal)=>!disposed&&!acknowledgedInstall&&prefs.enabled&&epoch===generation&&!signal?.aborted;
- const options=()=>Object.freeze({enabled:prefs.enabled,automatic:prefs.automatic,installationAvailable:!disposed&&!acknowledgedInstall&&qualified&&physical});
+ const options=()=>Object.freeze({enabled:prefs.enabled,automatic:prefs.automatic,installationAvailable:!disposed&&!acknowledgedInstall&&qualified&&physical,installationReason:physical?null:eligibilityReason,installationPath:target?.appImage?path.dirname(target.appImage):null});
  const state=()=>Object.freeze({...options(),version:current?.version??null,phase,percent,error,acknowledged:!!acknowledgedInstall});
  function notify(){try{Promise.resolve(changed(state())).catch(()=>{});}catch{}}
  function disposeSession(session){
@@ -38,7 +38,7 @@ function createController({version,runtime,policy=production,eligible=async()=>f
  }
  async function available(){
   if(disposed||acknowledgedInstall||!qualified)return false;
-  if(!eligibility)eligibility=Promise.resolve().then(()=>eligible(target)).then(value=>{physical=value===true&&!disposed;return physical;},()=>false);
+ if(!eligibility)eligibility=Promise.resolve().then(()=>eligible(target)).then(value=>{physical=value===true&&!disposed;eligibilityReason=physical?null:'unknown';return physical;},error=>{eligibilityReason=error?.reason||'unknown';return false;});
   return eligibility;
  }
  function decorate(value){
@@ -73,8 +73,9 @@ function createController({version,runtime,policy=production,eligible=async()=>f
     const receipt=await record.session.prepare(selected,{signal:record.abort.signal,progress:value=>progress(record,value)});
     if(!active(generation,record.abort.signal)){disposeSession(record.session);return false;}
     ready={receipt,session:record.session,epoch:generation,source};phase='ready';percent=100;error=null;notify();return true;
-   }catch{
+   }catch(failure){
     disposeSession(record.session);
+    try{await report('update-refused-'+(failure?.reason||'prepare'));}catch{}
     if(active(generation,record.abort.signal)){phase='error';error='prepare';percent=null;notify();}
     return false;
    }finally{if(job===record)job=null;}
@@ -149,7 +150,7 @@ function createController({version,runtime,policy=production,eligible=async()=>f
    exitAbort=new AbortController();phase='installing';notify();
    try{
     prepared=await selected.session.install(selected.receipt,{automatic:!requested&&prefs.automatic});
-    const result=await completeHandoff({adapter:prepared.adapter,signal:exitAbort.signal,
+    const result=await completeHandoff({adapter:prepared.adapter,signal:exitAbort.signal,report,
      barrier:async()=>await barrier({installing:true})===true&&active(generation),
      revalidate:async()=>active(generation)&&ready===selected&&await prepared.revalidate()===true,
      acknowledged:async()=>{

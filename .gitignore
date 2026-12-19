@@ -2,6 +2,7 @@
 *.local
 node_modules/
 /out/
+__pycache__/
 
 # Real user documents (Gaël): never in git. They live on build-host in /srv/elixiroffice/corpus-private/
 corpus/real/

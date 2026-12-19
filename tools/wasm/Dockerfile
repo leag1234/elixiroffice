@@ -2,5 +2,5 @@
 # tools the core build and the size report need.
 FROM emscripten/emsdk:5.0.4
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ccache ninja-build brotli zip \
+ && apt-get install -y --no-install-recommends ccache ninja-build pkg-config brotli zip \
  && rm -rf /var/lib/apt/lists/*

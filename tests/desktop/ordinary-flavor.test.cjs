@@ -24,6 +24,7 @@ test('ordinary config explicitly excludes QA closure and mandatory beforePack gu
 });
 test('production composition, reviewed qualification, network policy and installer bytes stay identical to the activation baseline',()=>{
  const crypto=require('node:crypto'),pins=require('./fixtures/qa-production-baseline.json');
+ // pins updated for the update refusal reason codes (lead-reviewed 2026-12-11) and for issue 157: private-group folder rule in update-store/installers, refusal reason passed to the controller in main.cjs (lead-reviewed 2026-12-12), and PR 180: background Recent history write drained before close (lead-reviewed 2026-12-14)
  for(const [name,expected] of Object.entries(pins)){
   const actual=crypto.createHash('sha256').update(fs.readFileSync(path.resolve(__dirname,'../../desktop',name))).digest('hex');
   assert.equal(actual,expected,name+' must stay byte-unchanged in the QA-only slice');

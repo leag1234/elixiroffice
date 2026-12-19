@@ -24,6 +24,7 @@ async function fixture(preview=false,options={}){
  }
  const item=(id)=>{const el=element(id);return {$el:el,show:()=>el.show(),hide:()=>el.hide(),setDisabled(){},setCaption(value){el.text(value)}}};
  const fm={items:[],$el:{find:select},hide(){commands.push('hide')},fireEvent(){commands.push('web')}};
+ if(options.fileMenu)for(const name of ['show','selectMenu'])fm[name]=(...args)=>{commands.push([name,...args])};
  for(const [name,id]of Object.entries({miNew:'create',miRecent:'recent',miInfo:'info',miSave:'save',miDownload:'download',miRename:'rename',miProtect:'protect',miHistory:'history',miAccess:'rights',miSaveCopyAs:'save-copy',miSettings:'settings',miHelp:'help'}))fm[name]=item('fm-btn-'+id);
  // Like the real editors, both Print items exist; the editor mode says which one its print command opens.
  // The spreadsheet editor only creates the preview item and its mode has no canPreviewPrint at all (#69).
@@ -50,6 +51,11 @@ for(const preview of [false,true]){
   assert.equal(f.nodes.get('fm-btn-elx-export')[0].caption,'Exporter','Export is not misleadingly named PDF');
  });
 }
+test('F12 opens the Save As window at once instead of the empty Save As page of the File menu',async()=>{
+ const f=await fixture(false,{fileMenu:true}),{fm,commands}=f;
+ fm.show('saveas');fm.selectMenu('saveas');assert.deepEqual(commands,['hide','save-as','hide','save-as']);
+ fm.show('info',1);fm.selectMenu('help');assert.deepEqual(commands.slice(4),[['show','info',1],['selectMenu','help']]);
+});
 test('Export enters the native format chooser, preserving PDF and non-PDF choices',async()=>{
  const f=await fixture();f.fm.fireEvent('item:click',[f.fm,'elx-export']);assert.deepEqual(f.commands,['hide','export']);
 });
