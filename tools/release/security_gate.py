@@ -54,7 +54,7 @@ def parse_utc(value):
 
 
 def validate_version(version):
-    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}(?:-rc\.[1-9][0-9]*)?", version):
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}(?:-rc\.[1-9][0-9]*|-security\.[1-9][0-9]*)?", version):
         raise ValueError("invalid release version")
     return version
 

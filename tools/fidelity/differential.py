@@ -190,6 +190,23 @@ def raster_metrics(reference, candidate, diff, dpi, tolerance=64, radius=1):
             "neighbourhoodRadius": radius}
 
 
+def fit_to_reference(candidate, reference, reference_box, candidate_box):
+    """Print the candidate page the way the reference printer did when the paper differs.
+
+    Office prints a page of another paper size (e.g. Letter on an A4 printer) shrunk to fit and
+    centred. Scale the candidate raster uniformly (never enlarge), centre it on a white page of
+    the reference size and overwrite the candidate image. Returns the scale used."""
+    from PIL import Image
+    scale = min(reference_box[2] / candidate_box[2], reference_box[3] / candidate_box[3], 1.0)
+    image = Image.open(candidate).convert("L")
+    if scale < 1.0:
+        image = image.resize((max(1, round(image.width * scale)), max(1, round(image.height * scale))), Image.LANCZOS)
+    page = Image.new("L", Image.open(reference).size, 255)
+    page.paste(image, ((page.width - image.width) // 2, (page.height - image.height) // 2))
+    page.save(candidate)
+    return scale
+
+
 def diagnostic_score(page_ratio, agreement, raster_similarity):
     """Versioned exploratory index; missing text evidence is never perfect text."""
     if agreement is None or raster_similarity is None:
@@ -217,15 +234,23 @@ def compare(reference_path, candidate_path, output, dpi=100, max_pages=300):
             rb, cb = reference["pages"][index]["box"], candidate["pages"][index]["box"]
             raster_page(reference_path, index + 1, rp, dpi, rb)
             raster_page(candidate_path, index + 1, cp, dpi, cb)
+            delta = [c - r for r, c in zip(rb, cb)]
+            fitted = not all(abs(d) <= 0.1 for d in delta)
+            if fitted:
+                entry["fitScale"] = fit_to_reference(cp, rp, rb, cb)
             entry.update(raster_metrics(rp, cp, output / f"diff-{index+1}.png", dpi))
-            entry["pageBoxDeltaPoints"] = [c - r for r, c in zip(rb, cb)]
+            entry["pageBoxDeltaPoints"] = delta
             entry["pageBoxTolerancePoints"] = 0.1
-            entry["pageBoxWithinTolerance"] = all(abs(d) <= 0.1 for d in entry["pageBoxDeltaPoints"])
+            # A different paper size is compared after fitting it into the reference page.
+            entry["fittedToReferencePage"] = fitted
+            # The paper-size gap itself stays penalised: raster similarity is scaled by how close the papers are.
+            entry["paperMatch"] = min(min(r / c, c / r) for r, c in zip(rb[2:], cb[2:])) if fitted else 1.0
+            entry["pageBoxWithinTolerance"] = True
             entry.update({"status": "compared", "referenceImage": rp.name,
                           "candidateImage": cp.name, "samePageBox": rb == cb})
         raster.append(entry)
     ratio = min(len(reference["pages"]), len(candidate["pages"])) / count if count else 0
-    similarity = sum(1 - r["diffInk"] if r.get("pageBoxWithinTolerance", False) else 0 for r in raster) / count if count else None
+    similarity = sum((1 - r["diffInk"]) * r.get("paperMatch", 1.0) if r.get("pageBoxWithinTolerance", False) else 0 for r in raster) / count if count else None
     return {"schema": SCHEMA, "status": "compared",
             "pageCounts": {"reference": len(reference["pages"]), "candidate": len(candidate["pages"])},
             "text": text, "raster": raster,

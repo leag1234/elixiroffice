@@ -60,6 +60,62 @@ Excel references) before it is integrated.
 Every release follows the two mandatory checks in [docs/release-security-gate.md](docs/release-security-gate.md):
 a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 hours).
 
+### 2026-12-24 (desktop 1.0.0 release candidate 1, build 118)
+
+- Pre-build security check (S1) ran on the release commit; the pre-publication check (S2) ran before publication.
+- Converter (desktop): OpenSSL 4.0.4, and every third-party library is built from its pinned source
+  (libxml2 2.15.4, libpng 1.6.59, ...). This fixes the OpenSSL 4.0.1 problem described in the correction of
+  2026-12-22 for the desktop apps; the server images follow in the next server release.
+- Converter: the PDF font subsetting fix of the server security update 0.9.9-security.1 (crafted CFF/Type2
+  fonts, heap out-of-bounds write) is now in the desktop apps too.
+- Correction: the separate PDF export runtime of the desktop apps was still built from the 0.8.0 core (up to
+  and including 0.9.9), so it missed the core fixes made since November, among them the font subsetting fix
+  above. It is now built from the same core as the converter, and release builds refuse a runtime built from
+  another core. This runtime does not contain OpenSSL.
+- Desktop: Electron 44.13.3, the latest 44.x release, with Node.js 24.24.0.
+- Not affected, reviewed: Crypto++ CVE-2026-158644 (the converter does not use binary-field elliptic curves),
+  OpenJPEG JPIP advisories (JPIP is not built).
+- Deferred, unchanged plan: vendored xpdf 4.03, dcraw 8.93, ICU 74.2 and HarfBuzz 8.5.0 (CVE-2026-113679 and
+  CVE-2026-113680, fixed in 15.x).
+- Dependency scan (OSV): 2 new findings, none high or critical in shipped components. npm audit of the desktop
+  production dependencies: no high or critical finding.
+
+### 2026-12-22 (correction: OpenSSL in the converter; fixed for the next release)
+
+- **Correction.** The entry of 2026-11-09 (desktop 0.7.0) and later ones list OpenSSL 4.0.3 in the converter.
+  That was wrong: core's third-party build downloads prebuilt libraries from a shared cache keyed by library
+  name and recipe number, not by source version, and the recipe number was not changed with the OpenSSL pin.
+  Builds kept OpenSSL **4.0.1** (9 June 2026): measured in the server images 0.9.9 and 0.9.9-security.1 and
+  the docengine image (statically linked in `libkernel_network.so`). The desktop converter (wasm) is built by
+  the same mechanism and is presumed affected; the version string is not kept in the wasm binary. The other
+  libraries of the server image match their pinned versions (checked in the binaries: libpng 1.6.59,
+  libjpeg-turbo 3.2.1, zlib-ng 2.3.3, ICU 74, OpenJPEG 2.5.4).
+- **Assessment.** The converter uses OpenSSL as an HTTPS client (downloading documents and images) and for
+  hashing; it runs no TLS server and no QUIC, DTLS or CMP. Most of the advisories fixed after 4.0.1 are in
+  those areas. We found no critical issue reachable in this use, so the fix ships with the next release
+  rather than as a separate security update.
+- **Fix.** OpenSSL 4.0.4 (2026-12-01). The server and wasm builds now build every third-party library from
+  its pinned source (`REMOTE_CACHE_TYPE=none`), and a pin change must also change the recipe number. The
+  nightly CVE check of bundled C/C++ libraries now regenerates its inventory from the core sources every
+  night (44 components; it had been written by hand on 2026-11-09 and missed about 15 libraries).
+- **Pending for the release candidate:** OpenJPEG (a fix after 2.5.4, not yet released), HarfBuzz 8.5.0
+  (CVE-2026-113679 and CVE-2026-113680, fixed in 15.x), libxml2 2.15.4 (advisories of November and December
+  without an upstream fix yet).
+
+### 2026-12-21 (server security update 0.9.9-security.1)
+
+- **Current server image:** `ghcr.io/leag1234/elixiroffice-server:v0.9.9-security.1` (`sha256:a219de1166aa12d967a8809e29ca8f01eca775f91cb7892a03337e3ec239ff3f`). Source: release `v0.9.9-security.1`, archive SHA-256 `736ac2e98b72055314263db081f0aa0236ce269e345f74c3ffda6a6ff8190c01`. It replaces the 0.9.9 server image.
+- **Fix 1, PDF font subsetting:** when a document was converted or saved to PDF, the converter checked embedded CFF/Type2 font data too little. A crafted font could make it write outside an internal array (heap out-of-bounds write) and read outside several font tables. Severity high, no CVE. The 43 upstream fixes of the 9.3 maintenance branch (2026-12-09 to 2026-12-17) with their tests, in the public core branch `security/0.9.9-pdf-cff`.
+- **Fix 2, reconnect callback:** when a user reconnected to an editing session, the server could restore the callback address of another session whose record had been re-created. The session token now carries a hash of its own callback, and the version view keeps no client callback address. Severity medium, no CVE. Upstream fixes in the public server branch `security/0.9.9-reconnect-callback`.
+- **Document engine image:** `ghcr.io/leag1234/elixiroffice-docengine:0.9.9-security.1` (`sha256:a3c64420c6307e5cce39dde27dc391244eb757372ef048acc7cd4a386f9c647e`) carries fix 1; unit tests 71/71 and the hostile acceptance set 17/17 pass.
+- The desktop apps are not affected by fix 2. Fix 1 also concerns PDF export in the desktop apps of 0.9.9; it ships in the next desktop release.
+- **Checks (S1 and S2 passed, records in `security/gates/`):**
+  - PDF unit tests 49/49 (25 new), converter tests 821/821, server unit tests;
+  - health check, `POST /docbuilder` answers 403, the converter refuses requests without a token;
+  - Word, Excel and PowerPoint documents, and a document with an OpenType/CFF font, convert to PDF;
+  - Trivy: no critical or high finding in the server image and the Murena Office image (same results as 0.9.9);
+  - upstream 9.3 maintenance branch: the remaining new commits harden the document builder only, which is off by default.
+
 ### 2026-12-19 (release 0.9.9)
 
 - Pre-build security check (S1) ran on the release commit.

@@ -2,6 +2,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const {fixture}=require('./fixtures/update-test-kit.cjs');
+const {storeTest}=require('./fixtures/updater-platform.cjs');
 const {createEligibility}=require('../../desktop/update-package.cjs');
 const {createController}=require('../../desktop/update-controller.cjs');
 const {createCache}=require('../../desktop/update-cache.cjs');
@@ -74,7 +75,7 @@ test('controller reports each failing prepare step once',async()=>{
  assert.deepEqual(logged,['update-refused-download']);failing.dispose();
 });
 
-test('cache, transport, library, handoff and spawn failures expose their step reason',async()=>{
+storeTest('cache, transport, library, handoff and spawn failures expose their step reason',async()=>{
  const f=fixture(),dir=await directory(),root=path.join(dir,'cache'),c=createCandidate(f);
  const cache=createCache({...f,root,currentVersion:'0.3.2',now:()=>f.now});
  const first=await cache.begin(c),second=cache.begin(c),rejected=assert.rejects(second,error=>error.reason==='cache-lock');

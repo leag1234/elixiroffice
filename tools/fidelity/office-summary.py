@@ -46,7 +46,7 @@ for p in sorted(res.glob("*/result.json")):
     f = r.get("fonts") or {}
     ras = r.get("raster") or []
     cnt = max(pc.get("reference") or 0, pc.get("candidate") or 0)
-    sim = (sum(1 - x["diffInk"] if x.get("pageBoxWithinTolerance") else 0 for x in ras) / cnt) if cnt else None
+    sim = (sum((1 - x["diffInk"]) * x.get("paperMatch", 1.0) if x.get("pageBoxWithinTolerance") else 0 for x in ras) / cnt) if cnt else None
     ratio = (min(pc.get("reference") or 0, pc.get("candidate") or 0) / cnt) if cnt else None
     chov, pl = glyph_metrics(p.parent); place, place12 = pl if pl else (None, None)
     sc = r.get("diagnosticScore"); fb = False

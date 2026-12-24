@@ -28,6 +28,8 @@ async function launch({file,sourceExecutable=process.env.EO_SOURCE_ELECTRON,prof
  await fs.mkdir(path.join(root,'results'),{recursive:true});
  // Capture mode creates its own unique profile; its strict parser rejects debug flags.
  const applicationEnvironment={...process.env,DISPLAY:process.env.EO_DESKTOP_DISPLAY||':0',XAUTHORITY:path.join(root,'desktop.Xauthority'),EO_TEMP_LOCATION_CHECK:'0',EO_DESKTOP_PROFILE:directory,XDG_CONFIG_HOME:path.join(directory,'config'),XDG_DATA_HOME:path.join(directory,'data'),XDG_CACHE_HOME:path.join(directory,'cache'),GSETTINGS_BACKEND:'memory',GTK_USE_PORTAL:'0',LANG:'C.UTF-8',LC_ALL:'C.UTF-8',DBUS_SESSION_BUS_ADDRESS:'unix:path='+busPath(path.join(directory,'no-session-bus')),AT_SPI_BUS_ADDRESS:process.env.EO_NATIVE_A11Y?process.env.AT_SPI_BUS_ADDRESS:'unix:path='+busPath(path.join(directory,'no-a11y-bus'))};
+ // A logged-in Wayland session leaks WAYLAND_DISPLAY into the environment; with XDG_SESSION_TYPE=wayland Electron would attach to it (default socket wayland-0) instead of the owned X display.
+ if(process.platform==='linux'){delete applicationEnvironment.WAYLAND_DISPLAY;applicationEnvironment.XDG_SESSION_TYPE='x11';}
  if(process.env.EO_NATIVE_A11Y){
   assert.equal(process.platform,'linux','Owned native accessibility tests require Linux');
   cp.execFileSync('/usr/bin/python3',[path.join(__dirname,'native-dialog.py'),'--validate-bus'],{env:applicationEnvironment,timeout:5000,stdio:['ignore','pipe','pipe']});

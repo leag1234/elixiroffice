@@ -97,6 +97,10 @@ Then create a document or open a .docx, .xlsx, .pptx, .odt, .ods or .odp file, e
 
 On a Linux host with Docker and a public DNS name, download the deployment bundle from the [server release](https://github.com/leag1234/elixiroffice/releases/tag/v0.1.1) and follow its install guide: an init script generates the secrets, `docker compose up -d` downloads the image from `ghcr.io/leag1234/elixiroffice-server` and starts the suite behind HTTPS. The start page (local files, Murena Workspace and Nextcloud accounts) is off by default and has no user accounts of its own: enable it on a trusted network, behind a VPN or behind your own authentication. AI is off unless you configure it.
 
+## Stay informed
+
+Get ElixirOffice news first, new versions and what is coming next: **[follow the official ElixirOffice channel on Elixir Echo](https://elixirecho.org/app/#c=AerLgbJj9Hh6fXsa32fhM4ZMIE8LZHUuG9mpdfqtO-al2Nz-Eea65yOKAFENaSdb6wAAAAA)**.
+
 ## You might also be interested in
 
 **[Elixir Echo](https://github.com/leag1234/elixirecho)** ([elixirecho.org](https://elixirecho.org)), our new instant messenger and social network (Posts in your groups, experimental): end-to-end and post-quantum encryption, fully decentralized, with no account, no phone number and no central server. App for Android and /e/OS; it also works in any browser, on iPhone and on Windows, Mac and Linux computers. Echo is in beta.
@@ -109,6 +113,7 @@ Feature by feature, compared with LibreOffice and ONLYOFFICE: [docs/differences.
 
 | Version | Date | What it is |
 |---|---|---|
+| [Desktop 1.0.0 RC1](https://github.com/leag1234/elixiroffice/releases/tag/v1.0.0-rc.118) | 2026-12-24 | ElixirOffice 1.0.0 release candidate 1 (pre-release). |
 | [Desktop 0.9.9](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.9) | 2026-12-19 | ElixirOffice 0.9.9 release. |
 | [Desktop 0.9.8](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.8) | 2026-12-09 | ElixirOffice 0.9.8 release. |
 | [Desktop 0.9.7](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.7) | 2026-12-05 | ElixirOffice 0.9.7 release. |
@@ -181,6 +186,7 @@ Each release ships `elixiroffice-desktop-source.tar.gz` with its complete corres
 
 | Release | Public tag | Original product revision | Original DocumentServer revision |
 |---|---|---|---|
+| 1.0.0-rc.118 (build 118) | [v1.0.0-rc.118](https://github.com/leag1234/elixiroffice/tree/v1.0.0-rc.118) | `93e68c925cc7d84b49c40a204345216d279e6130` | `26b36111c78d8e8348aebbc81a62553958109d55` |
 | 0.9.9 (build 114) | [v0.9.9](https://github.com/leag1234/elixiroffice/tree/v0.9.9) | `27cb18c402ce7e227f672a075d65de182c47ef28` | `4f49487db56c7676823f021439e9389b184fde97` |
 | 0.9.8 (build 107) | [v0.9.8](https://github.com/leag1234/elixiroffice/tree/v0.9.8) | `664f588c5eb6583a0495ddfd83531bd4eaeb6f28` | `44f2e95b01f1807603b1b757f507d2530dec2ca4` |
 | 0.9.7 (build 103) | [v0.9.7](https://github.com/leag1234/elixiroffice/tree/v0.9.7) | `3d81eb69b12028db4b40bd25f6478629ac0b6290` | `53216a7d47e737a4aaaa30643072725d03c51e0a` |

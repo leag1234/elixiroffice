@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "gate": "S1",
+  "purpose": "pre-build",
+  "timestamp_utc": "2026-12-21T01:40:11.935472Z",
+  "version": "0.9.9-security.1",
+  "commit": "27cb18c402ce7e227f672a075d65de182c47ef28",
+  "archive_sha256": "736ac2e98b72055314263db081f0aa0236ce269e345f74c3ffda6a6ff8190c01",
+  "build_id": "plain 18ccbc54cbbb, murena c4c14ccd9c5a (hardy)",
+  "scanners": [
+    {
+      "scanner": "osv_canonical_sources",
+      "result": "reviewed",
+      "counts": {
+        "new_since_previous": 0,
+        "new_shipped_high_critical": 0,
+        "shipped_high_critical": 2
+      }
+    },
+    {
+      "scanner": "desktop_npm_audit_production",
+      "result": "reviewed",
+      "counts": {
+        "desktop_not_rebuilt": 1
+      }
+    },
+    {
+      "scanner": "trivy_plain_server_image",
+      "result": "pass",
+      "counts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 291,
+        "low": 31
+      }
+    },
+    {
+      "scanner": "trivy_murena_server_image",
+      "result": "pass",
+      "counts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 291,
+        "low": 31
+      }
+    },
+    {
+      "scanner": "electron_chromium_security_releases",
+      "result": "reviewed",
+      "counts": {
+        "desktop_not_rebuilt": 1
+      }
+    },
+    {
+      "scanner": "node_security_releases",
+      "result": "reviewed",
+      "counts": {
+        "server_pkg_deferred": 1
+      }
+    },
+    {
+      "scanner": "upstream_security_commits",
+      "result": "reviewed",
+      "counts": {
+        "cff_series_ported": 43,
+        "reconnect_callback_ported": 3,
+        "docbuilder_only_not_exposed": 17
+      }
+    },
+    {
+      "scanner": "vendored_c_cpp_libraries",
+      "result": "reviewed",
+      "counts": {
+        "unchanged_plan": 4
+      }
+    },
+    {
+      "scanner": "ubuntu_usns_server_base",
+      "result": "pass",
+      "counts": {
+        "high_critical_open": 0
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "PDF CFF font subsetting heap out-of-bounds write (upstream stable-9.3 2026-12-09..17)",
+      "component": "core PdfFile FontOTWriter (server images)",
+      "severity": "high",
+      "status": "fixed",
+      "reason": "core security/0.9.9-pdf-cff 2aea48e6 (43 upstream commits + 2 adaptations); pdffile_test 49/49, test_odf 821/821; CFF/OpenType document converts to PDF with embedded FontFile3 in both images; libPdfFile differs from 0.9.9."
+    },
+    {
+      "id": "reconnect restores another session callback (upstream d15ab08e, bb802228, 756eb779)",
+      "component": "server DocService",
+      "severity": "medium",
+      "status": "fixed",
+      "reason": "server security/0.9.9-reconnect-callback 6dbea132; jest 1199 pass."
+    },
+    {
+      "id": "doctrenderer docbuilder native object hardening (stable-9.3 2026-12-18, 17 commits after 7681ea1580)",
+      "component": "core doctrenderer",
+      "severity": "medium",
+      "status": "deferred",
+      "reason": "Only reachable through /docbuilder, off by default; /docbuilder answers 403 in both images. Next upstream merge."
+    },
+    {
+      "id": "Node.js 2026-12 security releases (server pkg)",
+      "component": "Node 24.23.0 in the pkg server binaries",
+      "severity": "high",
+      "status": "deferred",
+      "reason": "No pkg-fetch base binary 24.24.0 yet; owner approved deferral 2026-12-19; unchanged from 0.9.9."
+    },
+    {
+      "id": "GHSA-2mw9-3rwf-qwcg",
+      "component": "tedious 18.6.2 (server)",
+      "severity": "high",
+      "status": "deferred",
+      "reason": "Not affected: needs a hostile MSSQL server; the server uses PostgreSQL."
+    }
+  ],
+  "sources_checked": [
+    {
+      "source": "daily security review daily-open.md",
+      "date": "2026-12-20",
+      "result": "CFF + reconnect items opened, fixed in source before the build"
+    },
+    {
+      "source": "Euro-Office core stable-9.3 / server stable-9.3",
+      "date": "2026-12-21",
+      "result": "no new commits after 2026-12-18"
+    },
+    {
+      "source": "OSV nightly latest.md",
+      "date": "2026-12-21",
+      "result": "new since previous: 0"
+    }
+  ],
+  "operator": "lead"
+}

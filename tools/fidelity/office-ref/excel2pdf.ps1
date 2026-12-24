@@ -1,5 +1,6 @@
 # excel2pdf.ps1 - export every C:\eo-ref\inx\*.xlsx (whole workbook, file's own page setup/print areas) to C:\eo-ref\outx\<name>.pdf + .json via desktop Excel (COM).
 # Run inside the interactive session (scheduled task eo-excel2pdf). Writes outx\run.log and outx\done.marker.
+# Layout uses the "Microsoft Print to PDF" printer (all paper sizes), recorded as "printer" in the .json.
 $ErrorActionPreference = 'Continue'
 $in = 'C:\eo-ref\inx'; $out = 'C:\eo-ref\outx'
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -29,6 +30,14 @@ foreach ($f in $files) {
       # Open(Filename, UpdateLinks=0 never, ReadOnly=true, Format, Password, WriteResPassword, IgnoreReadOnlyRecommended=true, ..., AddToMru=false)
       $m = [Type]::Missing
       $wb = $x.Workbooks.Open($src, 0, $true, $m, $m, $m, $true, $m, $m, $m, $false, $m, $false)
+      # Lay out on the Windows PDF printer, not the default printer: a real printer without A3 (or another size)
+      # makes Excel print those sheets on A4, which ElixirOffice (printer-independent PDF export) does not do.
+      # Excel needs the localized port name ("on" / "sur" / ...); try the known forms.
+      $r.default_printer = $x.ActivePrinter
+      $port = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Devices').'Microsoft Print to PDF' -replace '^winspool,', ''
+      foreach ($w in @('on', 'sur', 'auf', 'en', 'su')) { try { $x.ActivePrinter = "Microsoft Print to PDF $w $port"; break } catch {} }
+      $r.printer = $x.ActivePrinter
+      if ($r.printer -notlike 'Microsoft Print to PDF*') { throw "cannot select Microsoft Print to PDF (active: $($r.printer))" }
       $r.sheets = $wb.Sheets.Count
       $vis = 0; foreach ($s in $wb.Sheets) { if ($s.Visible -eq -1) { $vis++ } }
       $r.visible_sheets = $vis

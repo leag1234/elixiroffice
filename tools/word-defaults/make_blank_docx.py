@@ -90,17 +90,27 @@ def cstyle(sid, name, rpr, prio, link=None, qformat=True):
     return s.replace(' w:customStyle="0"', '') + f'<w:rPr>{rpr}</w:rPr></w:style>'
 
 
-def styles_xml(lang, rpr_extra, ppr_extra, latent):
+def styles_xml(lang, rpr_extra, ppr_extra, latent, ja=False):
     out = [f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles {W}>']
-    out.append('<w:docDefaults><w:rPrDefault><w:rPr>'
-               '<w:rFonts w:asciiTheme="minorHAnsi" w:eastAsiaTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorBidi"/>'
-               f'<w:sz w:val="22"/><w:szCs w:val="22"/>{lang}{rpr_extra}</w:rPr></w:rPrDefault>'
-               f'<w:pPrDefault><w:pPr>{ppr_extra}<w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault>'
-               '</w:docDefaults>')
+    if ja:
+        rpr = ('<w:rFonts w:asciiTheme="minorHAnsi" w:eastAsiaTheme="minorEastAsia" w:hAnsiTheme="minorHAnsi" w:cstheme="minorBidi"/>'
+               '<w:kern w:val="2"/><w:sz w:val="21"/><w:szCs w:val="22"/>'
+               '<w:lang w:val="en-US" w:eastAsia="ja-JP" w:bidi="ar-SA"/>')
+        ppr = ppr_extra
+    else:
+        rpr = ('<w:rFonts w:asciiTheme="minorHAnsi" w:eastAsiaTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorBidi"/>'
+               f'<w:sz w:val="22"/><w:szCs w:val="22"/>{lang}{rpr_extra}')
+        ppr = f'{ppr_extra}<w:spacing w:after="160" w:line="259" w:lineRule="auto"/>'
+    out.append(f'<w:docDefaults><w:rPrDefault><w:rPr>{rpr}</w:rPr></w:rPrDefault>'
+               f'<w:pPrDefault><w:pPr>{ppr}</w:pPr></w:pPrDefault></w:docDefaults>')
     out.append(latent)
-    out.append('<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>')
+    normal_ppr = '<w:widowControl w:val="0"/><w:jc w:val="both"/>' if ja else ''
+    out.append(f'<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>{normal_ppr}</w:style>')
     for lvl, before, col, size, ital in HEADINGS:
-        rpr = MAJOR + (ITAL if ital else '') + col + (sz(size) if size else '')
+        if ja:
+            rpr = MAJOR + (sz(24) if lvl == 1 else sz(21))
+        else:
+            rpr = MAJOR + (ITAL if ital else '') + col + (sz(size) if size else '')
         ppr = f'<w:keepNext/><w:keepLines/><w:spacing w:before="{before}" w:after="0"/><w:outlineLvl w:val="{lvl - 1}"/>'
         out.append(pstyle(f'Heading{lvl}', f'heading {lvl}', ppr, rpr, prio=9, link=f'Heading{lvl}Char',
                           hidden_until_used=lvl > 1))
@@ -112,7 +122,10 @@ def styles_xml(lang, rpr_extra, ppr_extra, latent):
     out.append('<w:style w:type="numbering" w:default="1" w:styleId="NoList"><w:name w:val="No List"/><w:uiPriority w:val="99"/>'
                '<w:semiHidden/><w:unhideWhenUsed/></w:style>')
     for lvl, before, col, size, ital in HEADINGS:
-        rpr = MAJOR + (ITAL if ital else '') + col + (sz(size) if size else '')
+        if ja:
+            rpr = MAJOR + (sz(24) if lvl == 1 else sz(21))
+        else:
+            rpr = MAJOR + (ITAL if ital else '') + col + (sz(size) if size else '')
         out.append(f'<w:style w:type="character" w:customStyle="1" w:styleId="Heading{lvl}Char"><w:name w:val="Heading {lvl} Char"/>'
                    f'<w:basedOn w:val="DefaultParagraphFont"/><w:link w:val="Heading{lvl}"/><w:uiPriority w:val="9"/>'
                    f'<w:rPr>{rpr}</w:rPr></w:style>')
@@ -184,16 +197,23 @@ SCRIPTS_MINOR = {"Jpan": "游明朝", "Hans": "等线", "Arab": "Arial", "Hebr":
                  "Viet": "Arial"}
 
 
-def font_scheme():
-    def block(tag, latin):
-        s = f'<a:{tag}><a:latin typeface="{latin}" panose="{"020F0302020204030204" if tag == "majorFont" else "020F0502020204030204"}"/>' \
+def font_scheme(ja=False):
+    def block(tag, latin, panose=None):
+        panose_attr = f' panose="{panose}"' if panose else ''
+        s = f'<a:{tag}><a:latin typeface="{latin}"{panose_attr}/>' \
             '<a:ea typeface=""/><a:cs typeface=""/>'
         for script, face in SCRIPTS_MAJOR:
             if tag == "minorFont":
                 face = SCRIPTS_MINOR.get(script, face)
             s += f'<a:font script="{script}" typeface="{face}"/>'
         return s + f'</a:{tag}>'
-    return '<a:fontScheme name="Office">' + block("majorFont", "Calibri Light") + block("minorFont", "Calibri") + '</a:fontScheme>'
+    if ja:
+        return ('<a:fontScheme name="Office">' +
+                block("majorFont", "游ゴシック Light", "020B0300000000000000") +
+                block("minorFont", "游明朝", "02020400000000000000") + '</a:fontScheme>')
+    return ('<a:fontScheme name="Office">' +
+            block("majorFont", "Calibri Light", "020F0302020204030204") +
+            block("minorFont", "Calibri", "020F0502020204030204") + '</a:fontScheme>')
 
 
 FONT_TABLE = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:fonts {W}>'
@@ -209,8 +229,9 @@ def convert(path):
         items = [(i, z.read(i.filename)) for i in z.infolist()]
     files = {i.filename: d for i, d in items}
     st = files['word/styles.xml'].decode('utf-8')
-    lang = re.search(r'<w:lang [^>]*/>', st)
-    lang = lang.group(0) if lang else '<w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="ar-SA"/>'
+    lang_match = re.search(r'<w:lang [^>]*/>', st)
+    lang = lang_match.group(0) if lang_match else '<w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="ar-SA"/>'
+    ja = 'w:eastAsia="ja-JP"' in lang or 'w:val="ja-JP"' in lang
     rpr_default = re.search(r'<w:rPrDefault>(.*?)</w:rPrDefault>', st, re.S)
     rpr_extra = ''
     if rpr_default and 'w14:ligatures' in rpr_default.group(1):
@@ -219,14 +240,18 @@ def convert(path):
     ppr_extra = '<w:bidi/>' if ppr_default and '<w:bidi/>' in ppr_default.group(1) else ''
     latent = re.search(r'<w:latentStyles.*?</w:latentStyles>', st, re.S)
     latent = latent.group(0) if latent else ''
-    files['word/styles.xml'] = styles_xml(lang, rpr_extra, ppr_extra, latent).encode('utf-8')
+    files['word/styles.xml'] = styles_xml(lang, rpr_extra, ppr_extra, latent, ja=ja).encode('utf-8')
 
     th = files['word/theme/theme1.xml'].decode('utf-8')
     th = re.sub(r'<a:clrScheme .*?</a:clrScheme>', CLR_SCHEME, th, flags=re.S)
-    th = re.sub(r'<a:fontScheme .*?</a:fontScheme>', font_scheme(), th, flags=re.S)
+    th = re.sub(r'<a:fontScheme .*?</a:fontScheme>', font_scheme(ja=ja), th, flags=re.S)
     th = re.sub(r'(<a:theme [^>]*name=")[^"]*(")', r'\1Office Theme\2', th)
     files['word/theme/theme1.xml'] = th.encode('utf-8')
     files['word/fontTable.xml'] = FONT_TABLE.encode('utf-8')
+    if ja:
+        files['word/document.xml'] = files['word/document.xml'].decode('utf-8').replace(
+            '<w:docGrid w:linePitch="360"/>', '<w:docGrid w:type="lines" w:linePitch="360"/>'
+        ).encode('utf-8')
 
     tmp = path + '.tmp'
     with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as z:

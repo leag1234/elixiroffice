@@ -65,6 +65,17 @@ test('final-component links are rejected and case-distinct Linux files remain di
  if(one.keys.some(k=>k.startsWith('inode:')&&two.keys.includes(k)))return;
  files.claim('lower',one);assert.equal(files.owner(two),null);
 });
+test('opening a symbolic link opens the document it points to (#198)',async t=>{
+ const {root,a,files}=await fixture(t),alias=path.join(root,'symbolic.docx');await fs.symlink(a,alias);
+ let seen;
+ const first=await files.open(alias,async file=>{seen=file.target;return {documentId:'A'};});
+ assert.equal(first.existing,false);assert.equal(seen,await fs.realpath(a));
+ const again=await files.open(a,()=>{throw Error('Duplicate preparation');});
+ assert.equal(again.documentId,'A');assert.equal(again.existing,true);
+ const viaLink=await files.open(alias,()=>{throw Error('Duplicate preparation');});
+ assert.equal(viaLink.documentId,'A');assert.equal(viaLink.existing,true);
+ await assert.rejects(files.reserve('B',alias),/regular file|open|another tab/);
+});
 test('a newly created destination alias of another open document is rejected before write',async t=>{
  const {root,a,files}=await fixture(t);files.claim('A',await identity(a));
  const target=path.join(root,'new.docx'),lease=await files.reserve('B',target);await fs.link(a,target);

@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('eoDesktop', Object.freeze({
   pastedImage: url => ipcRenderer.invoke('eo:pasted-image', url),
   odfEnvelope: (bytes, password) => ipcRenderer.invoke('eo:odf-envelope', bytes, password),
   openLocalLink: url => ipcRenderer.invoke('eo:open-local-link', url),
+  saveErrorReport: report => ipcRenderer.invoke('eo:error-report', report),
   locale: () => ipcRenderer.invoke('eo:locale'),
   identity: () => ipcRenderer.invoke('eo:identity'),
   desktopReady: () => ipcRenderer.invoke('eo:desktop-ready'),

@@ -185,6 +185,14 @@ def verify_runtime(folder, expected, kind=None):
             raise ValueError("Runtime checksum mismatch: " + name)
     return {"path": str(folder), **expected, "artifacts": manifest["artifacts"]}
 
+def runtime_core_mismatch(full, pdf, core):
+    stale = []
+    for kind, runtime in (("full", full), ("pdf", pdf)):
+        manifest = json.loads((Path(runtime["path"]) / "manifest.json").read_text())
+        if manifest.get("core_commit") != core:
+            stale.append(kind + " runtime from core " + str(manifest.get("core_commit")))
+    return stale
+
 def output_path(date, label):
     datetime.date.fromisoformat(date)
     if label and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,40}", label):
@@ -727,6 +735,7 @@ def parser():
     p.add_argument("--targets", default="linux,windows,mac")
     p.add_argument("--build-only", action="store_true", help="Explicit partial preview; never returns a complete candidate")
     p.add_argument("--security-gate-record", type=Path, help="S1 record to enforce; default is the product repository record")
+    p.add_argument("--allow-stale-runtime", action="store_true", help="Internal test builds only: accept wasm runtimes built from another core than the DocumentServer core pin; refused with --signed-updates")
     p.add_argument("--signed-updates", choices=["owner-signed-v1"], help="Explicit future signed-feed mode; default remains no feeds")
     p.add_argument("--signed-update-sequence", type=int)
     p.add_argument("--signed-update-issued-at", type=int, help="UTC epoch milliseconds")
@@ -774,6 +783,11 @@ def make_plan(args):
     pdf = verify_runtime(args.pdf_release or args.wasm_artifacts / pdf_pin["artifact_version"], pdf_pin, "pdf")
     if full["artifact_version"] == pdf["artifact_version"]:
         raise ValueError("Full converter and PDF-only release must be distinct")
+    # Both wasm runtimes must be built from the core pinned by DocumentServer: on 2026-12-24 the PDF-only
+    # runtime was found still built from the 0.8.0 core, so desktop PDF export missed core security fixes.
+    stale = runtime_core_mismatch(full, pdf, modules["core"])
+    if stale and (args.signed_updates or not args.allow_stale_runtime):
+        raise ValueError("Wasm runtime built from another core than the DocumentServer core pin " + modules["core"] + ": " + ", ".join(stale) + ". Rebuild it with tools/wasm/build.sh (PDF_ONLY=1 for the PDF runtime) and update its pin.")
     output = output_path(args.date, args.label)
     if output.exists() or output.is_symlink() or output.parent.is_symlink():
         raise ValueError("Output already exists; never overwrite a prior candidate")

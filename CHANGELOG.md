@@ -1,5 +1,23 @@
 # Changelog
 
+## Desktop 1.0.0 — release candidate 1 (1.0.0-rc.118), published 2026-12-24
+
+- Word, Japanese and Chinese: indents in characters (字) and spacing in lines (行) from Word documents are laid out as in Word: 1 字 is the font size of the paragraph text and 1 行 the line pitch of the document grid (12 pt without a grid), and they are kept on save. With the interface in Japanese or Chinese, the Paragraph dialog and the right panel show and accept these units; a length typed in mm or pt stays a length (#203).
+- Word, Japanese: the Paragraph dialog uses Word's labels and the full line spacing list (Single, 1.5 lines, Double, At least, Exactly, Multiple), and a new blank document uses Word's ja-JP defaults (Yu Mincho 10.5 pt, justified, no paragraph spacing, 18 pt line grid) (#203).
+- Word: decimal and bar tab stops are laid out like Word, and the Tabs dialog uses Word's labels (#204). Right-click > Paragraph... opens the same Paragraph dialog as the ribbon (#205).
+- Word: the page, column and section break marks shown with non-printing characters follow the interface language (#206). Clicking in the left margin selects a line in headers and footers too (#207).
+- Word: the Multiple Pages zoom now shows several pages side by side, like Word, and One Page shows the top of the page after Page Width or 100%. Page Down and Page Up stop at the top of each page instead of moving by one window height (#209, #210).
+- PDF viewer: characters of some embedded fonts (CID fonts without a glyph map, for example the minus sign in some exported PDFs) were not drawn: fixed (#208).
+- Japanese interface: the labels of the print panel no longer wrap, and the Margins dialog uses Excel's labels in the spreadsheet editor (#202, #135, #149).
+- Excel: in workbooks marked "recalculate on open" (common for files written by scripts and exports), links to other workbooks opened as #REF! or 0, and VBA functions, WEBSERVICE, RTD and CUBE functions showed #NAME? instead of their saved values; saving then lost the real values (since 0.9.9). They now keep their values (also in cells that use them, and in defined names that contain them), the file's iterative calculation settings are used, and such files open faster. If this recalculation fails (for example a name that refers to itself), the workbook still opens.
+- Excel: printing and PDF export of long sheets again use Excel's row height (since 0.9.9 some sheets fitted two extra rows per page and printed one page less than Excel), and "Fit to N pages tall" now counts wrapped-text rows at their real height and the repeated title rows, like Excel.
+- When the editor runs into an internal problem, an Office-style dialog now explains that your changes are kept and offers Save a Copy; Show details gives a short technical report (no document content, no file names) that you can copy or use to report the problem on GitHub. Nothing is sent automatically; the desktop app also keeps the last reports in a local log.
+- OpenDocument files protected with a password in recent LibreOffice versions (24.8 and later: AES-256-GCM with Argon2id, whole-package encryption) now open; before, they could not be opened at all (#16).
+- Excel: printing and PDF export no longer add blank pages at the end of a sheet (for example a last column strip that only a long header reaches); blank pages between pages with content are still printed, as in Excel.
+- Excel: sheets that Excel prints on Letter paper (saved with printer settings but without an explicit paper size) are now printed and exported on Letter instead of A4, so page breaks and page counts match Excel.
+- PowerPoint: symbols typed in Wingdings inside text (for example the arrow in "→ text") were not drawn when Wingdings is not installed; text typed into a picture placeholder now has the bullet, size and alignment of the slide master; picture bullets on empty lines are spaced and placed like in PowerPoint.
+- Security: OpenSSL 4.0.4 in the converter (server and desktop). The server images up to 0.9.9-security.1 contained OpenSSL 4.0.1 instead of the 4.0.3 listed in SECURITY.md, and the desktop converter is presumed affected too: the build reused a prebuilt library from a shared cache. Third-party libraries are now always built from their pinned sources; see SECURITY.md.
+
 ## Desktop 0.9.9 — published 2026-12-19
 
 - Presentations: typing a hyphen or a space in a shape or a text box showed "An error occurred while working with the document" and blocked editing, since 0.9.8: fixed (#193).

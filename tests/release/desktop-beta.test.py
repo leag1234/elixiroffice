@@ -57,6 +57,18 @@ class ReleaseInputs(unittest.TestCase):
         spec.loader.exec_module(module)
         return module
 
+    def test_both_wasm_runtimes_must_come_from_the_pinned_core(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtimes = {}
+            for kind, core in (("full", "a" * 40), ("pdf", "b" * 40)):
+                folder = Path(tmp) / kind
+                folder.mkdir()
+                (folder / "manifest.json").write_text(json.dumps({"core_commit": core}))
+                runtimes[kind] = {"path": str(folder)}
+            self.assertEqual(release.runtime_core_mismatch(runtimes["full"], runtimes["pdf"], "a" * 40),
+                             ["pdf runtime from core " + "b" * 40])
+            self.assertEqual(release.runtime_core_mismatch(runtimes["full"], runtimes["full"], "a" * 40), [])
+
     def test_build_python_commands_are_private_and_ignore_user_pip_configuration(self):
         helper = self.build_python()
         root, cache = Path("/owned source"), Path("/owned cache")

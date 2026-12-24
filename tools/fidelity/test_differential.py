@@ -253,6 +253,26 @@ class DifferentialTests(unittest.TestCase):
         self.assertLess(results[1]["diagnosticScore"], 100,
                         "Real page-box change must remain visible and penalized")
 
+    def test_other_paper_size_is_fitted_into_the_reference_page(self):
+        from pypdf import PdfReader, PdfWriter
+        a = self.root / "fit-base.pdf"
+        pdf(a, [[(20, 170, "ALPHA")]])
+        same = compare(a, a, self.root / "fit-same")
+        self.assertFalse(same["raster"][0]["fittedToReferencePage"])
+        self.assertNotIn("fitScale", same["raster"][0])
+        page = PdfReader(a).pages[0]
+        page.mediabox.upper_right = (300, 250)
+        bigger = self.root / "fit-bigger.pdf"
+        writer = PdfWriter()
+        writer.add_page(page)
+        with bigger.open("wb") as stream:
+            writer.write(stream)
+        result = compare(a, bigger, self.root / "fit-bigger")
+        entry = result["raster"][0]
+        self.assertTrue(entry["fittedToReferencePage"])
+        self.assertLess(entry["fitScale"], 1.0)
+        self.assertEqual(entry["candidatePixels"], entry["referencePixels"])
+
     def test_partial_batch_does_not_look_complete(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location("batch", HERE / "differential-batch.py")

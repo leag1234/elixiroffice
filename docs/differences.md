@@ -134,6 +134,7 @@ Learn more: [Storage](storage.md), [Server install guide](install-server.md) and
 | Interface and dictionaries | 45 interface languages, 49 spelling dictionaries and a thesaurus in 17 languages. | — | — |
 | Spelling correction | Right-click gives up to five suggestions, Ignore All, Add to Dictionary and a Language menu; F7 jumps to the next error. | Suggestions in the context menu and a user dictionary (desktop only). | Three suggestions with "More variants"; add to dictionary in the desktop app only. |
 | Language dialog | Word's Language dialog with recent languages, search and "Do not check spelling or grammar". | A Language dialog under Tools > Language. | A 250-entry language list. |
+| Japanese and Chinese paragraph units | Indents in characters (字) and spacing in lines (行) from Word documents are laid out and saved like Word; the Paragraph dialog shows and accepts them in the Japanese and Chinese interface. | Character and line units when Asian language support is on. | Lengths only: character units from Word documents are not applied. |
 
 Learn more: [Thesaurus](thesaurus.md) and [Interface notes](ui.md).
 

@@ -71,5 +71,12 @@ class SecurityGateTest(unittest.TestCase):
         self.assertEqual(gate.check_record(self.path, "S1", VERSION, COMMIT, now=NOW)["gate"], "S1")
 
 
+    def test_release_versions(self):
+        for version in ("1.2.3", "1.2.3-rc.2", "0.9.9-security.1"):
+            self.assertEqual(gate.validate_version(version), version)
+        for version in ("1.2", "1.2.3-security", "1.2.3-security.0", "1.2.3-beta.1"):
+            with self.assertRaises(ValueError):
+                gate.validate_version(version)
+
 if __name__ == "__main__":
     unittest.main()

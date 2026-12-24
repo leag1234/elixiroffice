@@ -88,6 +88,10 @@ The SSH mode remains available for already-authorized endpoints: --mac-host/--ma
 
 Only four actual artifacts and successful Linux/Mac packaged gates yield review-candidate/exit0. Explicit partial/local-export builds remain exit2; failed phases retain logs/state failed/exit1. A completed installer is never a feature or platform acceptance.
 
+## Converter test suite (test_odf)
+
+Before the release candidate, build and run the native core gtest suite OdfFile/Test/test_odf on the exact core revision of the archive, and require 0 failures (821 tests on 2026-12-20). The desktop unit suite does not cover it: 0.9.9 shipped with 17 failing converter tests, left by the December upstream merge and found on 2026-12-20. Build on fire in a CMake build dir configured on a core worktree (`make -j8 test_odf`), then run `../test_odf` from `test_odf/run` with `LD_LIBRARY_PATH` set to the build's `package` directory. Record the count in the release notes of the packet; a failure blocks the release unless the lead documents it as a pre-existing, accepted gap.
+
 ## Validation records
 
 2026-10-12 previews are retained as historical partial outputs; their old runtime overrides and frozen drivers are recorded, not current defaults. Their test desktop matrix was5/6 and native PDF failed.

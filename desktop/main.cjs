@@ -42,6 +42,7 @@ registry.on('changed',windowId=>{
 const fonts = new Fonts({report:error=>{void safety.log('font-error');void safety.log(error?.code)}});
 const captureConsoleError=console.error.bind(console);
 const safety=require('./safety-log.cjs').create(()=>app.getPath('userData'));
+const errorReports=require('./error-report-log.cjs').create(()=>app.getPath('userData'));
 const appImageBackups=require('./appimage-backups.cjs');let backupCleanup=null;
 let saveDiagnostics,openDiagnostics,openTrace=0;
 safety.install(process,console,async()=>{
@@ -81,7 +82,7 @@ let captureOptions,captureStartupError;
 let languageInfo,defaultDocumentLanguage;
 function documentLanguage(){return captureOptions?languageInfo.language:defaultDocumentLanguage;}
 const fatalFallback={fatalMessage:'ElixirOffice encountered an unexpected problem and needs to close.',fatalDetail:'Changes not yet saved may be lost. Open the app again to continue.',close:'Close'};
-const tabEnglish={...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./interface-size-strings.json'),exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
+const tabEnglish={...require('./tab-strings.json'),...require('./update-strings.cjs'),...require('./display-language-strings.cjs'),...require('./lock-strings.cjs'),...require('./picture-strings.cjs'),...require('./interface-size-strings.json'),exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.',linkMissing:'The file does not exist or cannot be reached.',linkDenied:'A link cannot open programs, scripts or installers.',linkRelative:'This link is relative to the document: save the document first.',linkFailed:'The file could not be opened.',linkConfirm:'Open this file with its default application?',linkOpen:'Open',aiPrivateHttp:'This connection is not encrypted. Use it only on a network you trust.',cancel:'Cancel'};
 function localizedStrings(){
  const strings={...languageInfo?.strings};
  for(const [key,value] of Object.entries(tabEnglish))if(typeof strings[key]!=='string'||!strings[key].trim())strings[key]=value;
@@ -981,7 +982,7 @@ async function start() {
   ses.setPermissionCheckHandler((_wc,permission,origin)=>ownFullscreen(permission,origin));
   ses.setPermissionRequestHandler((_wc,permission,callback,details)=>callback(ownFullscreen(permission,details?.requestingUrl)));
   ses.on('will-download',(event,item)=>{
-   const options=require('./picture-download.cjs').decide({url:item.getURL(),filename:item.getFilename(),size:item.getTotalBytes(),origin:resources.ORIGIN,picturesDir:app.getPath('pictures')});
+   const options=require('./picture-download.cjs').decide({url:item.getURL(),filename:item.getFilename(),size:item.getTotalBytes(),origin:resources.ORIGIN,picturesDir:app.getPath('pictures'),strings:localizedStrings()});
    if(!options){event.preventDefault();return;}
    item.setSaveDialogOptions(options);
   });
@@ -1044,6 +1045,7 @@ async function start() {
   handle('restart',()=>{if(captureOptions||quitPending||systemExiting)return false;return quitApplication('restart',{restart:true});});
   // Authorized top-frame action, with no renderer-supplied clipboard text.
   handle('copy-save-diagnostics',async()=>{await Promise.all([saveDiagnostics.flush(),openDiagnostics.flush()]);clipboard.writeText(saveDiagnostics.text()+'\n'+openDiagnostics.text());return true;});
+  handle('error-report',async report=>{if(typeof report!=='string')return false;await errorReports.append(report);return true;});
   handle('locale',async()=>{const document=registry.context();return {...languageInfo,documentLanguage:documentLanguage(),strings:localizedStrings(),capture:!!captureOptions,region:captureOptions?undefined:locale.region(app.getSystemLocale?.()||app.getPreferredSystemLanguages?.()?.[0]),measurementUnit:(()=>{try{return measurementUnits.systemMeasurementUnit(process.platform,(key,type)=>systemPreferences.getUserDefault(key,type))}catch{return null}})(),warm:document.state.warm===true};});
   handle('capture-locale',async language=>{
     if(!captureOptions||!captureOptions.locales.includes(language))throw Error('Capture locale unavailable');

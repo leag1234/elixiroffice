@@ -40,7 +40,11 @@ WASM_3RDPARTY="openssl-hash,hunspell,brotli,cryptopp,freetype,harfbuzz,hyphen,ic
 
 log() { printf '\n== %s\n' "$*"; }
 dk() {
+  # REMOTE_CACHE_TYPE=none: build every third-party library from its pinned source. The default
+  # remote cache (Euro-Office eo-build-assets) is keyed by library name and recipe number, not by
+  # source pin, and handed back OpenSSL 4.0.1 while core pinned 4.0.3 (found 2026-12-22).
   docker run --rm -u "$(id -u):$(id -g)" -e HOME=/w/home -e EM_CACHE=/w/em-cache -e CCACHE_DIR=/w/ccache \
+    -e REMOTE_CACHE_TYPE=none \
     -v "$WORK:/w" -v "$HERE:/tools:ro" -w /w "$IMAGE" bash -euo pipefail -c "$*"
 }
 
@@ -91,6 +95,8 @@ for v in $VARIANTS; do
   # The Docker daemon filters EM_CACHE, and Emscripten 5.0.4's ICU port has a
   # cache-order bug when libicu_common.a already exists. Prewarm the complete
   # ICU port explicitly and pass the cache location to every emcc invocation.
+  # A fresh cache has no sysroot/lib/pkgconfig yet, and the ICU port writes icu.pc there.
+  mkdir -p "$WORK/em-cache/sysroot/lib/pkgconfig"
   dk "emcc --cache=/w/em-cache --cflags -sUSE_ICU=1 >/w/build/emcc-icu.log 2>&1"
   # Parallel compiles can race while the Emscripten ICU port fills its cache.
   # Retry up to four times; a real compile error still fails every attempt.

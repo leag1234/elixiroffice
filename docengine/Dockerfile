@@ -15,7 +15,7 @@ LABEL org.opencontainers.image.title="docengine" \
       org.opencontainers.image.source="${SOURCE_URL}" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 
-RUN apt-get update     && apt-get install -y --no-install-recommends python3 libstdc++6 libgcc-s1 poppler-utils fontconfig     && rm -rf /var/lib/apt/lists/*
+RUN apt-get update     && apt-get install -y --no-install-recommends python3 libstdc++6 libgcc-s1 libatomic1 poppler-utils fontconfig     && rm -rf /var/lib/apt/lists/*
 
 # Keep the server image layout: bin/ at server/FileConverter/bin so that
 # ../../../sdkjs in DoctRenderer.config resolves to /opt/docengine/sdkjs.

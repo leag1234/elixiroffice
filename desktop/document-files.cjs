@@ -23,6 +23,14 @@ async function identity(filename,{missing=false,platform=process.platform}={}){
  if(stat.ino!==0n)keys.push('inode:'+stat.dev+':'+stat.ino);
  return {target,keys,absent:false};
 }
+// Opening: the user chose this name, also when it is a symbolic link (#198). Open the document
+// it points to, as files.read does. Save destinations (reserve) still refuse a final-component link.
+async function openTarget(filename){
+ if(typeof filename!=='string'||!filename)return filename;
+ const target=validatePath(path.resolve(filename));
+ let stat;try{stat=await fs.lstat(target);}catch{return target;}
+ return stat.isSymbolicLink()?validatePath(await fs.realpath(target)):target;
+}
 class DocumentFiles{
  #claims=new Map();#documents=new Map();#opens=new Map();#reservations=new Map();#uncertain=new Map();#now;#platform;
  constructor({now=Date.now,platform=process.platform}={}){this.#now=now;this.#platform=platform;}
@@ -68,7 +76,7 @@ class DocumentFiles{
  }
  async open(filename,create){
   await this.#refreshPending();
-  const file=await this.#identity(filename),owner=this.owner(file);
+  const file=await this.#identity(await openTarget(filename)),owner=this.owner(file);
   if(owner)return {documentId:owner,existing:true};
   this.#assert(file.keys,null);
   const pending=file.keys.map(key=>this.#opens.get(key)).find(Boolean);
