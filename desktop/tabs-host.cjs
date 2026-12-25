@@ -3,6 +3,7 @@
 const path=require('node:path');
 const STRIP_HEIGHT=44;
 const {policy,COMPACT_HEIGHT}=require('./window-chrome.cjs');
+const networkPolicy=require('./network-policy.cjs');
 function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,root,shellURL,strings,language,direction,actions,navigation=()=>({openInTabs:true}),diagnostics=()=>{},geometry={},interfaceScale=()=>1,platform=process.platform,chrome=()=>({})}){
  let compactDisabled=false,disableReady;const idleWaiters=new Set(),overlayHeights=new WeakMap();
  const reportFailure=owner=>{try{Promise.resolve(actions.failure?.(owner)).catch(()=>{});}catch{}};
@@ -86,7 +87,7 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
    minimized:window.isMinimized?.()===true,fullScreen:window.isFullScreen?.()===true,visible:window.isVisible?.()!==false,focused:window.isFocused?.()!==false};
  }
  function construct(frame,placement,hidden=false){
-  return new BrowserWindow({width:1360,height:960,...placement?.bounds,...frame.windowOptions,...(hidden?{show:false}:{}),title:'ElixirOffice',webPreferences:{session,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false,preload:path.join(root,'tabs-preload.cjs')}});
+  return new BrowserWindow({width:1360,height:960,...placement?.bounds,...frame.windowOptions,...(hidden?{show:false}:{}),title:'ElixirOffice',webPreferences:networkPolicy.webPreferences({session,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false,preload:path.join(root,'tabs-preload.cjs')})});
  }
  function bindWindow(owner,window){
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
@@ -208,7 +209,7 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
  function addDocument(owner,{preload,state={},name=''}={}){
   registry.assertCapacity(strings().tabLimit);
   const started=performance.now();
-  const view=new WebContentsView({webPreferences:{session,backgroundThrottling:false,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false,preload:preload||path.join(root,'preload.cjs')}});
+  const view=new WebContentsView({webPreferences:networkPolicy.webPreferences({session,backgroundThrottling:false,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false,preload:preload||path.join(root,'preload.cjs')})});
   diagnostics({stage:'view-create',durationMs:performance.now()-started,outcome:'ok'});
   let document;
   try{

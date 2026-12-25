@@ -26,7 +26,7 @@ function create({document:doc=window.document,bridge,t,path}){
   const candidate=value.install,phases=['available','preparing','ready','installing','error'];
   const install=candidate&&typeof candidate==='object'&&phases.includes(candidate.phase)&&
    (candidate.percent===null||Number.isInteger(candidate.percent)&&candidate.percent>=0&&candidate.percent<=100)&&
-   [null,'prepare','install'].includes(candidate.error)&&[null,'appimage-parent-not-owned','appimage-not-writable','not-packaged','unknown'].includes(candidate.reason)?candidate:null;
+   [null,'prepare','install'].includes(candidate.error)&&[undefined,null,'appimage-parent-not-owned','appimage-not-writable','not-packaged','unknown'].includes(candidate.reason)?candidate:null;
   const signature=[value.version,install?.phase,install?.percent,install?.error,install?.reason].join('|');
   if(root&&current?.signature===signature)return;
   const focusedAction=root?.contains(doc.activeElement)?doc.activeElement.dataset.releaseAction:null;

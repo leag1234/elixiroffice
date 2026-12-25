@@ -57,10 +57,21 @@ overlay() {
   if [ "${THEME:-elixiroffice}" = murenaoffice ]; then python3 "$REPO/tools/rebrand/murena-ui.py" "$DS/web-apps"; fi
 }
 
+fresh_context_times() {
+  # BuildKit sends a build context incrementally: a file with the same size, mode and mtime as the copy it holds from an
+  # earlier build (the shared key is the directory name, "DocumentServer", for every build on the builder) is not sent
+  # again. Source archives keep every time at 1970, so a same-size edit (openssl-4.0.3 -> openssl-4.0.4) silently kept
+  # the old file in the 1.0.0-rc.118 and rc.120 images. Give archive files a fresh time; git checkouts keep theirs.
+  local n
+  n=$(find "$DS" "$REPO" -xdev ! -newermt 2000-01-01 -print -exec touch -h {} + | wc -l)
+  echo "context: fresh times on $n archive files"
+}
+
 base() {
   # No image from core/server sources without the DocBuilder and JWT fixes (CVE-2026-110385, CVE-2026-113627).
   python3 "$HERE/upstream_fixes.py" "$DS"
   overlay
+  fresh_context_times
   # Exporting the layer cache to /tmp failed twice on the full core cache ("client connection is closing");
   # opt in with CACHE_EXPORT=1. The builder keeps its own cache either way.
   local no_cache_export=(--set '*.cache-to=')

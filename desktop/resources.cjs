@@ -2,6 +2,7 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path');
 const {createReadStream}=require('node:fs'),{Readable}=require('node:stream'),{pathToFileURL}=require('node:url');
+const networkPolicy=require('./network-policy.cjs');
 const SCHEME='eoapp',HOST='desktop.elixiroffice.invalid',ORIGIN=SCHEME+'://'+HOST;
 const MIME={'.html':'text/html','.htm':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.wasm':'application/wasm','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.bmp':'image/bmp','.webp':'image/webp','.mp4':'video/mp4','.webm':'video/webm','.mp3':'audio/mpeg','.ogg':'audio/ogg','.wav':'audio/wav','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.otf':'font/otf'};
 function policy(editor){
@@ -91,7 +92,7 @@ function createFileFetch({net,session,capture=false,identity}){
  if(!capture)return url=>net.fetch(url);
  // net.fetch creates a persistent default-session network context. Keep capture
  // file reads in memory so its shutdown cannot recreate a removed private profile.
- const isolated=session.fromPartition('elixiroffice-capture-transport-'+identity,{cache:false});
+ const isolated=networkPolicy.createSession(session,'elixiroffice-capture-transport-'+identity,{cache:false});
  return url=>{
   if(new URL(url).protocol!=='file:')throw Error('Capture file transport accepts only local files');
   return isolated.fetch(url);

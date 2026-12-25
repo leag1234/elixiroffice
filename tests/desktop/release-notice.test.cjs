@@ -12,11 +12,18 @@ for(const [a,b,wanted] of [
 ])test('SemVer precedence '+a+' / '+b,()=>assert.equal(compareVersions(a,b),wanted));
 for(const bad of ['1.2','01.2.3','1.2.3-01','1.2.3-','1.2.3+','1.2.3/evil','1.2.3\n',{},'1'.repeat(200)])
  test('invalid release version rejected: '+String(bad).slice(0,30),()=>assert.equal(compareVersions(bad,'0.3.1'),null));
-test('release selection includes prereleases, compares SemVer, ignores drafts/unsafe links',()=>{
- const selected=selectRelease([release('v0.3.4-rc.2'),release('v0.3.3'),release('v99.0.0',{draft:true}),release('v90.0.0',{html_url:'https://evil.invalid/'}),release('bad')],'0.3.1');
+test('release selection compares SemVer, ignores drafts/unsafe links',()=>{
+ const selected=selectRelease([release('v0.3.4-rc.2'),release('v0.3.3'),release('v99.0.0',{draft:true}),release('v90.0.0',{html_url:'https://evil.invalid/'}),release('bad')],'0.3.1-rc.1');
  assert.deepEqual(selected,{version:'0.3.4-rc.2',url:url('v0.3.4-rc.2')});
  assert.equal(selectRelease([release('v0.3.1'),release('v0.3.0')],'0.3.1'),null);
  assert.equal(selectRelease({},'0.3.1'),null);
+});
+test('a stable version is offered only stable releases; a release candidate is offered both',()=>{
+ const list=[release('v1.0.1-rc.1'),release('v1.0.0'),release('v1.0.0-rc.121'),release('v1.1.0',{prerelease:true})];
+ assert.deepEqual(selectRelease(list,'0.9.9'),{version:'1.0.0',url:url('v1.0.0')});
+ assert.equal(selectRelease(list,'1.0.0'),null);
+ assert.deepEqual(selectRelease(list,'1.0.0-rc.120'),{version:'1.1.0',url:url('v1.1.0')});
+ assert.deepEqual(selectRelease([release('v1.0.0-rc.121'),release('v1.0.0-rc.120')],'1.0.0-rc.120'),{version:'1.0.0-rc.121',url:url('v1.0.0-rc.121')});
 });
 test('release URL allowlist rejects credentials, extra hosts, ports, routes and encoded path escapes',()=>{
  assert.equal(validReleaseURL(url('v0.4.0')),url('v0.4.0'));
@@ -73,7 +80,8 @@ test('abort before or during the request stops the transport',async()=>{
 });
 function service({state={},failure=false,saveFailure=false,fetch:transport}={}){
  let time=100000,calls=0;const saved=[],changes=[],opened=[];
- const api=create({version:'0.3.1',state,now:()=>time,save:async value=>{if(saveFailure)throw Error('disk unavailable');saved.push(structuredClone(value));},fetch:transport||(async()=>{calls++;if(failure)throw Error('offline');return [release('v0.4.0-beta.1')]}),changed:value=>changes.push(value),open:async value=>opened.push(value)});
+ const api=create({version:'0.3.1-rc.1',// a release-candidate install: offered the beta below
+ state,now:()=>time,save:async value=>{if(saveFailure)throw Error('disk unavailable');saved.push(structuredClone(value));},fetch:transport||(async()=>{calls++;if(failure)throw Error('offline');return [release('v0.4.0-beta.1')]}),changed:value=>changes.push(value),open:async value=>opened.push(value)});
  return {api,saved,changes,opened,get calls(){return calls},advance:ms=>{time+=ms},time:()=>time};
 }
 test('default-on check is rate limited across repeated calls and restarts',async()=>{

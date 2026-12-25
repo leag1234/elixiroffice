@@ -39,12 +39,16 @@ function validReleaseURL(value){
  }catch{return null}
 }
 function selectRelease(releases,current){
- if(!parseVersion(current)||!Array.isArray(releases)||releases.length>100)return null;
+ const installed=parseVersion(current);
+ if(!installed||!Array.isArray(releases)||releases.length>100)return null;
+ // A stable version is only offered stable versions; release candidates are offered to release-candidate users (owner 2026-12-25).
+ const stableOnly=installed.pre.length===0;
  let selected=null;
  for(const release of releases){
   if(!release||release.draft!==false)continue;
   const version=parseVersion(release.tag_name),url=validReleaseURL(release.html_url);
   if(!version||!url||url!==PAGE+encodeURIComponent(release.tag_name)||compareVersions(version.version,current)<=0)continue;
+  if(stableOnly&&(release.prerelease===true||version.pre.length))continue;
   if(!selected||compareVersions(version.version,selected.version)>0)selected={version:version.version,url};
  }
  return selected;

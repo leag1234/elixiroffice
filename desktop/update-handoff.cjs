@@ -2,7 +2,7 @@
 'use strict';
 // Pure coordination only. Platform launchers and all app close/write guards
 // remain separate; this module does not import Electron or spawn anything.
-const ACK_TIMEOUT_MS=15000,adapters=new WeakSet(),claimed=new WeakSet();
+const ACK_TIMEOUT_MS=120000,adapters=new WeakSet(),claimed=new WeakSet();
 function failure(){const error=Error('Update handoff failed');error.code='ERR_UPDATE_HANDOFF';return error;}
 function createAdapter({launch,timers={setTimeout,clearTimeout}}){
  if(typeof launch!=='function'||typeof timers.setTimeout!=='function'||typeof timers.clearTimeout!=='function')throw failure();

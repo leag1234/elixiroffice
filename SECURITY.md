@@ -60,6 +60,20 @@ Excel references) before it is integrated.
 Every release follows the two mandatory checks in [docs/release-security-gate.md](docs/release-security-gate.md):
 a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 hours).
 
+### 2026-12-25 (desktop 1.0.0 release candidate 2, build 123)
+
+- Pre-build security check (S1) ran on the release commit; the pre-publication check (S2) ran before publication.
+- Privacy: Electron's built-in spellchecker downloaded Hunspell dictionaries from Google (redirector.gvt1.com) at
+  startup on Windows and Linux, up to and including 1.0 RC1. It is now disabled for every window and session, with an
+  unreachable dictionary URL as a second barrier, and Chromium background services (safe browsing, translate,
+  network time, DNS prefetch, field trials, domain reliability, media router, push messaging and others) are off. The
+  only automatic connection left is the update check to api.github.com (on by default, no personal data, can be
+  turned off in Options). A test fails if a new window or session skips this policy.
+- OpenSSL: the server converter of the 1.0 RC1 sources was still built with OpenSSL 4.0.3, because the OpenSSL
+  recipe version, the cache key of the third-party build, was not changed with the 4.0.4 pin. That server image was
+  not published. The recipe versions are bumped; the desktop converters were already on 4.0.4 and are rebuilt from the
+  same sources.
+
 ### 2026-12-24 (desktop 1.0.0 release candidate 1, build 118)
 
 - Pre-build security check (S1) ran on the release commit; the pre-publication check (S2) ran before publication.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path'),{pathToFileURL}=require('node:url'),crypto=require('node:crypto');
+const networkPolicy=require('./network-policy.cjs');
 const READY_TIMEOUT=60000,PRINT_TIMEOUT=600000,FALLBACK_DELAY=6000;
 const PDF_VIEWER_ORIGIN='chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/';
 function internalUrl(url){return url.startsWith(PDF_VIEWER_ORIGIN)||url.startsWith('chrome://resources/')||url==='about:blank';}
@@ -47,7 +48,7 @@ function create({BrowserWindow,session,root,io=fs,readyTimeout=READY_TIMEOUT,pri
    const file=path.join(directory,'document.pdf');
    await io.writeFile(file,bytes,{mode:0o600,flag:'wx',signal});check();
    const url=pathToFileURL(file).href;
-   ses=session.fromPartition('eo-print-'+crypto.randomUUID(),{cache:false});
+   ses=networkPolicy.createSession(session,'eo-print-'+crypto.randomUUID(),{cache:false});
    ses.setPermissionCheckHandler(()=>false);ses.setPermissionRequestHandler((_contents,_permission,callback)=>callback(false));
    ses.setDevicePermissionHandler?.(()=>false);
    ses.webRequest.onBeforeRequest((details,callback)=>{
@@ -55,8 +56,8 @@ function create({BrowserWindow,session,root,io=fs,readyTimeout=READY_TIMEOUT,pri
     const internal=internalUrl(details.url);
     callback({cancel:!own&&!internal});
    });
-   helper=new BrowserWindow({show:contingency,...(contingency?{x:-32000,y:-32000,skipTaskbar:true}:{}),parent,width:900,height:800,title,webPreferences:{session:ses,
-    sandbox:true,contextIsolation:true,nodeIntegration:false,plugins:true,backgroundThrottling:false}});
+   helper=new BrowserWindow({show:contingency,...(contingency?{x:-32000,y:-32000,skipTaskbar:true}:{}),parent,width:900,height:800,title,webPreferences:networkPolicy.webPreferences({session:ses,
+    sandbox:true,contextIsolation:true,nodeIntegration:false,plugins:true,backgroundThrottling:false})});
    helper.setMenuBarVisibility(false);
    if(contingency)helper.minimize();
    const contents=helper.webContents;

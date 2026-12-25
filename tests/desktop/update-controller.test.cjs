@@ -224,3 +224,33 @@ test("an up-to-date qualified install reports automatic installation as availabl
  assert.equal(refused.c.options().installationAvailable,false);
  assert.equal(refused.c.options().installationReason,'appimage-parent-not-owned');
 });
+
+// Contract between the real controller and the real banner script (#74): a unit test of either side alone
+// passed while the banner silently dropped the controller payload, so no build ever showed Install update.
+function bannerButtons(state){
+ const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+ const element=()=>{const e={children:[],dataset:{},style:{},isConnected:true,disabled:false,
+  append(...c){e.children.push(...c);},replaceChildren(){e.children=[];},remove(){},setAttribute(){},addEventListener(){},focus(){},
+  contains:()=>false,querySelector:()=>null,getBoundingClientRect:()=>({height:40})};return e;};
+ const body=element(),style={getPropertyValue:()=>'',setProperty(){},removeProperty(){}};
+ const view={addEventListener(){},removeEventListener(){}};
+ const doc={defaultView:view,documentElement:{style},body,activeElement:null,createElement:element,addEventListener(){},removeEventListener(){}};
+ view.document=doc;vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../desktop/release-banner.js'),'utf8'),{window:view});
+ const banner=view.EOReleaseBanner.create({document:doc,bridge:{releaseState:()=>new Promise(()=>{}),onReleaseNotice:()=>()=>{},releaseAction:async()=>true},t:key=>key});
+ banner.render(state);
+ const root=body.children[0];if(!root)return [];
+ const actions=root.children.find(c=>c.className==='desktop-release-actions');
+ return actions.children.map(b=>b.dataset.releaseAction+(b.className.includes('btn-primary')?'*':''));
+}
+test('the banner shows Install update for the state the real controller produces (#74)',async()=>{
+ const e=environment();await e.c.offer(notice);await tick();
+ const state=e.c.decorate(notice);
+ assert.deepEqual(Object.keys(state.install).sort(),['error','percent','phase','reason']);
+ assert.deepEqual(bannerButtons(state),['notes','download','install*','later','skip']);
+ // Builds up to 1.0.0-rc.120 send no reason: the banner accepts that shape too.
+ const {reason,...legacy}=state.install;
+ assert.deepEqual(bannerButtons({...state,install:legacy}),['notes','download','install*','later','skip']);
+ // No install capability: Download stays the primary action.
+ assert.deepEqual(bannerButtons({version:notice.version,url:notice.url}),['notes','download*','later','skip']);
+ e.c.dispose();
+});

@@ -7,6 +7,8 @@ const fs = require('node:fs/promises'), path = require('node:path'), crypto = re
 // the pinned taskbar shortcut with the running windows (issue 122).
 if (process.platform === 'win32') app.setAppUserModelId?.('org.elixiroffice.desktop');
 const packageGuard=require('./package-guard.cjs'),password=require('./password.cjs');
+const networkPolicy=require('./network-policy.cjs');
+const passwordStore=require('./password-store.cjs');
 const interfaceSize=require('./interface-size.cjs');
 let refreshInterfaceMenu=()=>{};
 const saveAs=require('./save-as.cjs');
@@ -21,6 +23,27 @@ const graphicsState=require('./graphics.cjs').decide({argv:process.argv,env:proc
 if(graphicsState.disabled)app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
+// No hyperlink auditing beacons.
+app.commandLine.appendSwitch('no-pings');
+// No speculative DNS lookups for links and subresources.
+app.commandLine.appendSwitch('dns-prefetch-disable');
+// No remote field-trial configuration.
+app.commandLine.appendSwitch('disable-field-trial-config');
+// No native crash-upload service.
+app.commandLine.appendSwitch('disable-breakpad');
+// Disable Chromium services that can otherwise make background requests:
+// AutofillServerCommunication (autofill server), DomainReliability
+// (domain monitoring), MediaRouter (cast discovery), NetworkTimeService
+// (network clock), OptimizationHints and OptimizationGuide (optimization
+// services), PushMessaging
+// (GCM), SafeBrowsing (safe browsing), and Translate (translate server).
+// BackgroundFetch, BackgroundSync, and Prerender are also disabled because
+// they can issue requests without a user action.
+app.commandLine.appendSwitch('disable-features','AutofillServerCommunication,BackgroundFetch,BackgroundSync,DomainReliability,MediaRouter,NetworkTimeService,OptimizationGuide,OptimizationHints,Prerender,PushMessaging,SafeBrowsing,Translate');
+// No client-side phishing lookups.
+app.commandLine.appendSwitch('disable-client-side-phishing-detection');
+const passwordStoreBackend=passwordStore.decide({platform:process.platform,argv:process.argv,env:process.env});
+if(passwordStoreBackend)app.commandLine.appendSwitch('password-store',passwordStoreBackend);
 // Linux Read Aloud: Chromium needs the switch and a running speech-dispatcher before its first voice request.
 // Without the daemon installed, libspeechd autospawns it from a browser thread and the forked child crashes (#89): leave the switch off, Read Aloud then has no voices.
 if(process.platform==='linux'&&require('./speech.cjs').daemonAvailable()){app.commandLine.appendSwitch('enable-speech-dispatcher');if(app.isPackaged)void require('./speech.cjs').ensureDaemon();}
@@ -912,6 +935,7 @@ function handle(name,run){
  }));
 }
 async function start() {
+  networkPolicy.configureSession(session.defaultSession);
   saveDiagnostics=require('./save-diagnostics.cjs').create(()=>app.getPath('userData'),{version:app.getVersion(),electron:process.versions?.electron,node:process.versions?.node,platform:process.platform,windowsBuild:require('node:os').release()});
   openDiagnostics=require('./open-diagnostics.cjs').create(()=>app.getPath('userData'),{version:app.getVersion(),electron:process.versions?.electron,platform:process.platform});
   files.setDiagnostics(event=>saveDiagnostics.record(event));
@@ -974,7 +998,7 @@ async function start() {
   conversionRuntime=resources.ORIGIN+'/example/local-assets/sdkjs/common/wasm-convert/runtime/'+manifest.conversion.artifact_version+'/';
   const assetIdentity=crypto.createHash('sha256').update(manifestBytes).digest('hex').slice(0,16);
   fonts.configure({cacheDir:path.join(app.getPath('userData'),'font-index'),bundled:assets,bundleIdentity:assetIdentity});
-  const ses=session.fromPartition((captureOptions?'elixiroffice-capture-':'persist:elixiroffice-desktop-')+assetIdentity);
+  const ses=networkPolicy.createSession(session,(captureOptions?'elixiroffice-capture-':'persist:elixiroffice-desktop-')+assetIdentity);
   ses.protocol.handle(resources.SCHEME,await resources.createHandler(assets,__dirname,resources.createFileFetch({net,session,capture:!!captureOptions,identity:assetIdentity}),mediaFiles));
   ses.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*','ftp://*/*','file://*/*']},(_details,callback)=>callback({cancel:true}));
   // Only HTML fullscreen (slideshow) is granted, and only to our own pages; every other permission stays denied (#140).
@@ -1475,7 +1499,7 @@ async function start() {
     let language=languageInfo.language;
     if(!resources.hasAsset(assetManifest,'web-apps/apps/'+editor+'/main/resources/help/'+language+'/index.htm'))language='en';
     const prefix=resources.ORIGIN+'/example/local-assets/web-apps/apps/'+editor+'/main/resources/help/'+language+'/';
-    const helpWindow=new BrowserWindow({parent:documentWindow(),width:1000,height:800,title:'ElixirOffice '+t('help'),webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false}});
+    const helpWindow=new BrowserWindow({parent:documentWindow(),width:1000,height:800,title:'ElixirOffice '+t('help'),webPreferences:networkPolicy.webPreferences({session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false})});
     if(process.platform!=="darwin")helpWindow.setMenuBarVisibility(false);
     helpWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));
     helpWindow.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith(prefix))event.preventDefault()});

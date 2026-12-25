@@ -4,6 +4,7 @@
 // the main process downloads the bytes once, on the user's paste or explicit "insert from URL"; the editor then
 // decodes them and stores them in the document like a picture inserted from a file, never as a link.
 const dns=require('node:dns').promises,net=require('node:net');
+const networkPolicy=require('./network-policy.cjs');
 const MAX_BYTES=20*1024*1024,MAX_REDIRECTS=3,TIMEOUT=15000;
 const TYPES=/^image\/(?:png|jpeg|gif|bmp|webp|svg\+xml)$/;
 
@@ -27,7 +28,7 @@ async function publicUrl(source){
 }
 function create({session}){
  // A separate in-memory session: no cookies, cache or credentials of the app or of any site.
- const ses=session.fromPartition('eo-pasted-images',{cache:false});
+ const ses=networkPolicy.createSession(session,'eo-pasted-images',{cache:false});
  async function fetchPicture(source){
   if(typeof source!=='string'||source.length>8192)throw Error('The picture URL is too long.');
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),TIMEOUT);

@@ -113,6 +113,7 @@ Feature by feature, compared with LibreOffice and ONLYOFFICE: [docs/differences.
 
 | Version | Date | What it is |
 |---|---|---|
+| [Desktop 1.0.0 RC2](https://github.com/leag1234/elixiroffice/releases/tag/v1.0.0-rc.123) | 2026-12-25 | ElixirOffice 1.0.0 release candidate 2 (pre-release). |
 | [Desktop 1.0.0 RC1](https://github.com/leag1234/elixiroffice/releases/tag/v1.0.0-rc.118) | 2026-12-24 | ElixirOffice 1.0.0 release candidate 1 (pre-release). |
 | [Desktop 0.9.9](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.9) | 2026-12-19 | ElixirOffice 0.9.9 release. |
 | [Desktop 0.9.8](https://github.com/leag1234/elixiroffice/releases/tag/v0.9.8) | 2026-12-09 | ElixirOffice 0.9.8 release. |
@@ -186,6 +187,7 @@ Each release ships `elixiroffice-desktop-source.tar.gz` with its complete corres
 
 | Release | Public tag | Original product revision | Original DocumentServer revision |
 |---|---|---|---|
+| 1.0.0-rc.123 (build 123) | [v1.0.0-rc.123](https://github.com/leag1234/elixiroffice/tree/v1.0.0-rc.123) | `410a3d8075a4cf81439496e5f112000c6134d5a5` | `8b27dc7dc42fff37283fbd82a2f53af5e268ce55` |
 | 1.0.0-rc.118 (build 118) | [v1.0.0-rc.118](https://github.com/leag1234/elixiroffice/tree/v1.0.0-rc.118) | `93e68c925cc7d84b49c40a204345216d279e6130` | `26b36111c78d8e8348aebbc81a62553958109d55` |
 | 0.9.9 (build 114) | [v0.9.9](https://github.com/leag1234/elixiroffice/tree/v0.9.9) | `27cb18c402ce7e227f672a075d65de182c47ef28` | `4f49487db56c7676823f021439e9389b184fde97` |
 | 0.9.8 (build 107) | [v0.9.8](https://github.com/leag1234/elixiroffice/tree/v0.9.8) | `664f588c5eb6583a0495ddfd83531bd4eaeb6f28` | `44f2e95b01f1807603b1b757f507d2530dec2ca4` |

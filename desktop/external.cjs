@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const path=require('node:path');
+const networkPolicy=require('./network-policy.cjs');
 function validate(value){
  if(typeof value!=='string'||value.length>8192||/[\u0000-\u0020\u007f]/.test(value))return null;
  let url;try{url=new URL(value)}catch{return null}
@@ -75,6 +76,6 @@ function reporter(details,origin){
  if(typeof origin!=='string'||url.protocol+'//'+url.host!==origin||!REPORTER.test(url.pathname)||url.username||url.password||url.hash)return null;
  if([...url.searchParams.keys()].some(key=>key!=='lang')||!/^[A-Za-z0-9_-]{0,16}$/.test(url.searchParams.get('lang')||''))return null;
  return {action:'allow',overrideBrowserWindowOptions:{width:960,height:640,title:'ElixirOffice',autoHideMenuBar:true,
-  webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false}}};
+  webPreferences:networkPolicy.webPreferences({sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false})}};
 }
 module.exports={validate,handler,reporter,isLocalLink,parseLocal,resolveLocal,denied};

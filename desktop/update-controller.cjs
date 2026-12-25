@@ -44,7 +44,8 @@ function createController({version,runtime,policy=production,eligible=async()=>f
  function decorate(value){
   const base=candidate(value);if(!base)return null;
   if(disposed||acknowledgedInstall||!prefs.enabled||!qualified||!physical||base.version!==current?.version||base.url!==current?.url)return {...base};
-  return {...base,install:Object.freeze({phase,percent,error})};
+  // reason is part of the banner contract (release-banner.js): without it the banner hides Install update (#74).
+  return {...base,install:Object.freeze({phase,percent,error,reason:null})};
  }
  function progress(record,value){
   if(!active(record.epoch,record.abort.signal)||job!==record||!value||typeof value!=='object')return;

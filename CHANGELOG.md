@@ -1,5 +1,18 @@
 # Changelog
 
+## Desktop 1.0.0 — release candidate 2 (1.0.0-rc.123)
+
+- Updates: the release banner offers "Install update" again; from 0.9.9 on it only offered "Download" (#74). On Linux, the AppImage update now has time to copy the new image on slow disks instead of giving up (#74).
+- Updates: a stable version is now offered only stable versions; release candidates are offered to users of a release candidate. (0.9.9 itself still offers release candidates.)
+- Word: after View > Zoom > Multiple Pages or 100%, the keyboard goes back to the document; 100% leaves Multiple Pages, so one click on Multiple Pages turns it on again (#209, #210).
+- Word: Page Down and Page Up move the cursor with the view, so it stays on screen at any zoom (#210).
+- Word: with formatting marks shown, a full-width space (U+3000) is shown as a small square, as in Word (#214).
+- Word, Japanese and Chinese interface: the Tabs dialog shows the default tab stop and tab positions in 字, as Word does (#204).
+- Privacy: the desktop app no longer connects to Google. Electron's built-in spellchecker (not used by ElixirOffice, whose editors have their own spellchecker and bundled dictionaries) downloaded a Hunspell dictionary from redirector.gvt1.com at startup on Windows and Linux; it is now disabled in every window. Chromium background services that can make requests without a user action (safe browsing, translate, network time, DNS prefetch, field trials and others) are also off. The only automatic connection left is the update check to GitHub, which sends no personal data and can be turned off in Options; AI requests go only to the service you configure.
+- AI settings on Linux: on desktops that Electron does not recognise (for example niri), saving an API key failed with a wrong "Use HTTPS" message. The app now uses the system keyring (Secret Service) there, and the settings say when no keyring is available (#213).
+- Excel: when the recalculation on open fails (for example a defined name that refers to itself), the workbook keeps its saved values and later calculations are correct; before, some cells could show #NAME? and be saved that way.
+- Security: OpenSSL 4.0.4 is now also in the server converter. A server image built for 1.0 RC1 still contained OpenSSL 4.0.3 from a build cache and was not published.
+
 ## Desktop 1.0.0 — release candidate 1 (1.0.0-rc.118), published 2026-12-24
 
 - Word, Japanese and Chinese: indents in characters (字) and spacing in lines (行) from Word documents are laid out as in Word: 1 字 is the font size of the paragraph text and 1 行 the line pitch of the document grid (12 pt without a grid), and they are kept on save. With the interface in Japanese or Chinese, the Paragraph dialog and the right panel show and accept these units; a length typed in mm or pt stays a length (#203).

@@ -4,6 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {createAdapter,completeHandoff,ACK_TIMEOUT_MS}=require('../../desktop/update-handoff.cjs');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function timers(){let pending=null;return {setTimeout(fn,ms){assert.equal(ms,ACK_TIMEOUT_MS);pending=fn;return 17;},clearTimeout(id){assert.equal(id,17);pending=null;},fire(){const f=pending;if(f)f();},get pending(){return !!pending;}};}
+function timeoutTimers(){let requested=null;return {setTimeout(fn,ms){requested=ms;return 17;},clearTimeout(){},get requested(){return requested;}};}
 test('acknowledgement Promise exists before synchronous install and true is not success',async()=>{
  const t=timers();let hooks,settled=false,adapter;
  adapter=createAdapter({timers:t,launch(h){assert(adapter.acknowledgement instanceof Promise);hooks=h;return true;}});
@@ -28,6 +29,16 @@ test('only explicit successful acknowledgement after barriers permits one quit',
  await tick();hooks.success();assert.equal(await result,true);assert.deepEqual(calls,['barrier','verify','install','quit']);
  await assert.rejects(()=>completeHandoff({adapter,barrier:async()=>true,revalidate:async()=>true,quit:()=>calls.push('quit'),restore:async()=>{}}));
  assert.equal(calls.filter(x=>x==='quit').length,1);
+});
+test('AppImage handoff allows enough time for a full image copy',async()=>{
+ const t=timeoutTimers();let hooks;
+ const adapter=createAdapter({timers:t,launch(h){hooks=h;return true;}});
+ const result=completeHandoff({adapter,barrier:async()=>true,revalidate:async()=>true,quit:()=>{},restore:async()=>{}});
+ await tick();
+ assert.equal(t.requested,ACK_TIMEOUT_MS);
+ assert.ok(ACK_TIMEOUT_MS>=120000);
+ hooks.success();
+ assert.equal(await result,true);
 });
 for(const mode of ['false','throw','early-success-false','early-success-throw','promise'])test('invalid synchronous initiation '+mode+' cannot acknowledge success',async()=>{
  const t=timers();const adapter=createAdapter({timers:t,launch(h){if(mode.startsWith('early'))h.success();if(mode.endsWith('throw'))throw Error('launch failed');return mode==='promise'?Promise.resolve(true):false;}});
