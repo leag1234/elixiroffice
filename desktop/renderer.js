@@ -118,6 +118,7 @@ async function installFonts(win,waitForIndex=false,isCurrent=()=>true,api) {
       if(!isCurrent())return false;
       if(!index){LF.setConsent(false);LF.setStatus('loading');return false;}
       win.EOComputerFonts.install(index);
+      LF.desktopIndex=index;
       // Install eligible families and ranges before document symbol scanning.
       await LF.readList();if(!isCurrent())return false;
       if(!await eoDesktop.fontPermission()){if(isCurrent()){clearPending();LF.setConsent(false);LF.setStatus('off');}return false;}

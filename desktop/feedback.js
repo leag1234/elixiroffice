@@ -7,7 +7,10 @@
  const fallback={opOpening:'Opening {name}…',opOpened:'Opened: {name}',opDecrypting:'Decrypting {name}…',opEncrypting:'Encrypting {name}…',opPreparing:'Preparing…',opRuntime:'Loading conversion engine…',opInitializing:'Initializing…',opConverting:'Converting…',opAwaiting:'Waiting for your choice…',opWriting:'Saving…',opReady:'File ready: {name}',opExported:'Exported: {name}',opCancelled:'Cancelled',opFailed:'Could not finish: {reason}',opWarning:'Saved, but disk durability could not be confirmed. Keep the backup and save again before closing.',opDownload:'Download started: {name}',opPrint:'Sent to the print system',opUnconfirmed:'Operation finished; file completion is unconfirmed.',opPages:'Preparing pages: {completed} of {total}',opShow:'Show in folder',opOpen:'Open file',opCopyDiagnostics:'Copy diagnostics',opDismiss:'Dismiss'};
  const terminal=new Set(['ready','warning','complete','error','cancelled']);
  function isolate(value){return '\u2068'+String(value??'').replace(/[\u202a-\u202e\u2066-\u2069]/g,'')+'\u2069';}
+ // Finished work whose result shows in the document itself: no status message.
+ const quietOutcomes=new Set(['loaded','converted']);
  function label(event,strings={}){
+  if(event.phase==='complete'&&quietOutcomes.has(event.outcome))return '';
   const keys={preparing:'opPreparing','loading-runtime':'opRuntime',initializing:'opInitializing',converting:'opConverting','awaiting-user':'opAwaiting','awaiting-output':'opWriting',writing:'opWriting',ready:'opReady',warning:'opWarning',cancelled:'opCancelled',error:'opFailed'};
   let key=keys[event.phase];
   if(event.kind==='print'&&event.phase==='awaiting-output')key='opPreparing';
@@ -39,7 +42,7 @@
   let latest=null,scope=null,id=null,closed=false,lastAnnouncement=0,previousFocus,obscured=false,dismissed=false,actionKey=null;
   const view=document.defaultView||globalThis;
   let timer=null,due=0,remaining=8000,hovered=false;
-  function quietOpen(event){return event?.kind==='open'&&event.phase==='complete'&&event.outcome==='opened'&&!notice.classList.contains('eo-operation-backstage');}
+  function quietOpen(event){return event?.phase==='complete'&&(quietOutcomes.has(event.outcome)||event.kind==='open'&&event.outcome==='opened'&&!notice.classList.contains('eo-operation-backstage'));}
   // An in-place save leaves the open document where it is: only operations that create another file offer file actions.
   function createsFile(event){return !['save','pdf-save'].includes(event.kind);}
   function hasFileActions(event){return event.phase==="ready"&&!!event.artifactId&&createsFile(event)&&!!(actions.open||actions.show);}

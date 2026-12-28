@@ -83,6 +83,27 @@ function fakeService(){
  const fonts=new module.exports.Fonts();fonts.allowed=[];fonts.configure({bundleIdentity:'session'});
  return {fonts,timers,workers};
 }
+test('a cached index resolves before the walk and a changed validation refreshes it',async()=>{
+ const {fonts,workers}=fakeService();let refreshes=0;fonts.onRefresh=()=>refreshes++;
+ const cached={id:'cached',handles:[{id:'face',real:'/fonts/fixture.ttf',offset:0,sha256:'a',signature:'1'}],resolvedRoots:[],system:[{id:'face',family:'Cached'}],bundled:[],stats:{fromCache:true}};
+ const discovery=fonts.index();
+ workers[0].emit('message',{phase:'cache',warm:true,index:cached});
+ assert.equal(fonts.peek().id,'cached');assert.equal(await fonts.ready(),fonts.peek());
+ assert.equal(await discovery,fonts.peek());
+ const changed={id:'validated',handles:[],resolvedRoots:[],system:[],bundled:[],stats:{}};
+ workers[0].emit('message',{result:changed});
+ assert.equal(fonts.peek().id,'validated');assert.equal(refreshes,1);
+ workers[0].emit('message',{result:changed});
+ assert.equal(refreshes,1,'an unchanged validation result does not refresh again');
+ assert.equal(await fonts.index(),fonts.peek(),'later callers see the validated catalogue');
+});
+test('a vanished cached font fails closed instead of exposing its old path',async()=>{
+ const {fonts,workers}=fakeService(),directory='/fonts';fonts.allowed=[directory];
+ const handle={id:'face',real:directory+'/gone.ttf',offset:0,sha256:'a',signature:'1'};
+ fonts.index();
+ workers[0].emit('message',{phase:'cache',warm:true,index:{id:'cached',handles:[handle],resolvedRoots:[directory],system:[{id:'face',family:'Cached'}],bundled:[],stats:{}}});
+ await assert.rejects(fonts.read('face'),/Font file unavailable|ENOENT/);
+});
 test('failed discovery remains failed across clear and repeated frame requests without spawning retries',async()=>{
  const {fonts,timers,workers}=fakeService(),one=fonts.index(),two=fonts.index();
  assert.equal(workers.length,1);assert(timers[0].ms>limits.warmIndexMs&&timers[0].ms<=limits.coldIndexMs);
@@ -105,6 +126,25 @@ test('a requested retry after a transient failure shares one bounded scan and ca
  workers[1].emit('message',{result});assert.equal((await again).id,'recovered');
  assert.strictEqual(await otherView,fonts.peek());
  assert.equal(fonts.retryFailedDiscovery(),false);
+});
+test('a complete cache publishes a usable index before validation finishes',async()=>{
+ const f=await fixture(1);try{
+  await isolatedWorker()(f.options);
+  const worker=new Worker(workerFile,{workerData:f.options});
+  try{
+   const cached=await new Promise((resolve,reject)=>{
+    worker.on('message',message=>{if(message.phase==='cache')resolve(message);});
+    worker.once('error',reject);
+   });
+   assert.equal(cached.warm,true);assert.equal(cached.index.system.length,1);
+   assert.equal(cached.index.stats.fromCache,true);assert.equal(cached.index.stats.readBytes,0);
+   const validated=await new Promise((resolve,reject)=>{
+    worker.on('message',message=>{if(message.result)resolve(message.result);});
+    worker.once('error',reject);
+   });
+   assert.equal(validated.id,cached.index.id);assert.equal(validated.system[0].id,cached.index.system[0].id);
+  }finally{await worker.terminate();}
+ }finally{await fs.rm(f.folder,{recursive:true,force:true});}
 });
 test('only the first cold discovery gets the long deadline and timeout requests a checkpoint before termination',async()=>{
  const {fonts,timers,workers}=fakeService(),first=fonts.index();
@@ -159,7 +199,8 @@ test('metadata cap publishes only the persisted prefix and resumes without dangl
   const partial=await isolatedWorker({},[],{cache:{MAX_BYTES:Buffer.byteLength(first)+128}})(f.options);
   assert.equal(partial.stats.reason,'metadata');assert.equal(partial.stats.truncated,true);
   const saved=JSON.parse(await fs.readFile(file,'utf8')),records=Object.values(saved.records);
-  assert.equal(saved.complete,false);assert.equal(records.length,1);assert.equal(partial.system.length,1);assert.equal(partial.handles.length,1);
+  // A complete cache is more useful than a truncated replacement; the next unrestricted scan refreshes it.
+  assert.equal(saved.complete,true);assert.equal(records.length,1);assert.equal(partial.system.length,1);assert.equal(partial.handles.length,1);
   assert.equal(partial.stats.eligibleFaces,1);assert.equal(partial.handles[0].id,records[0].faces[0].id);
   const resumed=await isolatedWorker()(f.options);assert.equal(resumed.system.length,2);assert.equal(resumed.stats.cacheHits,1);
  }finally{await fs.rm(f.folder,{recursive:true,force:true});}

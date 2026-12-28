@@ -1,6 +1,23 @@
 # Changelog
 
-## Desktop 1.0.0 — release candidate 2 (1.0.0-rc.123)
+## Desktop 1.0.0 — release candidate 3 (1.0.0-rc.128)
+
+- Word documents that contain an embedded Visio drawing, or another object whose preview picture is in an unusual format, could not be opened since 0.9.9 ("Aborted(missing function: heif_check_filetype)"): fixed in the converters of the desktop app (#226).
+- Documents with a picture linked by web address instead of embedded no longer fail to open in the desktop app; the picture is shown as missing, as Office does offline.
+- Fonts of your computer: on Windows the installed fonts now reach open documents a few seconds after start instead of 15 to 45 seconds, in Word, Excel and PowerPoint, and slides and their thumbnails are redrawn when the fonts arrive (#222).
+- PowerPoint: when the installed fonts replace the bundled ones, Arabic and other shaped text is shaped again with the new font, so it cannot turn into wrong characters at the next redraw (#224).
+- Excel: Data > External Links now works in the desktop app, like Edit Links in Excel: it lists the linked workbooks, updates their values from files on this computer (the saved path, then the same relative path or file name next to the open workbook), changes the source and opens it. A missing source leaves the values unchanged (#223).
+- Excel: choosing a fit-to-page scaling in File > Print no longer stops with an error ("Cannot read properties of undefined"); this came with release candidate 2 (#227).
+- Word: File > Options > Show text boundaries draws dotted lines around the text area of each page column, on screen only, as in Word (#219).
+- Word, PowerPoint and PDF: font sizes up to 1638 pt (4000 pt in PowerPoint), the limits of Office; sizes above 300 pt were refused.
+- Word: Page Setup is a tabbed dialog like Word's (#215). The document language can be set for the whole document from any cursor position, and the Language dialog offers the selected text or the whole document (#216). With Japanese, Chinese and Korean input methods on Linux, the candidate window opens below the text being composed instead of over it (#102).
+- Word: in Multiple Pages, Page Down and Page Up move by a row of pages, as in Word, and holding the key keeps the cursor on screen (#210).
+- OpenDocument: German dates written by LibreOffice keep their day and month after a round trip (#16). Workbooks whose theme picture has no target no longer stop the converter, and saving keeps the link to the theme picture (#217, #218).
+- Charts: a chart setting written without a value, as python-pptx does for defaults, now takes its Office default, so a pie set to vary colours by slice keeps its colours and the legend stays on the right (contribution by Michel-Marie Maudet).
+- Track changes: PDFs made by the server converter show deleted text in its line instead of dropping it (contribution by Michel-Marie Maudet).
+- Mail merge: loading the recipients no longer shows "file completion is unconfirmed".
+
+## Desktop 1.0.0 — release candidate 2 (1.0.0-rc.123), published 2026-12-26
 
 - Updates: the release banner offers "Install update" again; from 0.9.9 on it only offered "Download" (#74). On Linux, the AppImage update now has time to copy the new image on slow disks instead of giving up (#74).
 - Updates: a stable version is now offered only stable versions; release candidates are offered to users of a release candidate. (0.9.9 itself still offers release candidates.)

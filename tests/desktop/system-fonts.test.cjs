@@ -52,15 +52,17 @@ test('private index caches real SFNT coverage, exposes no paths and rejects chan
   fonts.clear();const second=await fonts.index();assert.equal(second.id,first.id);assert.equal(second.stats.cacheHits,1);assert.equal(second.system[0].id,first.system[0].id);
   const mode=(await fs.stat(path.join(temp,'cache/index-v6.json'))).mode&511;assert.equal(mode,384);
   raw[raw.length-1]^=1;await fs.writeFile(filename,raw);await assert.rejects(fonts.read(second.system[0].id),/changed/);
-  const third=await fonts.index();assert.notEqual(third.id,first.id);assert.notEqual(third.system[0].id,second.system[0].id);await assert.rejects(fonts.read(second.system[0].id),/Unknown font handle/);
-  await fs.writeFile(path.join(directory,'broken.ttf'),Buffer.from([0,1,2]));fonts.clear();const broken=await fonts.index();assert.equal(broken.system.length,1);assert.equal(broken.stats.skipped,1);
+  let refreshed;fonts.onRefresh=()=>refreshed?.();const third=await fonts.index();assert.equal(third.id,first.id,'the complete cache answers before the changed file is validated');
+  await new Promise(resolve=>{refreshed=resolve});const validated=fonts.peek();assert.notEqual(validated.id,first.id);assert.notEqual(validated.system[0].id,second.system[0].id);await assert.rejects(fonts.read(second.system[0].id),/Unknown font handle/);
+  await fs.writeFile(path.join(directory,'broken.ttf'),Buffer.from([0,1,2]));fonts.clear();let brokenRefreshed;fonts.onRefresh=()=>brokenRefreshed?.();const broken=await fonts.index();assert.equal(broken.system.length,1,'the cache answers before the broken file is validated');
+  await new Promise(resolve=>{brokenRefreshed=resolve});const validatedBroken=fonts.peek();assert.equal(validatedBroken.system.length,1);assert.equal(validatedBroken.stats.skipped,1);
  }finally{await fs.rm(temp,{recursive:true,force:true});}
 });
 test('SFNT and TTC bounds fail closed for malformed tables and collections',()=>{
  for(const bytes of [Buffer.alloc(2),Buffer.alloc(12),Buffer.from('ttcf0000ffffffff','ascii')])assert.throws(()=>{for(const offset of sfnt.offsets(bytes))sfnt.inspect(bytes,offset);});
 });
 test('desktop policy selects present exact system faces and absent metric aliases in both registration load orders',async()=>{
- const core=await fs.readFile(process.env.UPSTREAM?path.join(process.env.UPSTREAM,'web-apps/apps/common/main/lib/elixir-localfonts/Core.js'):path.join(assets,'desktop-home/localfonts-Core.js'),'utf8');
+ const core=await fs.readFile(process.env.EO_FONT_CORE||path.join(assets,'desktop-home/localfonts-Core.js'),'utf8');
  const adapter=await fs.readFile(path.join(root,'desktop/computer-fonts.js'),'utf8');
  for(const present of [false,true])for(const late of [false,true]){
   const store=new Map(),files=[],infos=[{name:'Carlito'},{name:'Font-A'}];
@@ -86,7 +88,7 @@ test('desktop policy selects present exact system faces and absent metric aliase
 });
 
 test('computer-font registration relayouts and repaints the document editor',async()=>{
- const core=await fs.readFile(process.env.UPSTREAM?path.join(process.env.UPSTREAM,'web-apps/apps/common/main/lib/elixir-localfonts/Core.js'):path.join(assets,'desktop-home/localfonts-Core.js'),'utf8');
+ const core=await fs.readFile(process.env.EO_FONT_CORE||path.join(assets,'desktop-home/localfonts-Core.js'),'utf8');
  const adapter=await fs.readFile(path.join(root,'desktop/computer-fonts.js'),'utf8');
  const calls=[],frames=[];let completeLoad;
  const app={g_fontDictionary:{FD_Substitutes:{}},GetSubstituteList:()=>[],GetFontFile:name=>({m_wsFontName:name}),GetFontFileWeb:name=>({m_wsFontName:name})};
@@ -107,6 +109,33 @@ test('computer-font registration relayouts and repaints the document editor',asy
  assert.equal(frames.length,1,'relayout must request a paint after recalculation');
  frames[0]();assert.equal(frames.length,2,'the paint request must survive one animation frame');
  assert.equal(painted,0);frames[1]();assert.equal(painted,1,'the editor repaints');
+});
+
+test('readList uses the cached desktop index without calling the legacy font IPC',async()=>{
+ const core=await fs.readFile(process.env.EO_FONT_CORE||path.join(assets,'desktop-home/localfonts-Core.js'),'utf8');
+ const window={Common:{},AscCommon:{},AscFonts:{},performance:{now:()=>0},localStorage:new Map()};
+ window.localStorage.getItem=window.localStorage.get.bind(window.localStorage);window.localStorage.setItem=window.localStorage.set.bind(window.localStorage);window.localStorage.removeItem=window.localStorage.delete.bind(window.localStorage);
+ const context={window,AscCommon:window.AscCommon,AscFonts:window.AscFonts,performance:window.performance,define:(_deps,fn)=>fn(),setInterval:()=>0,clearInterval(){},setTimeout,clearTimeout};
+ vm.runInNewContext(core,context);const LF=window.Common.ElixirLocalFonts;
+ const cached=[face('Cached System','system')];LF.desktopIndex={system:cached};
+ let legacy=false;LF.desktopBridge=()=>({fontConsent:async()=>true,fonts:async()=>{legacy=true;return[];}});
+ const list=await LF.readList();assert.equal(list.length,1);assert.equal(list[0].family,cached[0].family);assert.equal(typeof list[0].blob,'function');assert.equal(legacy,false);
+});
+
+test('presentation invalidation clears slide caches, recalculates and repaints',async()=>{
+ const core=await fs.readFile(process.env.EO_FONT_CORE||path.join(assets,'desktop-home/localfonts-Core.js'),'utf8');
+ const adapter=await fs.readFile(path.join(root,'desktop/computer-fonts.js'),'utf8');
+ const calls=[];const app={g_fontDictionary:{FD_Substitutes:{}},GetSubstituteList:()=>[],GetFontFile:name=>({m_wsFontName:name}),GetFontFileWeb:name=>({m_wsFontName:name})};
+ const A={DesktopFontPolicyVersion:1,g_map_font_index:{},g_font_infos:[],g_font_files:[],g_fontApplication:app,CFontFileLoader:function(id){this.Id=id;},CFontInfo:function(name){this.name=name;},ClearGraphemesCache:()=>calls.push('graphemes')};
+ const drawingDocument={ClearCacheAttack:()=>calls.push('cache'),OnEndRecalculate:()=>calls.push('repaint')};
+ const presentation={Recalculate:options=>calls.push(['recalculate',options])};
+ const editorWindow={AscFonts:A,AscCommon:{c_oEditorId:{Presentation:'presentation'},g_font_loader:{LoadDocumentFonts(){},LoadFonts:(_names,callback)=>callback()}},Asc:{editor:{editorId:'presentation',isPresentationEditor:true,WordControl:{m_oDrawingDocument:drawingDocument,m_oLogicDocument:presentation,OnRePaintAttack:()=>calls.push('paint')}}},Common:{},EOFontResolver:resolver,performance:{now:()=>0},localStorage:new Map(),setTimeout,clearTimeout};
+ editorWindow.localStorage.getItem=editorWindow.localStorage.get.bind(editorWindow.localStorage);editorWindow.localStorage.setItem=editorWindow.localStorage.set.bind(editorWindow.localStorage);editorWindow.localStorage.removeItem=editorWindow.localStorage.delete.bind(editorWindow.localStorage);
+ const context={window:editorWindow,AscCommon:editorWindow.AscCommon,AscFonts:A,performance:editorWindow.performance,define:(_deps,fn)=>fn(),setInterval:()=>0,clearInterval(){},setTimeout,clearTimeout,Blob,Uint8Array,ArrayBuffer};
+ vm.runInNewContext(core,context);const LF=editorWindow.Common.ElixirLocalFonts;LF.install();
+ vm.runInNewContext(adapter,context);editorWindow.EOComputerFonts.install({id:'slide',bundled:[],system:[]});
+ LF.fonts=[];LF.register();
+ assert.equal(calls[0],'cache');assert.equal(calls[1],'graphemes');assert.equal(calls[2][0],'recalculate');assert.equal(calls[2][1].Drawings.All,true);assert.deepEqual(Object.keys(calls[2][1].Drawings.Map),[]);assert.equal(calls[3],'repaint');assert.equal(calls[4],'paint');
 });
 
 test('revocation during private discovery rejects the pending index and leaves no handles',async()=>{

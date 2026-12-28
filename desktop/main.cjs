@@ -14,6 +14,7 @@ let refreshInterfaceMenu=()=>{};
 const saveAs=require('./save-as.cjs');
 const tempLocation=require('./temp-location.cjs');
 const files = require('./files.cjs'), resources = require('./resources.cjs'), {Fonts} = require('./fonts.cjs');
+const externalLinks = require('./external-links.cjs');
 // Keep the existing profile location while correcting the native app identity.
 const defaultProfile=app.getPath('userData');
 app.setName?.('ElixirOffice');app.setPath('userData',defaultProfile);
@@ -62,7 +63,7 @@ registry.on('changed',windowId=>{
  const document=registry.active(windowId),current=document?.state.current;
  owner.window.setTitle((document?.dirty?'* ':'')+(current?.name?current.name+(current.readOnly?' ('+t('readOnlySuffix')+')':'')+' — ':'')+'ElixirOffice');
 });
-const fonts = new Fonts({report:error=>{void safety.log('font-error');void safety.log(error?.code)}});
+const fonts = new Fonts({report:error=>{void safety.log('font-error');void safety.log(error?.code)},onRefresh:()=>notifyFontIndexReady()});
 const captureConsoleError=console.error.bind(console);
 const safety=require('./safety-log.cjs').create(()=>app.getPath('userData'));
 const errorReports=require('./error-report-log.cjs').create(()=>app.getPath('userData'));
@@ -891,9 +892,13 @@ function discoverFontsInBackground(){
  homeFontDiscovery.then(()=>{
   perfTrace?.record('fonts','font-scan',Date.now()-started);
   if(typeof openDiagnostics!=='undefined')void openDiagnostics.record({trace:0,stage:'font-discovery',durationMs:Date.now()-started,outcome:'ok'});
-  if(!captureOptions&&settings.fontConsent===true&&generation===(fonts.generation||0)&&win&&!win.isDestroyed())
-   for(const owner of registry.windows())for(const document of registry.documents(owner.id))document.contents.send('eo:action','font-index-ready');
+  notifyFontIndexReady(generation);
  }).catch(()=>{if(typeof openDiagnostics!=='undefined')void openDiagnostics.record({trace:0,stage:'font-discovery',durationMs:Date.now()-started,outcome:'failed'});});
+}
+function notifyFontIndexReady(expectedGeneration){
+ if(expectedGeneration!==undefined&&expectedGeneration!==(fonts.generation||0))return;
+ if(captureOptions||settings.fontConsent!==true||!win||win.isDestroyed())return;
+ for(const owner of registry.windows())for(const document of registry.documents(owner.id))document.contents.send('eo:action','font-index-ready');
 }
 function templateFonts(templates,language,defer=false){
  if(defer||!templates.some(template=>template.systemLocales?.includes(language))||captureOptions||settings.fontConsent!==true)return {};
@@ -1125,6 +1130,41 @@ async function start() {
     const selected=await files.read(result.filePaths[0],{maxBytes:20*1024*1024});
     if(selected.bytes.length>20*1024*1024)throw Error('Choose a recipient file under 20 MiB');
     active(token);return {name:path.basename(result.filePaths[0]),fileType:format,data:new Uint8Array(selected.bytes)};
+  }));
+  handle('external-reference-read',(token,source)=>operation(async()=>{
+    active(token);
+    if(typeof source!=='string'||!source)throw Error('Invalid external link');
+    const current=documentState().current;
+    const base=current?.sourceTarget||current?.target||null;
+    const selected=await externalLinks.read({
+      source,
+      baseDir:base?path.dirname(base):null,
+      readFile:filename=>files.read(filename,{maxBytes:512*1024*1024})
+    });
+    if(selected.error)throw Error(selected.error==='unreadable'?'The linked workbook cannot be read.':'The linked workbook cannot be found.');
+    return {path:selected.target,fileType:externalLinks.extension(selected.target),data:new Uint8Array(selected.bytes)};
+  }));
+  handle('external-reference-choose',token=>operation(async()=>{
+    active(token);
+    if(captureOptions)throw Error('Capture mode uses generated documents only');
+    const result=await dialog.showOpenDialog(documentWindow(),{title:'Change Source',properties:['openFile'],filters:[{name:'Spreadsheets',extensions:[...externalLinks.FORMATS]}]});
+    active(token);if(result.canceled)return null;
+    const filename=result.filePaths[0];
+    if(!externalLinks.isSpreadsheetSource(filename))throw Error('Choose a spreadsheet source');
+    const selected=await files.read(filename,{maxBytes:512*1024*1024});
+    return {path:selected.target,fileType:externalLinks.extension(selected.target),data:new Uint8Array(selected.bytes)};
+  }));
+  handle('external-reference-open',(token,source)=>operation(async()=>{
+    active(token);
+    const current=documentState().current;
+    const base=current?.sourceTarget||current?.target||null;
+    const selected=await externalLinks.read({
+      source,
+      baseDir:base?path.dirname(base):null,
+      readFile:filename=>files.read(filename,{maxBytes:512*1024*1024})
+    });
+    if(selected.error)throw Error(selected.error==='unreadable'?'The linked workbook cannot be read.':'The linked workbook cannot be found.');
+    return openFile(selected.target);
   }));
   handle('drop',filename=>operation(async()=>{if(captureOptions)throw Error('Capture mode uses generated documents only');if(typeof filename!=='string'||!filename)throw Error('Drop a file from this computer');return openFile(filename)}));
   // After Save As from a read-only document the copy becomes a normal editable document.
@@ -1457,7 +1497,9 @@ async function start() {
     if(captureOptions||settings.fontConsent!==true)throw Error('Computer fonts are disabled');
     if(readyOnly!==undefined&&typeof readyOnly!=='boolean'||typeof defer!=='boolean')throw Error('Invalid font index request');
     const index=fonts.peek();
-    if(readyOnly===true&&!index){if(!defer)discoverFontsInBackground();return null;}
+    // A deferred request (document open) never starts a cold scan, which would compete with the first window;
+    // with an index cached by a previous start it answers from that cache and validates it in the background (#222).
+    if(readyOnly===true&&!index){if(defer&&!fonts.hasCachedIndex())return null;discoverFontsInBackground();return await (fonts.ready?.()??null);}
     try{return index||await fonts.index()}catch(error){await safety.log('font-list-error');throw error}
   });
   handle('font',async id=>{

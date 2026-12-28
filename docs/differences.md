@@ -39,6 +39,7 @@ Learn more: [Keyboard shortcuts](shortcuts.md) and [Interface notes](ui.md).
 | AutoCorrect | Word's "Replace text as you type" with a typo list per language, plus capitals, TWo INitial CApitals, quotes, dashes and symbols, and AutoFormat as you type: `---` + Enter draws a border line, `+---+---+` + Enter creates a table; Ctrl+Z restores what you typed. | An AutoCorrect replacement table. | First letter, quotes and dashes; no typo list. |
 | Block selection and split window | Column selection (Alt+drag) and a split window with its own scroll (Ctrl+Alt+S). | Block selection and Window > New Window. | No block selection and no split view. |
 | Mail merge | The Mailings tab: recipients from a CSV or XLSX file, preview, and merge to one document, one PDF or one PDF per recipient (server version). | A Mail Merge wizard and toolbar (database or spreadsheet). | Mail merge in the right panel. |
+| Font sizes and text boundaries | Font sizes up to 1638 pt (4000 pt in presentations, 409 pt in spreadsheets), the limits of Word, PowerPoint and Excel; File > Options > Show text boundaries draws dotted lines around the text area of each page column, on screen only, like Word. | Font sizes up to 999.9 pt; text boundaries in Options. | Font sizes up to 300 pt; no text boundaries. |
 
 Learn more: [Interface notes](ui.md) and [Keyboard shortcuts](shortcuts.md).
 
@@ -109,6 +110,7 @@ Learn more: [AI features](ai-features.md) and [Passwords](local-passwords.md).
 | Recent files | Remove one file from the Home list, or clear the list, without touching the files. | Remove from list; clear the list. | A recent list on the start page. |
 | Windows and tabs | One window per document by default, with optional tabs. | — | One document per window. |
 | PDF files | Open, annotate, fill forms and save PDFs. | — | — |
+| External links between workbooks | Data > External Links lists the linked workbooks and updates values from files on your computer (absolute path, then the same relative path or file name next to the open workbook), changes the source or opens it, like Excel's Edit Links; the open-time prompt asks before updating, and a missing source leaves the values unchanged. | Edit > Links to External Files. | Web version only. |
 | Display language | Choose the interface language independently of the document language, with a temporary override at startup. | — | — |
 | Updates | A daily check for new releases on GitHub (turn it off in Options); signed updates install from inside the app on Windows and Linux AppImage. | — | — |
 | Compact title bar | Optional, on Linux/X11. | — | — |

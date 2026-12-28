@@ -100,9 +100,11 @@ async function fontData(allowed,filename,identity,retry,withHandle,registered=ne
   });
 }
 class Fonts {
-  constructor({report=()=>{},registry=registryFonts}={}) { this.report=report;this.registry=registry;this.registered=new Set();this.allowed=roots(); this.files=new Map(); this.byteCache=new Map();this.pendingReads=new Map();this.cachedBytes=0;this.reservedBytes=0;this.readControllers=new Set(); }
-  configure(options) { this.options=options;this.catalogue=null;this.readyCatalogue=null; }
+  constructor({report=()=>{},registry=registryFonts,onRefresh=()=>{}}={}) { this.report=report;this.registry=registry;this.onRefresh=onRefresh;this.registered=new Set();this.allowed=roots(); this.files=new Map(); this.byteCache=new Map();this.pendingReads=new Map();this.cachedBytes=0;this.reservedBytes=0;this.readControllers=new Set(); }
+  configure(options) { this.options=options;this.catalogue=null;this.cacheReady=null;this.readyCatalogue=null; }
   peek() { return this.readyCatalogue||null; }
+  // A complete index from a previous start can answer at once; without it a scan is a cold one.
+  hasCachedIndex() { return !!(this.options&&this.options.cacheDir)&&require('node:fs').existsSync(path.join(this.options.cacheDir,'index-v6.json')); }
   retryFailedDiscovery() {
     if(!this.discoveryFailure)return false;
     // Only an explicit user request can resume discovery after a failure.
@@ -116,10 +118,19 @@ class Fonts {
     if(!this.catalogue){
       const generation=this.generation||0,cold=!this.coldDiscoveryUsed;this.coldDiscoveryUsed=true;
       const {Worker}=require('node:worker_threads');
+      this.cacheReady=new Promise(resolveCache=>this.resolveCacheReady=resolveCache);
       this.catalogue=new Promise((resolve,reject)=>{
         const worker=new Worker(path.join(__dirname,'font-index-worker.cjs'),{workerData:{...this.options,roots:this.allowed},resourceLimits:{maxOldGenerationSizeMb:256}});
-        this.worker=worker;let answered=false,deadline,stopGrace;const started=Date.now();
+        this.worker=worker;let answered=false,earlyAnswered=false,deadline,stopGrace;const started=Date.now();
         const cleanup=()=>{clearTimeout(deadline);clearTimeout(stopGrace);};
+        const publish=result=>{
+          const {handles,resolvedRoots,...index}=result;
+          this.resolvedRoots=resolvedRoots;
+          this.files=new Map(handles.map(file=>[file.id,file]));
+          this.registered=new Set(handles.filter(file=>file.registryPath).map(file=>fontPath(file.registryPath)));
+          this.readyCatalogue=index;
+          return index;
+        };
         const arm=warm=>{
           clearTimeout(deadline);
           const duration=warm||!cold?limits.warmIndexMs:limits.coldIndexMs;
@@ -130,18 +141,35 @@ class Fonts {
         };
         arm(false);
         worker.on('message',message=>{
-          if(answered)return;
+          if(message.phase==='cache'){
+            arm(message.warm===true);
+            if(message.index&&(this.generation||0)===generation){
+              earlyAnswered=true;
+              const index=publish(message.index);
+              this.resolveCacheReady(index);
+              resolve(index);
+            }else this.resolveCacheReady(null);
+            return;
+          }
+          if(message.phase==='walk-done'){this.resolveCacheReady(this.readyCatalogue);return;}
+          if(answered&&!earlyAnswered)return;
           if(message.phase==='file-error'){this.report({code:message.code});return;}
-          if(message.phase==='cache'){arm(message.warm===true);return;}
-          answered=true;cleanup();
-          if((this.generation||0)!==generation){reject(Error('Computer font access changed'));return;}
-          if(message.error){reject(Error(message.error));return;}
-          const {handles,resolvedRoots,...index}=message.result;
-          this.resolvedRoots=resolvedRoots;this.files=new Map(handles.map(file=>[file.id,file]));
-          this.readyCatalogue=index;resolve(index);
+          if(!earlyAnswered)answered=true;
+          if(!earlyAnswered||!message.result?.stats?.truncated)cleanup();
+          if((this.generation||0)!==generation){this.resolveCacheReady(null);reject(Error('Computer font access changed'));return;}
+          if(message.error){this.resolveCacheReady(null);reject(Error(message.error));return;}
+          const previous=this.readyCatalogue;
+          const index=publish(message.result);
+          if(earlyAnswered){
+           if(message.result.stats?.truncated)return;
+            const changed=JSON.stringify(previous)!==JSON.stringify(index);
+            if(changed)this.onRefresh(index);
+            return;
+          }
+          this.resolveCacheReady(index);resolve(index);
         });
-        worker.once('error',error=>{if(answered)return;answered=true;cleanup();reject(error);});
-        worker.once('exit',()=>{cleanup();if(!answered){answered=true;reject(Error('Font index worker stopped'));}});
+        worker.once('error',error=>{if(answered)return;answered=true;cleanup();this.resolveCacheReady(null);reject(error);});
+        worker.once('exit',()=>{cleanup();if(!answered){answered=true;this.resolveCacheReady(null);reject(Error('Font index worker stopped'));}});
       }).catch(error=>{
         // Keep a failed discovery for this application session, including after
         // revocation, until explicitly retried. Frame and Home refreshes must not retry.
@@ -149,9 +177,16 @@ class Fonts {
         throw error;
       });
     }
-    return this.catalogue;
+    return this.catalogue.then(index=>this.readyCatalogue||index);
   }
-  clear() { for(const controller of this.readControllers)controller.abort();this.readControllers.clear();this.reservedBytes=0;this.generation=(this.generation||0)+1;this.worker?.terminate();this.worker=null;this.files.clear();this.catalogue=null;this.readyCatalogue=null;this.resolvedRoots=null;this.registered.clear();this.byteCache.clear();this.pendingReads.clear();this.cachedBytes=0;this.reservedBytes=0;this.readControllers=new Set(); }
+  async ready() {
+    if(!this.options)throw Error('Font index is not configured');
+    if(this.discoveryFailure)throw this.discoveryFailure;
+    if(this.readyCatalogue)return this.readyCatalogue;
+    if(!this.catalogue)this.index();
+    return this.cacheReady;
+  }
+  clear() { for(const controller of this.readControllers)controller.abort();this.readControllers.clear();this.reservedBytes=0;this.generation=(this.generation||0)+1;this.worker?.terminate();this.worker=null;this.files.clear();this.catalogue=null;this.resolveCacheReady?.(null);this.cacheReady=null;this.readyCatalogue=null;this.resolvedRoots=null;this.registered.clear();this.byteCache.clear();this.pendingReads.clear();this.cachedBytes=0;this.reservedBytes=0;this.readControllers=new Set(); }
   async enumerate() {
     if(this.options)return (await this.index()).system;
     const resolved=await canonicalRoots(this.allowed,this.report);this.resolvedRoots=resolved;

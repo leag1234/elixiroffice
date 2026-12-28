@@ -57,7 +57,23 @@
    function invalidateRenderedText(){
     try{
      const editor=window.Asc?.editor;
-     if(editor?.WordControl?.m_oLogicDocument){
+     const presentationId=window.AscCommon?.c_oEditorId?.Presentation;
+     const isPresentation=(presentationId!==undefined&&editor?.editorId===presentationId)||editor?.isPresentationEditor===true;
+     if(isPresentation){
+      const drawingDocument=editor.WordControl?.m_oDrawingDocument;
+      const presentation=editor.WordControl?.m_oLogicDocument;
+      if(drawingDocument?.ClearCacheAttack&&presentation?.Recalculate){
+       drawingDocument.ClearCacheAttack();
+       // Glyphs shaped with the face that stood behind the name before must not be drawn with the new face (#224).
+       window.AscFonts?.ClearGraphemesCache?.();
+       presentation.Recalculate({Drawings:{All:true,Map:{}}});
+       drawingDocument.OnEndRecalculate?.();
+       editor.WordControl.OnRePaintAttack?.();
+      }
+      return;
+     }
+     const documentEditor=editor?.WordControl?.m_oLogicDocument;
+     if(documentEditor){
       // Lay the document out again with the loaded faces, then repaint: without it the old glyphs stay until the cursor moves.
       if(LF.relayout(editor))window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>editor.WordControl.OnRePaintAttack?.()));
       return;

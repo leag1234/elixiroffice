@@ -12,7 +12,52 @@ if(parentPort)parentPort.on('message',message=>{if(message?.stop){stopRequested=
 function reportFileError(error){
  if(error?.code!=='ENOENT'&&/^(?:E[A-Z0-9_]+|UNKNOWN)$/.test(error?.code||''))parentPort?.postMessage({phase:'file-error',code:error.code});
 }
+async function cachedIndex(old,resolvedRoots,options){
+ if(old.complete!==true||!Object.keys(old.records).length)return null;
+ const system=[],handles=[];
+ for(const [key,record] of Object.entries(old.records)){
+  if(!key.startsWith('system:')||!cache.validRecord(record))continue;
+  const real=key.slice('system:'.length);
+  for(const face of record.faces){
+   if(!face.id)return null;
+   system.push({...face,source:'system',bytes:record.bytes,fileId:record.sha256});
+   handles.push({id:face.id,real,offset:face.faceIndex,sha256:record.sha256,signature:record.signature});
+  }
+ }
+ let registered=[];
+ try{registered=await registryFonts({report:reportFileError});}catch(error){reportFileError(error);}
+ const registryPaths=new Map();
+ for(const filename of registered){
+  if(typeof filename!=='string')continue;
+  try{registryPaths.set(fontPath(await fs.realpath(filename)),filename);}catch(error){reportFileError(error);}
+ }
+ for(const handle of handles){
+  const registryPath=registryPaths.get(fontPath(handle.real));
+  if(registryPath)handle.registryPath=registryPath;
+ }
+ const bundledFaces=[];
+ if(options.bundled){
+  const text=await fs.readFile(path.join(options.bundled,'sdkjs/common/AllFonts.js'),'utf8');
+  function array(name){const match=text.match(new RegExp('window\\["'+name+'"\\]\\s*=\\s*(\\[[\\s\\S]*?\\]);'));if(!match)throw Error('Bundled font metadata missing');return JSON.parse(match[1]);}
+  const files=array('__fonts_files'),infos=array('__fonts_infos');
+  for(const info of infos)for(let style=0;style<4;style++){
+   if(info.length!==9)return null;
+   const index=info[1+style*2],faceIndex=info[2+style*2];if(index<0)continue;
+   const file=files[index];if(typeof file!=='string'||!file||path.isAbsolute(file)||file!==path.basename(file))return null;
+   const real=await fs.realpath(path.join(options.bundled,'fonts',file));
+   const record=old.records['bundled:'+real];
+   if(!cache.validRecord(record))return null;
+   const face=record.faces.find(item=>item.faceIndex===faceIndex);
+   if(!face)return null;
+   bundledFaces.push({...face,family:info[0],styleCode:(style&1?2:0)|(style&2?1:0),source:fallbackFamilies.includes(info[0])?'fallback':'bundled',bytes:record.bytes,file,faceIndex});
+  }
+ }
+ const identities=Object.entries(old.records).map(([key,record])=>[key,record.sha256]);
+ const id=sha(Buffer.from(JSON.stringify({bundleIdentity:options.bundleIdentity,fonts:identities})));
+ return {id,system,bundled:bundledFaces,handles,resolvedRoots,stats:{files:Object.keys(old.records).length,cacheHits:Object.keys(old.records).length,readBytes:0,skipped:0,eligibleFaces:system.length,ineligibleFaces:0,truncated:false,reason:null,fromCache:true}};
+}
 async function build(options){
+ const started=Date.now();
  const {cacheDir,bundled,bundleIdentity}=options,resolvedRoots=await canonicalRoots(options.roots||[],reportFileError);
  let old={records:{}},cachePath;
  if(cacheDir){
@@ -20,13 +65,16 @@ async function build(options){
   await fs.chmod(cacheDir,0o700);cachePath=path.join(cacheDir,'index-v6.json');
   old=await cache.load(cachePath,bundleIdentity)||{records:{}};
  }
- parentPort?.postMessage({phase:'cache',warm:old.complete===true&&Object.keys(old.records).length>0});
+ const cacheLoaded=Date.now();
+ const earlyIndex=await cachedIndex(old,resolvedRoots,options);
+ parentPort?.postMessage({phase:'cache',warm:old.complete===true&&Object.keys(old.records).length>0,index:earlyIndex,cacheElapsedMs:cacheLoaded-started,elapsedMs:Date.now()-started});
  const records={},handles=[],system=[],bundledFaces=[],stats={files:0,cacheHits:0,readBytes:0,skipped:0,eligibleFaces:0,ineligibleFaces:0,truncated:false,reason:null};
  const visited=new Set(),directories=new Set(),identities=new Map(),retry=retryWindow(undefined,1000);let checkpointFiles=0,lastCheckpoint=0;
  const headerBytes=Buffer.byteLength(JSON.stringify({version:6,bundleIdentity,complete:false,records:{}}));let metadataBytes=headerBytes;
  function stop(reason){stats.truncated=true;stats.reason=stats.reason||reason;}
  async function checkpoint(complete=false,force=false){
   if(!cachePath)return;
+  if(old.complete===true&&!complete)return;
   if(!force&&checkpointFiles>0&&stats.files-checkpointFiles<16&&Date.now()-lastCheckpoint<1000)return;
   await cache.save(cachePath,{version:6,bundleIdentity,complete,records});
   checkpointFiles=stats.files;lastCheckpoint=Date.now();
@@ -140,9 +188,11 @@ async function build(options){
   if(typeof filename==='string'&&/\.(ttf|otf|ttc)$/i.test(filename))await collect(filename,true);
  }
  if(stopRequested)stop('deadline');
+ const walked=Date.now();
+ parentPort?.postMessage({phase:'walk-done',elapsedMs:walked-started});
  await checkpoint(!stats.truncated,true);
  const id=sha(Buffer.from(JSON.stringify({bundleIdentity,fonts:Array.from(identities)})));
- return {id,system,bundled:bundledFaces,handles,resolvedRoots,stats};
+ return {id,system,bundled:bundledFaces,handles,resolvedRoots,stats,elapsedMs:Date.now()-started};
 }
 if(parentPort)build(workerData).then(result=>parentPort.postMessage({result}),error=>{reportFileError(error);parentPort.postMessage({error:'Cannot index computer fonts'});}).finally(()=>parentPort.close());
 module.exports={build,canonicalRoots};

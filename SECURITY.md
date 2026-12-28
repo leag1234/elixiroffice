@@ -60,6 +60,16 @@ Excel references) before it is integrated.
 Every release follows the two mandatory checks in [docs/release-security-gate.md](docs/release-security-gate.md):
 a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 hours).
 
+### 2026-12-28 (desktop 1.0.0 release candidate 3, build 128)
+
+- Pre-build security check (S1) ran on the release commit; the pre-publication check (S2) runs before publication.
+  Server images (plain and Murena) of the newest build: 0 critical, 0 high. Desktop production dependencies: 0 high or
+  critical. Electron 44.13.3 is the newest 44.x release. No new upstream security fix since the last daily review.
+- Converters: since 0.9.9 the converters of the desktop app stopped on a picture that no other format check
+  recognised, because the HEIC/AVIF check was compiled without its library; a picture linked by web address stopped
+  them the same way. Such documents could not be opened (no code execution). HEIF decoding is now off in these
+  converters, and a linked picture is reported as missing: the converter never opens a network connection.
+
 ### 2026-12-25 (desktop 1.0.0 release candidate 2, build 123)
 
 - Pre-build security check (S1) ran on the release commit; the pre-publication check (S2) ran before publication.
