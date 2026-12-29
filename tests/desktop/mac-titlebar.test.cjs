@@ -28,3 +28,9 @@ test('the ribbon tab row of a read-only document becomes the title row with a si
  assert.ok(page.classes.has('eo-title-row'));
  assert.equal(page.writes(),1);
 });
+
+test('the scrolling tab list stays out of the drag area, which keeps a space of its own',()=>{
+ const css=fs.readFileSync(path.join(__dirname,'..','..','desktop','tabs.css'),'utf8');
+ assert.match(css,/\.unified #tabs\{[^}]*app-region:no-drag/);
+ assert.match(css,/\.unified #drag-space\{[^}]*display:block;flex:1;min-width:32px;app-region:drag/);
+});
