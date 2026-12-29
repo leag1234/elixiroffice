@@ -23,6 +23,7 @@ Every day, including days without a release:
 - List the new commits of Euro-Office (`main` and the current stable branch) and ONLYOFFICE in `server`, `core`, `sdkjs`, `web-apps` and `document-server-integration`. Keep those that touch security: fix, CVE, GHSA, security, sanitize, validate, path, token, JWT, SSRF, injection, overflow, bounds, sandbox, eval or allowlist in the subject or body. Also look at the files under `DocService/sources`, `Common/sources`, `DesktopEditor/doctrenderer` and the format readers.
 - Give each commit one verdict, checked against our code with `git grep` or `git branch --contains`, not guessed: **present**, **not affected** (one line on why), or **missing**.
 - List the ONLYOFFICE, Euro-Office and Node/Electron CVEs and advisories of the last 30 days, each marked fixed, not affected or VULNERABLE.
+- Read the Chrome Releases blog and give a verdict for each critical or high Chromium flaw against the Chromium version inside our Electron. Electron's own release notes are not enough: CVE-2026-155242 was missed that way on 2026-12-29. Go from the flaw to its Chromium bug and its fix, then look for the fixed lines in the Chromium tag that our Electron uses. The same check is part of S1 and S2.
 - Keep the open list in `security/daily-open.md`, and report it to the owner every day in one status line.
 - A missing fix in a shipped server component is an incident. Open a fix branch the same day, and if it is exploitable without credentials, ship it through the patch path (section 5).
 

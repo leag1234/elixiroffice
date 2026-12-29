@@ -43,4 +43,6 @@ On 2026-12-19, after 0.9.9, the list was 574,446 bytes; the 5 GitHub releases v0
 
 On 2026-12-28, after 1.0.0-rc.128, the list was 535,081 bytes; the 3 GitHub releases v0.9.0 to v0.9.2 were removed the same way (git tags kept; 39 assets and 3,061 downloads archived with verified SHA-256 under `outside the repository`). The list of the 14 remaining releases was 433,135 bytes.
 
+On 2026-12-29, after 1.0.0-rc.136, the list was 464,942 bytes; the GitHub release v0.9.3 was removed the same way (git tag kept; 13 assets and 1,850 downloads archived with verified SHA-256 under `outside the repository`). The list of the 14 remaining releases was 426,831 bytes. v0.9.4 stays online: it has the only published Android tablet build.
+
 Release checklist step: after publishing, measure `curl -s -H "Accept-Encoding: identity" "https://api.github.com/repos/leag1234/elixiroffice/releases?per_page=20" | wc -c`. If it is above 450,000 bytes while clients older than 0.9.5 are still in use, archive the oldest releases the same way.

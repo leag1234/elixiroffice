@@ -171,6 +171,7 @@ class ToolCache(unittest.TestCase):
                 if failure == "missing": path.unlink()
                 driver = object.__new__(release.Build)
                 driver.plan, driver.env, driver.info = self.plan(), {}, {}
+                driver.args = SimpleNamespace(build_only=True)
                 driver.out = self.root / ("never-created-" + failure)
                 with patch.object(release.subprocess, "run", side_effect=self.healthy),                      patch.object(release.appimage_update, "pins", return_value=self.manifest),                      patch.object(release.build_identity, "reserve") as reserve:
                     with self.assertRaises(ValueError): driver.execute()
@@ -190,7 +191,7 @@ class ToolCache(unittest.TestCase):
         (self.raw / next(iter(self.manifest["files"]))).unlink()
         with patch.object(release, "revision", return_value="a"*40), \
              patch.object(release, "pin", side_effect=pin), \
-             patch.object(release, "gitlinks", return_value={"sdkjs":"b"*40}), \
+             patch.object(release, "gitlinks", return_value={"sdkjs":"b"*40, "core":"c"*40}), \
              patch.object(release, "git", return_value=(ROOT/"desktop/build-identity.cjs").read_text()), \
              patch.object(release, "capture", return_value=json.dumps({"version":"0.3.2-rc.42"})), \
              patch.object(release.build_identity, "published", return_value={}), \
@@ -198,6 +199,7 @@ class ToolCache(unittest.TestCase):
              patch.object(release.build_identity, "reserve") as reserve, \
              patch.object(release, "pdf_source_pin", return_value=(pdf, "public-pin.json")), \
              patch.object(release, "verify_runtime", side_effect=[full,pdf]), \
+             patch.object(release, "runtime_core_mismatch", return_value=None), \
              patch.object(release, "output_path", return_value=output), \
              patch.object(release, "appimage_tool_cache", return_value=self.raw), \
              patch.object(release.appimage_update, "pins", return_value=self.manifest), \

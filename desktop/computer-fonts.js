@@ -62,12 +62,16 @@
      if(isPresentation){
       const drawingDocument=editor.WordControl?.m_oDrawingDocument;
       const presentation=editor.WordControl?.m_oLogicDocument;
-      if(drawingDocument?.ClearCacheAttack&&presentation?.Recalculate){
-       drawingDocument.ClearCacheAttack();
+      if(presentation?.Recalculate){
        // Glyphs shaped with the face that stood behind the name before must not be drawn with the new face (#224).
        window.AscFonts?.ClearGraphemesCache?.();
+       // Recalculating alone keeps the letter widths measured with the font that stood behind the name before:
+       // the new glyphs were drawn with the old spacing (#222). A theme change measures every text again.
+       const remeasure=item=>item?.handleUpdateTheme?.();
+       for(const master of Object.values(presentation.slideMasters||{}))for(const page of [master,...Object.values(master?.sldLayoutLst||{})]){page?.cSld?.forEachSp?.(remeasure);page?.recalcText?.();}
+       for(const slide of presentation.GetAllSlides?.()||[]){slide?.cSld?.forEachSp?.(remeasure);remeasure(slide?.notesShape);}
        presentation.Recalculate({Drawings:{All:true,Map:{}}});
-       drawingDocument.OnEndRecalculate?.();
+       drawingDocument?.OnEndRecalculate?.();
        editor.WordControl.OnRePaintAttack?.();
       }
       return;

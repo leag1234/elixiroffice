@@ -113,6 +113,8 @@ Feature by feature, compared with LibreOffice and ONLYOFFICE: [docs/differences.
 
 | Version | Date | What it is |
 |---|---|---|
+| [Desktop 1.0.0 RC5](https://github.com/leag1234/elixiroffice/releases/tag/v1.0.0-rc.137) | 2026-12-29 | ElixirOffice 1.0.0 release candidate 5 (pre-release). |
+| [Desktop 1.0.0 RC4](https://github.com/leag1234/elixiroffice/releases/tag/v1.0.0-rc.136) | 2026-12-29 | ElixirOffice 1.0.0 release candidate 4 (pre-release). |
 | [Desktop 1.0.0 RC3](https://github.com/leag1234/elixiroffice/releases/tag/v1.0.0-rc.128) | 2026-12-28 | ElixirOffice 1.0.0 release candidate 3 (pre-release). |
 | [Desktop 1.0.0 RC2](https://github.com/leag1234/elixiroffice/releases/tag/v1.0.0-rc.123) | 2026-12-25 | ElixirOffice 1.0.0 release candidate 2 (pre-release). |
 | [Desktop 1.0.0 RC1](https://github.com/leag1234/elixiroffice/releases/tag/v1.0.0-rc.118) | 2026-12-24 | ElixirOffice 1.0.0 release candidate 1 (pre-release). |
@@ -188,6 +190,8 @@ Each release ships `elixiroffice-desktop-source.tar.gz` with its complete corres
 
 | Release | Public tag | Original product revision | Original DocumentServer revision |
 |---|---|---|---|
+| 1.0.0-rc.137 (build 137) | [v1.0.0-rc.137](https://github.com/leag1234/elixiroffice/tree/v1.0.0-rc.137) | `bd1358105edfca5e7e80ec0e1e16e17f52779324` | `9686af4565d4002744c5cd1cca66d3b8686f788b` |
+| 1.0.0-rc.136 (build 136) | [v1.0.0-rc.136](https://github.com/leag1234/elixiroffice/tree/v1.0.0-rc.136) | `92fe35880893e6b96b177539271015ad73d65cf8` | `df267d1691a7bf4ef651b3f533e65ed35a62b033` |
 | 1.0.0-rc.128 (build 128) | [v1.0.0-rc.128](https://github.com/leag1234/elixiroffice/tree/v1.0.0-rc.128) | `5592b356c015fb491f0ffffbd9fdc09daa62af7e` | `df267d1691a7bf4ef651b3f533e65ed35a62b033` |
 | 1.0.0-rc.123 (build 123) | [v1.0.0-rc.123](https://github.com/leag1234/elixiroffice/tree/v1.0.0-rc.123) | `410a3d8075a4cf81439496e5f112000c6134d5a5` | `8b27dc7dc42fff37283fbd82a2f53af5e268ce55` |
 | 1.0.0-rc.118 (build 118) | [v1.0.0-rc.118](https://github.com/leag1234/elixiroffice/tree/v1.0.0-rc.118) | `93e68c925cc7d84b49c40a204345216d279e6130` | `26b36111c78d8e8348aebbc81a62553958109d55` |

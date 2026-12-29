@@ -40,7 +40,40 @@ test('file URLs and Windows paths resolve with the requested platform',()=>{
 test('the bridge handlers are registered and use the existing file reader',()=>{
  const root=path.join(__dirname,'../../desktop');
  const preload=fs.readFileSync(path.join(root,'preload.cjs'),'utf8'),main=fs.readFileSync(path.join(root,'main.cjs'),'utf8');
- for(const name of ['external-reference-read','external-reference-choose','external-reference-open'])assert(main.includes(`handle('${name}'`),name);
+ for(const name of ['external-reference-read','external-reference-choose','external-reference-open','external-reference-location','external-reference-link','external-reference-return'])assert(main.includes(`handle('${name}'`),name);
  assert.match(preload,/externalReferenceRead: \(token, source\)/);
  assert.match(main,/files\.read\(filename,\{maxBytes:512\*1024\*1024\}\)/);
+});
+
+test('a link is relative inside the folder of the workbook and complete elsewhere (#223)',()=>{
+ const linux=(target,base)=>links.linkFor(target,base,{platform:'linux'}),windows=(target,base)=>links.linkFor(target,base,{platform:'win32'});
+ assert.equal(linux('/data/Books/Sales.xlsx','/data/Books'),'Sales.xlsx');
+ assert.equal(linux('/data/Books/Reports/2026/Sales.xlsx','/data/Books'),'Reports/2026/Sales.xlsx');
+ assert.equal(linux('/data/Books/..old/Sales.xlsx','/data/Books'),'..old/Sales.xlsx');
+ assert.equal(linux('/data/Sales.xlsx','/data/Books'),'/data/Sales.xlsx');
+ assert.equal(linux('/data/Books/Sales.xlsx',null),'/data/Books/Sales.xlsx');
+ assert.equal(windows('C:\\Books\\Reports\\Sales.xlsx','c:\\books'),'Reports/Sales.xlsx');
+ assert.equal(windows('C:\\Other\\Sales.xlsx','C:\\Books'),'file:///C:\\Other\\Sales.xlsx');
+ assert.equal(windows('D:\\Sales.xlsx','C:\\Books'),'file:///D:\\Sales.xlsx');
+ assert.equal(windows('\\\\nas\\share\\Sales.xlsx','C:\\Books'),'file:///\\\\nas\\share\\Sales.xlsx');
+ assert.equal(linux(null,'/data'),null);
+});
+
+test('every written link leads back to its file (#223)',()=>{
+ for(const [platform,base,files] of [
+  ['linux','/data/Books',['/data/Books/Sales.xlsx','/data/Books/a b/Sales #1 (new)?.xlsx','/opt/Été/100%.xlsx']],
+  ['win32','C:\\Books',['C:\\Books\\Sales.xlsx','C:\\Books\\a b\\Sales #1.xlsx','C:\\Other\\Sales #2.xlsx','D:\\Été\\100%.xlsx','\\\\nas\\share\\Sales.xlsx']]
+ ])for(const file of files)assert.equal(links.candidates(links.linkFor(file,base,{platform}),base,{platform})[0],file,file);
+});
+
+test('a Windows link without a drive letter is on the drive of the workbook (#223)',()=>{
+ assert.equal(links.candidates('/Reports/Sales.xlsx','D:\\Books',{platform:'win32'})[0],'D:\\Reports\\Sales.xlsx');
+});
+
+test('an update keeps the link, unless the file was found next to the workbook (#223)',async()=>{
+ const only=name=>async filename=>{if(filename===name)return {target:filename,bytes:new Uint8Array([1])};throw Object.assign(Error('missing'),{code:'ENOENT'})};
+ const kept=await links.read({source:'Reports/Sales.xlsx',baseDir:'/data/Books',readFile:only('/data/Books/Reports/Sales.xlsx'),platform:'linux'});
+ assert.equal(kept.link,'Reports/Sales.xlsx');
+ const moved=await links.read({source:'/old/Sales.xlsx',baseDir:'/data/Books',readFile:only('/data/Books/Sales.xlsx'),platform:'linux'});
+ assert.equal(moved.link,'Sales.xlsx');
 });

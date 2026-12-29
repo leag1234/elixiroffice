@@ -1,11 +1,22 @@
 # Changelog
 
-## Desktop 1.0.0 — release candidate 4 (1.0.0-rc.136)
+## Desktop 1.0.0 — release candidate 5 (1.0.0-rc.137)
+
+- Excel: a formula that points to a cell of another open workbook keeps the folder of that workbook, so the link still works after saving and opening again; before, only the file name was kept and the formula could show #REF!. After Enter, the window of the formula comes back to the front, as in Excel. In Data > External Links, Change Source works and updates the values, the status stays correct after an update, and undoing an update no longer turns the formulas into #NAME? at the next opening (#223).
+- Word, Japanese, Chinese and Korean: on Linux the candidate window opens under the text being composed from the first character, at any font size, and no longer covers it. On Windows, macOS and Linux the position given to the input method now covers the full height of the text (#102).
+- OpenDocument: German dates such as 09.08.26 keep their two digits also when LibreOffice, running with German regional settings, saved the file without the language of the date format (#16).
+- PowerPoint: a presentation opened before the fonts of your computer are ready now changes to them, with the right letter spacing, in the slide, its tables, charts and thumbnail. The change announced for this in release candidate 3 did not work in PowerPoint (#222).
+- Word, Excel and PowerPoint: after a click on Insert Footnote, Insert Endnote and some comment, view and transition buttons, the keyboard goes back to the document. Until now the text typed next was lost until you clicked in the page (#230).
+- Editors follow the light or dark mode of the system while a document is open, when no theme was chosen (#232, contribution by Marcel Karger).
+- Word: leaving Multiple Pages brings the insertion point back on screen (#210).
+- A font file of your computer that cannot be read no longer stops the document: another font is used (#229).
+
+## Desktop 1.0.0 — release candidate 4 (1.0.0-rc.136), published 2026-12-29
 
 - Security: Electron 45.8.2 (Chromium 156), which fixes the critical Chromium flaw CVE-2026-155242 (use after free in the file reading interface, which crafted web content could use to run code outside the sandbox). No Electron 44 release has this fix.
 - Word and PowerPoint: Print in File > Print sends the job to the printer chosen there, with its copies, colour and two-sided settings, as Office does. The system print dialog no longer opens a second time from the default printer and settings; the panel's system dialog button still opens it.
 
-## Desktop 1.0.0 — release candidate 3 (1.0.0-rc.128)
+## Desktop 1.0.0 — release candidate 3 (1.0.0-rc.128), published 2026-12-28
 
 - Word documents that contain an embedded Visio drawing, or another object whose preview picture is in an unusual format, could not be opened since 0.9.9 ("Aborted(missing function: heif_check_filetype)"): fixed in the converters of the desktop app (#226).
 - Documents with a picture linked by web address instead of embedded no longer fail to open in the desktop app; the picture is shown as missing, as Office does offline.

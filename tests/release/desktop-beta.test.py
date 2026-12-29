@@ -143,9 +143,9 @@ class ReleaseInputs(unittest.TestCase):
         template=(source.parent/"desktop-release-notes.md").read_text()
         identity={"version":"0.2.1-rc.42","build_number":42,"product_revision":"a"*40,"channel":"rc"}
         candidate=release.render_release_notes(template,identity)
-        self.assertIn("release candidate",candidate);self.assertIn("Build 42",candidate);self.assertNotIn("{{",candidate)
+        self.assertIn("release candidate",candidate);self.assertIn("build 42",candidate);self.assertNotIn("{{",candidate)
         final=release.render_release_notes(template,{**identity,"version":"0.2.1","build_number":43,"channel":"final"})
-        self.assertIn("final version rebuilt",final);self.assertIn("Build 43",final);self.assertNotIn("0.2.1-rc.42",final)
+        self.assertIn("final version rebuilt",final);self.assertIn("build 43",final);self.assertNotIn("0.2.1-rc.42",final)
         with self.assertRaises(ValueError):release.render_release_notes("{{UNKNOWN}}",identity)
 
     def test_candidate_appimage_names_keep_existing_convention(self):

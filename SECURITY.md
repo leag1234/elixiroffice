@@ -60,6 +60,14 @@ Excel references) before it is integrated.
 Every release follows the two mandatory checks in [docs/release-security-gate.md](docs/release-security-gate.md):
 a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 hours).
 
+### 2026-12-29 (desktop 1.0.0 release candidate 5, build 137)
+
+- Pre-build security check (S1) ran on the release commit; the pre-publication check (S2) runs before publication.
+  Desktop production dependencies: 0 high or critical.
+- Desktop: Electron 45.8.2 (Chromium 156.0.8078.159, Node.js 24.24.0) is unchanged. No Chrome stable or extended stable
+  security release appeared after the fixes of 2026-12-17 that it contains.
+- No new security fix in Euro-Office or ONLYOFFICE since the check of release candidate 4.
+
 ### 2026-12-29 (desktop 1.0.0 release candidate 4, build 136)
 
 - Pre-build security check (S1) ran on the release commit; the pre-publication check (S2) runs before publication.
