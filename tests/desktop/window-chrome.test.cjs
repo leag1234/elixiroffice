@@ -2,13 +2,13 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {policy}=require('../../desktop/window-chrome.cjs');
-for(const platform of ['linux','win32','darwin','freebsd',undefined]){
+for(const platform of ['linux','win32','freebsd',undefined]){
  test(String(platform)+' keeps native frame by default',()=>{
-  const result=policy({platform,overlayAvailable:true});
+  const result=policy({platform:platform||'linux',overlayAvailable:true});
   assert.equal(result.effectiveFrame,'native');assert.equal(result.titleHeight,0);assert.deepEqual(result.windowOptions,{});
  });
 }
-for(const platform of ['win32','darwin','freebsd']){
+for(const platform of ['win32','freebsd']){
  test(platform+' automatically falls back even for a stored custom preference',()=>{
   const result=policy({platform,customTitleBar:true,overlayAvailable:true});
   assert.equal(result.available,false);assert.equal(result.effectiveFrame,'native');assert.deepEqual(result.windowOptions,{});
@@ -20,6 +20,12 @@ for(const overlayAvailable of [false,undefined,null,'true',1]){
   assert.equal(result.available,false);assert.equal(result.effectiveFrame,'native');
  });
 }
+for(const customTitleBar of [false,true])test('macOS always merges the title bar and keeps its traffic lights: '+customTitleBar,()=>{
+ const result=policy({platform:'darwin',customTitleBar,overlayAvailable:false});
+ assert.equal(result.available,false);assert.equal(result.effectiveFrame,'unified');assert.equal(result.titleHeight,0);
+ assert.deepEqual(result.windowOptions,{titleBarStyle:'hidden',trafficLightPosition:{x:14,y:11}});
+ assert.equal(Object.hasOwn(result.windowOptions,'frame'),false);assert(Object.isFrozen(result.windowOptions));
+});
 test('explicit Linux opt-in retains real native controls in a compact band',()=>{
  const result=policy({platform:'linux',customTitleBar:true,overlayAvailable:true});
  assert.equal(result.available,true);assert.equal(result.effectiveFrame,'compact');assert.equal(result.titleHeight,36);

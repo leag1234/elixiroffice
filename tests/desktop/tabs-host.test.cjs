@@ -214,7 +214,7 @@ for(const openInTabs of [false,true])test('compact native overlay reserves exact
  const value=await f.request(f.owner,'initial');assert.equal(value.state.effectiveFrame,'compact');assert.equal(value.state.titleHeight,36);
  f.host.setTabbed(f.owner,!openInTabs);assert.equal(document.view.bounds.y,36);
 });
-for(const platform of ['win32','darwin'])test('unqualified '+platform+' retains native frame and normal document bounds',async()=>{
+for(const platform of ['win32','freebsd'])test('unqualified '+platform+' retains native frame and normal document bounds',async()=>{
  const f=setup({compact:true,openInTabs:false,platform});await f.owner.ready;const document=f.host.addDocument(f.owner);
  assert.equal(Object.hasOwn(f.owner.window.options,'titleBarStyle'),false);assert.equal(document.view.bounds.y,0);
  assert.equal((await f.request(f.owner,'initial')).state.effectiveFrame,'native');
@@ -310,4 +310,18 @@ test('ordinary native close starts its existing write barrier synchronously',asy
 test('compact security/setup failure follows the same bounded native startup recovery',async()=>{
  const f=setup({compact:true,compactSetup:true});await f.owner.ready;
  assert.equal(f.attempts.length,2);assert.equal(f.windows[0].isDestroyed(),true);assert.equal(f.registry.windows().length,1);assert.equal(f.owner.frame.effectiveFrame,'native');
+});
+
+test('macOS keeps room for the traffic lights in the one row at the top of the window',async()=>{
+ const {host,owner}=setup({platform:'darwin'});await owner.ready;
+ assert.deepEqual(host.chromeMode(owner),{compact:false,macTitleBar:true,inset:92});
+ owner.window.setFullScreen(true);assert.equal(host.chromeMode(owner).inset,0);
+ owner.window.setFullScreen(false);assert.equal(host.chromeMode(owner).inset,92);
+ host.addDocument(owner,{state:{current:{token:'public'}}});
+ // With the tab strip shown, the strip makes the room, not the editor below it.
+ assert.equal(host.chromeMode(owner).inset,0);
+});
+test('other platforms keep the system frame and no inset is applied',async()=>{
+ const {host,owner}=setup();await owner.ready;
+ assert.equal(host.chromeMode(owner).macTitleBar,false);
 });

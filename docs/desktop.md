@@ -695,7 +695,9 @@ qualification is inferred. Tests: `tests/desktop/home-content.test.cjs`,
 
 ### Compact title bar (0.3.2 candidate)
 
-Options > Window offers a compact title bar on qualified Linux/X11. It applies to new windows; turning it off restores the system frame for subsequent windows. Windows/macOS/Wayland keep the native frame. [Behavior, tests and limits](desktop-compact-titlebar.md).
+Options > Window offers a compact title bar on qualified Linux/X11. It applies to new windows; turning it off restores the system frame for subsequent windows. Windows/Wayland keep the native frame. [Behavior, tests and limits](desktop-compact-titlebar.md).
+
+macOS always merges the title bar into the page: [title bar on macOS](desktop-mac-titlebar.md).
 
 ## Troubleshooting: flicker or trembling window (Linux, Wayland)
 
