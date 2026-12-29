@@ -122,20 +122,23 @@ test('readList uses the cached desktop index without calling the legacy font IPC
  const list=await LF.readList();assert.equal(list.length,1);assert.equal(list[0].family,cached[0].family);assert.equal(typeof list[0].blob,'function');assert.equal(legacy,false);
 });
 
-test('presentation invalidation clears slide caches, recalculates and repaints',async()=>{
+test('presentation invalidation measures every text again, recalculates and repaints',async()=>{
  const core=await fs.readFile(process.env.EO_FONT_CORE||path.join(assets,'desktop-home/localfonts-Core.js'),'utf8');
  const adapter=await fs.readFile(path.join(root,'desktop/computer-fonts.js'),'utf8');
  const calls=[];const app={g_fontDictionary:{FD_Substitutes:{}},GetSubstituteList:()=>[],GetFontFile:name=>({m_wsFontName:name}),GetFontFileWeb:name=>({m_wsFontName:name})};
  const A={DesktopFontPolicyVersion:1,g_map_font_index:{},g_font_infos:[],g_font_files:[],g_fontApplication:app,CFontFileLoader:function(id){this.Id=id;},CFontInfo:function(name){this.name=name;},ClearGraphemesCache:()=>calls.push('graphemes')};
- const drawingDocument={ClearCacheAttack:()=>calls.push('cache'),OnEndRecalculate:()=>calls.push('repaint')};
- const presentation={Recalculate:options=>calls.push(['recalculate',options])};
+ // The drawing document of the real slide editor has no ClearCacheAttack: waiting for it skipped the whole branch (#222).
+ const drawingDocument={OnEndRecalculate:()=>calls.push('repaint')};
+ const page=name=>({cSld:{forEachSp:callback=>callback({handleUpdateTheme:()=>calls.push(name)})},recalcText:()=>calls.push(name+' text')});
+ const presentation={slideMasters:[{...page('master'),sldLayoutLst:{0:page('layout')}}],GetAllSlides:()=>[{...page('slide'),notesShape:{handleUpdateTheme:()=>calls.push('notes')}}],Recalculate:options=>calls.push(['recalculate',options])};
  const editorWindow={AscFonts:A,AscCommon:{c_oEditorId:{Presentation:'presentation'},g_font_loader:{LoadDocumentFonts(){},LoadFonts:(_names,callback)=>callback()}},Asc:{editor:{editorId:'presentation',isPresentationEditor:true,WordControl:{m_oDrawingDocument:drawingDocument,m_oLogicDocument:presentation,OnRePaintAttack:()=>calls.push('paint')}}},Common:{},EOFontResolver:resolver,performance:{now:()=>0},localStorage:new Map(),setTimeout,clearTimeout};
  editorWindow.localStorage.getItem=editorWindow.localStorage.get.bind(editorWindow.localStorage);editorWindow.localStorage.setItem=editorWindow.localStorage.set.bind(editorWindow.localStorage);editorWindow.localStorage.removeItem=editorWindow.localStorage.delete.bind(editorWindow.localStorage);
  const context={window:editorWindow,AscCommon:editorWindow.AscCommon,AscFonts:A,performance:editorWindow.performance,define:(_deps,fn)=>fn(),setInterval:()=>0,clearInterval(){},setTimeout,clearTimeout,Blob,Uint8Array,ArrayBuffer};
  vm.runInNewContext(core,context);const LF=editorWindow.Common.ElixirLocalFonts;LF.install();
  vm.runInNewContext(adapter,context);editorWindow.EOComputerFonts.install({id:'slide',bundled:[],system:[]});
  LF.fonts=[];LF.register();
- assert.equal(calls[0],'cache');assert.equal(calls[1],'graphemes');assert.equal(calls[2][0],'recalculate');assert.equal(calls[2][1].Drawings.All,true);assert.deepEqual(Object.keys(calls[2][1].Drawings.Map),[]);assert.equal(calls[3],'repaint');assert.equal(calls[4],'paint');
+ assert.deepEqual(calls.slice(0,7),['graphemes','master','master text','layout','layout text','slide','notes']);
+ assert.equal(calls[7][0],'recalculate');assert.equal(calls[7][1].Drawings.All,true);assert.deepEqual(Object.keys(calls[7][1].Drawings.Map),[]);assert.equal(calls[8],'repaint');assert.equal(calls[9],'paint');
 });
 
 test('revocation during private discovery rejects the pending index and leaves no handles',async()=>{

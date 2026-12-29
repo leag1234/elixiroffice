@@ -1131,6 +1131,17 @@ async function start() {
     if(selected.bytes.length>20*1024*1024)throw Error('Choose a recipient file under 20 MiB');
     active(token);return {name:path.basename(result.filePaths[0]),fileType:format,data:new Uint8Array(selected.bytes)};
   }));
+  const documentPath=()=>{const current=documentState().current;return current?.sourceTarget||current?.target||null;};
+  const documentFolder=()=>{const target=documentPath();return target?path.dirname(target):null;};
+  // These three only read the state: outside operation(), so that they never refuse or delay the reading of a link.
+  // While a formula points to a cell of another open workbook, that workbook writes the link and the formula's own window comes back at the end.
+  handle('external-reference-location',async token=>{active(token);return documentPath();});
+  handle('external-reference-link',async(token,owner)=>{
+    active(token);
+    if(owner!==null&&(typeof owner!=='string'||!path.isAbsolute(owner)))throw Error('Invalid workbook path');
+    return externalLinks.linkFor(documentPath(),owner?path.dirname(owner):null);
+  });
+  handle('external-reference-return',async token=>{active(token);if(!captureOptions)focusDocument(registry.context().id);return true;});
   handle('external-reference-read',(token,source)=>operation(async()=>{
     active(token);
     if(typeof source!=='string'||!source)throw Error('Invalid external link');
@@ -1142,7 +1153,7 @@ async function start() {
       readFile:filename=>files.read(filename,{maxBytes:512*1024*1024})
     });
     if(selected.error)throw Error(selected.error==='unreadable'?'The linked workbook cannot be read.':'The linked workbook cannot be found.');
-    return {path:selected.target,fileType:externalLinks.extension(selected.target),data:new Uint8Array(selected.bytes)};
+    return {path:selected.target,link:selected.link,fileType:externalLinks.extension(selected.target),data:new Uint8Array(selected.bytes)};
   }));
   handle('external-reference-choose',token=>operation(async()=>{
     active(token);
@@ -1152,7 +1163,7 @@ async function start() {
     const filename=result.filePaths[0];
     if(!externalLinks.isSpreadsheetSource(filename))throw Error('Choose a spreadsheet source');
     const selected=await files.read(filename,{maxBytes:512*1024*1024});
-    return {path:selected.target,fileType:externalLinks.extension(selected.target),data:new Uint8Array(selected.bytes)};
+    return {path:selected.target,link:externalLinks.linkFor(selected.target,documentFolder()),fileType:externalLinks.extension(selected.target),data:new Uint8Array(selected.bytes)};
   }));
   handle('external-reference-open',(token,source)=>operation(async()=>{
     active(token);

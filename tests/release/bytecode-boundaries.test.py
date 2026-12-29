@@ -59,10 +59,13 @@ class BytecodeBoundaries(unittest.TestCase):
             shim("docker", 'args=()\nwhile [ $# -gt 0 ]; do\nif [ "$1" = --env ]; then args+=("$2"); shift 2; else shift; fi\ndone\nenv -i PATH=/usr/bin:/bin "${args[@]}" ' + run_probe)
             shutil.copyfile(ROOT / f"tools/desktop/{kind}.sh", root / f"tools/desktop/{kind}.sh")
             env = {**os.environ, "PATH":str(path)+":"+os.defpath, "PYTHONDONTWRITEBYTECODE":"0", "MAC_BUILD_CACHE":str(root/"cache"), "WINDOWS_BUILD_CACHE":str(root/"cache"), "WINDOWS_BUILDER_IMAGE":driver.DEFAULT_WIN_IMAGE}
+            if kind == "windows":  # the Windows wrapper hands the container a git index of its own checkout
+                for command in (["init", "--quiet"], ["add", "tools", "desktop"], ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--quiet", "-m", "test"]):
+                    subprocess.run(["git", "-C", str(root), *command], check=True, capture_output=True)
             result = subprocess.run(["bash", str(root/f"tools/desktop/{kind}.sh")], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             rows = log.read_text().splitlines()
-            self.assertEqual(len(rows), 7 if kind == "mac" else 2)
+            self.assertEqual(len(rows), 7 if kind == "mac" else 3)
             self.assertEqual(set(rows), {"1"})
             self.assertEqual(list(root.rglob("*.pyc")), [])
     def test_mac_closed_environments(self):
