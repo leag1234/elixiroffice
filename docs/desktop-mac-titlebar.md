@@ -4,6 +4,7 @@ On macOS the window has no system title bar. The top row of the page takes its p
 
 - The editor's header row holds the traffic lights, Save, Print, Undo, Redo, the file name (centred) and the command search. It has the colour of the module: Word blue, spreadsheet green, presentation red, PDF dark red.
 - Where the editor shows an AutoSave switch, it is drawn in white for the coloured row. This change does not decide whether the switch is shown.
+- A read-only document has no header row; its row of ribbon tabs becomes the title bar.
 - Empty stretches of the row drag the window.
 - With document tabs, the tab strip is the top row. It keeps the room for the traffic lights, takes the module colour of the active document and runs into the header row below. Only the active tab is a solid white surface; inactive tabs show their document type as a light tint behind the icon.
 - The home page keeps a free band above its columns.

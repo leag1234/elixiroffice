@@ -49,14 +49,28 @@
    ${bar} .elx-search-input{background:transparent!important;border-color:transparent!important;color:#fff!important}
    ${bar} .elx-search-input::placeholder{color:#ffffffcc!important}
    ${bar} .elx-search-input:hover,${bar} .elx-search-input:focus{background:#ffffff26!important}
-   ${bar} .elx-search-ic svg{fill:#fff!important}`;
+   ${bar} .elx-search-ic svg{fill:#fff!important}
+   /* A read-only document has no header row: its row of ribbon tabs is the title bar. */
+   #toolbar .box-tabs.eo-title-row{box-sizing:border-box;background:${color}!important}
+   /* The row is inset; paint its margins on the layout item that holds it. */
+   #toolbar:has(.eo-title-row){background:linear-gradient(${color} 0 32px,transparent 32px)!important}
+   .eo-title-row .tabs,.eo-title-row .extra,.eo-title-row section,.eo-title-row .hedset,.eo-title-row li,.eo-title-row .btn-slot{background:transparent!important}
+   .eo-title-row .ribtab a,.eo-title-row .btn-header{color:#fff!important}
+   .eo-title-row .btn-header svg{fill:#fff!important}
+   .eo-title-row .btn-header .icon,.eo-title-row .btn-header i{filter:brightness(0) invert(1)}
+   .eo-title-row .ribtab.active a{background:#ffffff26!important}
+   .eo-title-row #rib-doc-name{field-sizing:content;width:auto!important;max-width:100%;padding-left:18px!important;border-color:transparent!important;color:#fff!important;background:${icon(name,color)} left center/12px 16px no-repeat!important}`;
   doc.head.append(style);
  }
  // The editor's header row, null while another page than the home page is loading.
  function header(){
   const workspace=document.getElementById('workspace');if(!workspace||workspace.hidden)return null;
-  const frame=workspace.querySelector('iframe'),row=frame?.contentDocument?.getElementById('app-title');
-  return row?{row,doc:frame.contentDocument,origin:frame.getBoundingClientRect()}:null;
+  const frame=workspace.querySelector('iframe'),page=frame?.contentDocument,title=page?.getElementById('app-title');
+  // A read-only document hides the header row and starts with the ribbon tabs instead.
+  const tabs=title?.offsetHeight?null:page?.querySelector('#toolbar .box-tabs');
+  tabs?.classList.add('eo-title-row');
+  const row=tabs||title;
+  return row?{row,doc:page,origin:frame.getBoundingClientRect(),left:tabs?tabs.getBoundingClientRect().left:0}:null;
  }
  // The home page has no header row: keep a free band above both of its columns.
  function home(){
@@ -104,11 +118,11 @@
   // Style the editor while it is still building, before its own logo can show.
   const frame=document.querySelector('#workspace iframe'),page=frame?.contentDocument;
   if(page?.head)decorate(page);
-  if(frame&&!page?.querySelector('#box-document-title .hedset'))schedule();
+  if(frame&&!page?.querySelector('#box-document-title .hedset, #toolbar .box-tabs'))schedule();
   const target=header();let areas=target?[]:home();
   if(target){
    watch(target.doc);
-   set(target.row.style,'box-sizing','border-box');set(target.row.style,'padding-left',inset?inset+'px':'');
+   set(target.row.style,'box-sizing','border-box');set(target.row.style,'padding-left',inset?inset-target.left+'px':'');
   }
   placeMessage(target);
   if(target)areas=dragAreas(target);
