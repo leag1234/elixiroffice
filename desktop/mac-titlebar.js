@@ -68,7 +68,8 @@
   const frame=workspace.querySelector('iframe'),page=frame?.contentDocument,title=page?.getElementById('app-title');
   // A read-only document hides the header row and starts with the ribbon tabs instead.
   const tabs=title?.offsetHeight?null:page?.querySelector('#toolbar .box-tabs');
-  tabs?.classList.add('eo-title-row');
+  // add() rewrites the attribute even when the class is there, which would wake the observer again and again.
+  if(tabs&&!tabs.classList.contains('eo-title-row'))tabs.classList.add('eo-title-row');
   const row=tabs||title;
   return row?{row,doc:page,origin:frame.getBoundingClientRect(),left:tabs?tabs.getBoundingClientRect().left:0}:null;
  }
