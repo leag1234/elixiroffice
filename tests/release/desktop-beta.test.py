@@ -101,7 +101,7 @@ class ReleaseInputs(unittest.TestCase):
         self.assertLess(windows.index('build-python.py /project /work'),
                         windows.index('export PATH="/work/python/bin:$PATH"'))
         self.assertLess(windows.index('export PATH="/work/python/bin:$PATH"'),
-                        windows.index('npm ci; npm run test; npm run package:windows'))
+                        windows.index('npm ci; TMPDIR=/unit-tmp npm run test; npm run package:windows'))
 
     def test_build_python_rejects_changed_cached_bootstrap_before_execution(self):
         helper = self.build_python()

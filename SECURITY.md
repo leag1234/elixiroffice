@@ -60,6 +60,22 @@ Excel references) before it is integrated.
 Every release follows the two mandatory checks in [docs/release-security-gate.md](docs/release-security-gate.md):
 a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 hours).
 
+### 2026-12-29 (desktop 1.0.0 release candidate 4, build 136)
+
+- Pre-build security check (S1) ran on the release commit; the pre-publication check (S2) runs before publication.
+  Desktop production dependencies: 0 high or critical.
+- Desktop: Electron 45.8.2 (Chromium 156.0.8078.159, Node.js 24.24.0) replaces 44.13.3. It contains the fix for
+  CVE-2026-155242 (critical: use after free in Chromium FileAPI, published 2026-12-17, fixed in Chrome
+  159.0.8154.112), which no Electron 44 release has. Exploiting it needs script content running in an application
+  window; ElixirOffice windows do not navigate to outside web content, but 0.9.9 and release candidates 1 to 3 are
+  affected and should be updated.
+- The daily reviews from 2026-12-18 to 2026-12-28 missed this fix: they compared Electron 44.x releases only. They now
+  also check each Chromium security fix against the Chromium version shipped in the application.
+- Printing: a direct print from the print panel goes only to a printer that the operating system lists; any other
+  printer name opens the system print dialog instead.
+- Server (not part of the desktop app): the download command no longer takes a source address from the request; only
+  a verified download token can set one (same flaw class as CVE-2026-93644). It ships with the 1.0 server images.
+
 ### 2026-12-28 (desktop 1.0.0 release candidate 3, build 128)
 
 - Pre-build security check (S1) ran on the release commit; the pre-publication check (S2) runs before publication.

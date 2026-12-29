@@ -1,5 +1,10 @@
 # Changelog
 
+## Desktop 1.0.0 — release candidate 4 (1.0.0-rc.136)
+
+- Security: Electron 45.8.2 (Chromium 156), which fixes the critical Chromium flaw CVE-2026-155242 (use after free in the file reading interface, which crafted web content could use to run code outside the sandbox). No Electron 44 release has this fix.
+- Word and PowerPoint: Print in File > Print sends the job to the printer chosen there, with its copies, colour and two-sided settings, as Office does. The system print dialog no longer opens a second time from the default printer and settings; the panel's system dialog button still opens it.
+
 ## Desktop 1.0.0 — release candidate 3 (1.0.0-rc.128)
 
 - Word documents that contain an embedded Visio drawing, or another object whose preview picture is in an unusual format, could not be opened since 0.9.9 ("Aborted(missing function: heif_check_filetype)"): fixed in the converters of the desktop app (#226).

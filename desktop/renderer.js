@@ -537,6 +537,11 @@ function selectedPrinterName(printOptions){
   const printer=nativeOptions?.["printer"];
   return typeof printer==='string'&&printer?printer:null;
 }
+function printRequestOf(printOptions){
+  const nativeOptions=printOptions?.advancedOptions?.asc_getNativeOptions?.();
+  if(!nativeOptions)return null;
+  return {useSystemDialog:nativeOptions["usesystemdialog"]===true,printer:selectedPrinterName(printOptions),copies:Number(nativeOptions["copies"])||1,color:nativeOptions["colorMode"]===true,sides:typeof nativeOptions["sides"]==='string'?nativeOptions["sides"]:null};
+}
 function isPdfPrinterSelected(printOptions){
   return selectedPrinterName(printOptions)===frame?.EOPdfPrinterName&&!!frame?.EOPdfPrinterName;
 }
@@ -578,7 +583,7 @@ async function pdf(print=false,ticket,printOptions){
     if(!['wasm','drawingfile','original-append'].includes(result.stats.backend))throw Error('Native local PDF export unavailable');
     if(abort.signal.aborted)throw Object.assign(Error('PDF export cancelled'),{name:'AbortError',code:'aborted'});
     operation.phase('awaiting-output');
-    const saved=await nativeWrite(()=>eoDesktop.pdf(file.token,result.bytes,print&&!pdfPrinter,plainCopy,operation.id,ticket),file.token,operation.id);operation.finish(outputOutcome(saved,print&&!pdfPrinter));window.EOLastPdf={...saved,stats:result.stats};
+    const saved=await nativeWrite(()=>eoDesktop.pdf(file.token,result.bytes,print&&!pdfPrinter,plainCopy,operation.id,ticket,print&&!pdfPrinter?printRequestOf(printOptions):null),file.token,operation.id);operation.finish(outputOutcome(saved,print&&!pdfPrinter));window.EOLastPdf={...saved,stats:result.stats};
     // Print panel "Open the PDF after export" (remembered, default off): open it instead of showing the status message.
     if(!print&&printOptions&&saved?.artifactId&&frame?.Common?.localStorage?.getBool('eo-pdf-open-after',false))openAfter=saved.artifactId;
     return !!saved;

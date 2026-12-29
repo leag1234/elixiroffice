@@ -11,6 +11,23 @@ return viewer?{viewer:true,defined:typeof customElements.get('pdf-viewer')==='fu
 pages:viewer.documentDimensions?.pageDimensions?.length}:null})()`;
 const fault=code=>Object.assign(Error(code),{code});
 const cancelled=()=>Object.assign(Error('Print cancelled'),{name:'AbortError',code:'cancelled'});
+// The print panel's Print button sends the job to the printer chosen there, as Office does: no second, system print
+// dialog that starts again from the default printer and settings. The system dialog stays for the panel's
+// "system dialog" button and for a printer the host does not list.
+const DUPLEX={'one':'simplex','both-long':'longEdge','both-short':'shortEdge'};
+function deviceRequest(request,printers){
+ if(!request||typeof request!=='object'||request.useSystemDialog===true)return null;
+ const name=request.printer;
+ if(typeof name!=='string'||!name||name.length>512||!Array.isArray(printers)||!printers.some(p=>p&&p.name===name))return null;
+ const copies=Number.isSafeInteger(request.copies)&&request.copies>=1&&request.copies<=999?request.copies:1;
+ const device={deviceName:name,copies,color:request.color===true};
+ if(Object.hasOwn(DUPLEX,request.sides))device.duplexMode=DUPLEX[request.sides];
+ return device;
+}
+function printSettings(device){
+ const base={printBackground:true,margins:{marginType:'none'}};
+ return device?{silent:true,...base,deviceName:device.deviceName,copies:device.copies,color:device.color,...(device.duplexMode?{duplexMode:device.duplexMode}:{})}:{silent:false,...base};
+}
 function ready(value){return value?.recognized===true&&value?.state==='success'&&value.progress===100&&value.initial===true&&Number.isSafeInteger(value.pages)&&value.pages>0;}
 function create({BrowserWindow,session,root,io=fs,readyTimeout=READY_TIMEOUT,printTimeout=PRINT_TIMEOUT,pollMs=50,fallbackDelay=FALLBACK_DELAY,log=()=>{},allowOffscreenRetry=false}){
  let busy=false,publicBusy=false,initialization;
@@ -28,7 +45,7 @@ function create({BrowserWindow,session,root,io=fs,readyTimeout=READY_TIMEOUT,pri
   return initialization;
  }
  async function cleanup(){if(busy||publicBusy)throw fault('EOPRINT_BUSY');return initialize();}
- async function printOnce(bytes,{parent,signal,title='Print PDF'}={},contingency=false){
+ async function printOnce(bytes,{parent,signal,title='Print PDF',device=null}={},contingency=false){
   if(busy)throw Object.assign(Error('A local operation is already running'),{code:'operation-busy'});
   if(!Buffer.isBuffer(bytes)||bytes.length>512*1024*1024||bytes.subarray(0,5).toString()!=='%PDF-')throw fault('EOPRINT_INPUT');
   if(signal?.aborted)return {printed:false,reason:'cancelled'};
@@ -93,7 +110,7 @@ function create({BrowserWindow,session,root,io=fs,readyTimeout=READY_TIMEOUT,pri
    })();
    await bounded(waitForReady,readyTimeout,'EOPRINT_READY_TIMEOUT');check();
    const result=await bounded(new Promise((resolve,reject)=>{
-    try{nativeStarted=true;contents.print({silent:false,printBackground:true,margins:{marginType:'none'}},(printed,reason)=>{
+    try{nativeStarted=true;contents.print(printSettings(device),(printed,reason)=>{
      if(stopped)return;
      const userCancelled=/cancelled|canceled/i.test(reason||'');
      resolve({printed:printed===true,reason:printed?null:userCancelled?'cancelled':'EOPRINT_JOB'});
@@ -142,4 +159,4 @@ function create({BrowserWindow,session,root,io=fs,readyTimeout=READY_TIMEOUT,pri
  }
  return {print,cleanup};
 }
-module.exports={create,ready,readinessScript,READY_TIMEOUT,PRINT_TIMEOUT,FALLBACK_DELAY,PDF_VIEWER_ORIGIN,internalUrl};
+module.exports={create,ready,readinessScript,READY_TIMEOUT,PRINT_TIMEOUT,FALLBACK_DELAY,PDF_VIEWER_ORIGIN,internalUrl,deviceRequest,printSettings};

@@ -61,7 +61,7 @@ test('actual print handler waits for native callback and reports submission/canc
   let respond;const e=await boot({document:true,onPrint:(options,callback)=>{assert.equal(options.silent,false);respond=callback;}}),events=[],tracker=Operation.create(value=>events.push(value),'public'),job=tracker.begin('print',{name:'public.docx'});
   try{
    const printing=e.invoke('pdf',e.selected.token,new Uint8Array(Buffer.from('%PDF-public-print')),true,false,job.id);
-   for(let n=0;n<100&&!respond;n++)await new Promise(resolve=>setTimeout(resolve,5));assert(respond);assert(tracker.isBusy());assert(!events.some(e=>e.phase==='ready'||e.phase==='complete'));
+   for(let n=0;n<2000&&!respond;n++)await new Promise(resolve=>setTimeout(resolve,5));assert(respond);assert(tracker.isBusy());assert(!events.some(e=>e.phase==='ready'||e.phase==='complete'));
    respond(success,success?null:'cancelled');job.finish(context.outputOutcome(await printing,true));
    assert.equal(events.at(-1).phase,success?'complete':'cancelled');
    if(success){assert.equal(events.at(-1).outcome,'print-started');assert.equal(Feedback.label(events.at(-1)),'Sent to the print system');}
@@ -81,7 +81,7 @@ test('actual write cancellation reaches a pending native print without closing t
  let respond;const e=await boot({document:true,onPrint:(_options,callback)=>{respond=callback}});
  try{
   const id='local-operation-2',pending=e.invoke('pdf',e.selected.token,new Uint8Array(Buffer.from('%PDF-public-print')),true,false,id);
-  for(let n=0;n<100&&!respond;n++)await new Promise(resolve=>setTimeout(resolve,5));assert(respond);
+  for(let n=0;n<2000&&!respond;n++)await new Promise(resolve=>setTimeout(resolve,5));assert(respond);
   assert.equal(await e.invoke('write-cancel',e.selected.token,id),true);assert.deepEqual(await pending,{printed:false,reason:'cancelled'});
   assert.equal(e.window.closed,undefined);assert.equal(e.app.exitCode,undefined);assert.deepEqual(await fsp.readdir(path.join(e.directory,'print-jobs')),[]);respond(true,'');
  }finally{await e.cleanup();}

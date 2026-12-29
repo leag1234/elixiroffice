@@ -171,3 +171,26 @@ test('fixed print compatibility codes reach the bounded safety log without docum
   assert.deepEqual(lines.map(line=>line.split(' ').at(-1)),['EOPRINT_READY_FALLBACK','EOPRINT_OFFSCREEN_RETRY','print-cleanup-failure']);
  }finally{await fs.rm(directory,{recursive:true,force:true})}
 });
+test('the print panel printer gets the job directly with its copies, colour and sides; otherwise the system dialog opens',()=>{
+ const listed=[{name:'HP_OfficeJet_Pro_7720',isDefault:false},{name:'HP_ColorLaserJet',isDefault:true}];
+ assert.deepEqual(Printing.deviceRequest({printer:'HP_OfficeJet_Pro_7720',copies:2,color:true,sides:'both-long'},listed),{deviceName:'HP_OfficeJet_Pro_7720',copies:2,color:true,duplexMode:'longEdge'});
+ assert.deepEqual(Printing.deviceRequest({printer:'HP_ColorLaserJet',copies:1,color:false,sides:'both-short'},listed),{deviceName:'HP_ColorLaserJet',copies:1,color:false,duplexMode:'shortEdge'});
+ assert.deepEqual(Printing.deviceRequest({printer:'HP_ColorLaserJet',sides:'one'},listed),{deviceName:'HP_ColorLaserJet',copies:1,color:false,duplexMode:'simplex'});
+ for(const copies of [0,-1,1000,1.5,'3',NaN])assert.equal(Printing.deviceRequest({printer:'HP_ColorLaserJet',copies},listed).copies,1);
+ assert.equal(Printing.deviceRequest({printer:'HP_ColorLaserJet',sides:'sideways'},listed).duplexMode,undefined);
+ // The panel's system dialog button, an unlisted printer (including the Save as PDF entry) and no printer keep the dialog.
+ for(const request of [{printer:'HP_ColorLaserJet',useSystemDialog:true},{printer:'Save as PDF'},{printer:''},{printer:null},null,'HP_ColorLaserJet'])assert.equal(Printing.deviceRequest(request,listed),null);
+ assert.equal(Printing.deviceRequest({printer:'HP_ColorLaserJet'},null),null);
+ assert.deepEqual(Printing.printSettings(null),{silent:false,printBackground:true,margins:{marginType:'none'}});
+});
+test('a direct print sends the chosen printer and settings to the native job, without the system dialog',async()=>{
+ const e=await fixture();
+ try{
+  const device={deviceName:'HP_OfficeJet_Pro_7720',copies:3,color:true,duplexMode:'longEdge'};
+  const pending=e.printer.print(pdf,{parent:e.parent,device});await e.waitPrint();
+  assert.deepEqual(e.windows[0].printSettings,{silent:true,printBackground:true,margins:{marginType:'none'},deviceName:'HP_OfficeJet_Pro_7720',copies:3,color:true,duplexMode:'longEdge'});
+  e.respond(true,'');assert.deepEqual(await pending,{printed:true,reason:null});
+  e.clearResponse();const failed=e.printer.print(pdf,{device:{deviceName:'HP_OfficeJet_Pro_7720',copies:1,color:false}});await e.waitPrint();
+  assert.equal(e.windows[1].printSettings.duplexMode,undefined);e.respond(false,'Printer is offline');assert.deepEqual(await failed,{printed:false,reason:'EOPRINT_JOB'});
+ }finally{await e.cleanup();}
+});

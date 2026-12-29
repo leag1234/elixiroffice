@@ -6,6 +6,6 @@ if(typeof nsisQualified!=='boolean')throw Error('Update qualification refused');
 // switch until the lead records the reviewed native Windows QA result.
 module.exports=Object.freeze({
  reviewed:true,
- electronVersion:'44.13.3',
+ electronVersion:'45.8.2',
  platforms:Object.freeze({nsis:nsisQualified,AppImage:true})
 });

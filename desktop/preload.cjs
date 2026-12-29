@@ -81,7 +81,7 @@ contextBridge.exposeInMainWorld('eoDesktop', Object.freeze({
   exportFormats: token => ipcRenderer.invoke('eo:export-formats', token),
   export: (token, bytes, format, protection, operationId, ticket) => ipcRenderer.invoke('eo:export', token, bytes, format, protection, operationId, ticket),
   printers: () => ipcRenderer.invoke('eo:printers'),
-  pdf: (token, bytes, print, plainCopy, operationId, ticket) => ipcRenderer.invoke('eo:pdf', token, bytes, !!print, plainCopy, operationId, ticket),
+  pdf: (token, bytes, print, plainCopy, operationId, ticket, printRequest) => ipcRenderer.invoke('eo:pdf', token, bytes, !!print, plainCopy, operationId, ticket, printRequest && typeof printRequest === 'object' ? { useSystemDialog: printRequest.useSystemDialog === true, printer: typeof printRequest.printer === 'string' ? printRequest.printer : null, copies: Number(printRequest.copies) || 1, color: printRequest.color === true, sides: typeof printRequest.sides === 'string' ? printRequest.sides : null } : null),
   saveAsInfo: token => ipcRenderer.invoke('eo:save-as-info', token),
   saveAsChoose: (token, format, pdfCopy, exportCopy) => ipcRenderer.invoke('eo:save-as-choose', token, format, pdfCopy, exportCopy === true),
   saveAsCancel: token => ipcRenderer.invoke('eo:save-as-cancel', token),

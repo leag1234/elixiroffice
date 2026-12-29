@@ -31,9 +31,10 @@ docker run --rm --user "$(id -u):$(id -g)" \
   --mount "type=bind,src=$GITMETA/repo/.git,dst=/gitmeta,readonly" \
   --env GIT_DIR=/gitmeta --env GIT_WORK_TREE=/project \
   --mount "type=bind,src=$WINDOWS_BUILD_CACHE,dst=/work" \
+  --tmpfs /unit-tmp:rw,exec,mode=1777,size=4g \
   --workdir /project/desktop \
   --env HOME=/work/home --env ELECTRON_BUILDER_CACHE=/work/builder-cache \
   --env CSC_IDENTITY_AUTO_DISCOVERY=false --env USE_SYSTEM_WINE=true \
   --env PYTHONDONTWRITEBYTECODE=1 --env EO_RELEASE_REQUIRE_BUILDER=1 --env EO_TEMP_LOCATION_CHECK=0 \
   --entrypoint /bin/bash "$WINDOWS_BUILDER_IMAGE" \
-  -c 'set -euo pipefail; python3 /project/tools/desktop/build-python.py /project /work; export PATH="/work/python/bin:$PATH"; npm ci; npm run test; npm run package:windows'
+  -c 'set -euo pipefail; python3 /project/tools/desktop/build-python.py /project /work; export PATH="/work/python/bin:$PATH"; npm ci; TMPDIR=/unit-tmp npm run test; npm run package:windows'

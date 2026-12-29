@@ -1506,9 +1506,12 @@ async function start() {
     if(captureOptions||settings.fontConsent!==true)throw Error('Font permission required');
     try{return await fonts.read(id)}catch(error){await safety.log('font-read-error');throw error}
   });
-  handle('pdf',(token,input,print,plainCopy,operationId,ticket)=>operation(()=>files.scoped({scope:token,id:operationId},async writeOptions=>{
+  handle('pdf',(token,input,print,plainCopy,operationId,ticket,printRequest)=>operation(()=>files.scoped({scope:token,id:operationId},async writeOptions=>{
     active(token);if(documentState().current.protected&&plainCopy!==true)throw Error('Confirm an unprotected PDF copy');const bytes=output(input,true);
-    if(print){operationStage(token,operationId,'awaiting-user');return printer.print(bytes,{parent:documentWindow(),signal:writeOptions.signal,title:t('print')+' PDF'});}
+    if(print){
+      // A printer chosen in the print panel gets the job directly when the host lists it; otherwise the system dialog opens.
+      const device=printRequest?.useSystemDialog===true||!printRequest?.printer?null:require('./printing.cjs').deviceRequest(printRequest,(await require('./printers.cjs').list(docContents())).printers);
+      if(!device)operationStage(token,operationId,'awaiting-user');return printer.print(bytes,{parent:documentWindow(),signal:writeOptions.signal,title:t('print')+' PDF',device});}
     const policy=require('./pdf-policy.cjs');
     if(!ticket)operationStage(token,operationId,'awaiting-user');
     const selected=ticket?await takeDestination(ticket,'pdf','pdf'):null;

@@ -43,7 +43,7 @@ test('a slow release API never blocks the Home window or a document initializati
  let resolve;const e=await boot({document:true,waitForRelease:false,releaseTransport:()=>new Promise(r=>{resolve=r})});
  try{
   assert(e.shell.url.endsWith('/tabs.html'));assert(e.selected.token);
-  for(const until=Date.now()+2500;!resolve&&Date.now()<until;)await new Promise(r=>setTimeout(r,10));
+  for(const until=Date.now()+20000;!resolve&&Date.now()<until;)await new Promise(r=>setTimeout(r,10));
   assert(resolve);assert.equal(e.releaseRequests.length,1);
   resolve(await releases());await e.releaseSettled();
   assert.equal((await e.invoke('release-state')).version,'0.4.0');

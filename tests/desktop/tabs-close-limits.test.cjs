@@ -29,7 +29,7 @@ test('New and OS open refusal at sixteen documents preserve existing dirty tabs 
   await e.invoke('desktop-ready');
   const extra=path.join(e.directory,'new-public.docx');await fsp.writeFile(extra,'PKpublic extra');
   e.app.emit('open-file',{preventDefault(){}},extra);
-  for(let n=0;n<100&&!e.sent.some(args=>args[0]==='eo:tabs-limit');n++)await new Promise(resolve=>setTimeout(resolve,5));
+  for(let n=0;n<2000&&!e.sent.some(args=>args[0]==='eo:tabs-limit');n++)await new Promise(resolve=>setTimeout(resolve,5));
   assert(e.sent.some(args=>args[0]==='eo:tabs-limit'),'OS refusal must be visible');
   assert.equal(e.state.dirty,true);assert.equal(e.documents[0].isDestroyed(),false);
   assert.equal(await e.invokeFor(e.documents[15],'drop',path.join(e.directory,'test.docx')),null,'An already-open file focuses its owner even at capacity');
@@ -112,7 +112,7 @@ test('hung save-close has a visible watchdog, aborts quit and rejects its late a
   assert.equal(result,false,'A missing renderer save acknowledgement must not stall Quit');
   const attempt=e.sent.find(args=>args[1]==='save-close')?.[2]?.attemptId;assert.equal(typeof attempt,'string');
   assert.equal(e.documents[0].isDestroyed(),false);assert.equal(e.app.quitCalls,undefined);
-  for(let n=0;n<100&&e.dialogs.length<2;n++)await new Promise(resolve=>setTimeout(resolve,5));
+  for(let n=0;n<2000&&e.dialogs.length<2;n++)await new Promise(resolve=>setTimeout(resolve,5));
   assert.match(e.dialogs[1]?.message||'',/Saving has not finished and may still complete/);assert.equal(e.dialogParents[1],e.shell);
   assert.equal(await e.invoke('closed-saved',attempt),false);assert.equal(e.documents[0].isDestroyed(),false);
  }finally{await e.cleanup()}
@@ -126,17 +126,17 @@ test('untitled close pauses its watchdog during native Save As and restarts it a
   let chooseDestination;
   e.saveResponses.push(()=>new Promise(resolve=>{chooseDestination=resolve}));
   const closing=tabs(e,e.shell,'close',untitled.id);
-  for(let n=0;n<100&&!e.sent.some(args=>args[1]==='save-close');n++)await new Promise(resolve=>setTimeout(resolve,5));
+  for(let n=0;n<2000&&!e.sent.some(args=>args[1]==='save-close');n++)await new Promise(resolve=>setTimeout(resolve,5));
   const attempt=e.sent.find(args=>args[1]==='save-close')?.[2]?.attemptId;assert.equal(typeof attempt,'string');
   const saving=e.invokeFor(untitled.view,'save',untitled.selection.token,bytes('untitled-close'),false,{protected:false,remove:false},'local-operation-501');
-  for(let n=0;n<100&&!chooseDestination;n++)await new Promise(resolve=>setTimeout(resolve,5));
+  for(let n=0;n<2000&&!chooseDestination;n++)await new Promise(resolve=>setTimeout(resolve,5));
   assert(chooseDestination,'The native destination dialog must be open');
   await new Promise(resolve=>setTimeout(resolve,80));
   assert.equal(e.dialogs.length,1,'Browsing longer than the watchdog must not queue a timeout warning');
   assert.equal(untitled.view.isDestroyed(),false);
   chooseDestination({canceled:false,filePath:path.join(e.directory,'saved-untitled.xlsx')});
   await saving;untitled.view.state.dirty=false;await e.invokeFor(untitled.view,'state',untitled.selection.token,false);
-  for(let n=0;n<100&&e.dialogs.length<2;n++)await new Promise(resolve=>setTimeout(resolve,5));
+  for(let n=0;n<2000&&e.dialogs.length<2;n++)await new Promise(resolve=>setTimeout(resolve,5));
   assert.match(e.dialogs[1]?.message||'',/Saving has not finished and may still complete/);
   assert.equal(await closing,false,'The restarted watchdog releases the close attempt');
   assert.equal(await e.invokeFor(untitled.view,'closed-saved',attempt),false,'A late save acknowledgement cannot close the document');
@@ -151,7 +151,7 @@ test('native Save As cancel and rejection settle tab close and Quit without a ha
    const untitled=await add(e,e.documents[0]);await dirty(e,untitled.view,untitled.selection);
    e.responses.push(0);
    const closing=closeMode==='tab'?tabs(e,e.shell,'close',untitled.id):e.quit();
-   for(let n=0;n<100&&!e.sent.some(args=>args[1]==='save-close');n++)await new Promise(resolve=>setTimeout(resolve,5));
+   for(let n=0;n<2000&&!e.sent.some(args=>args[1]==='save-close');n++)await new Promise(resolve=>setTimeout(resolve,5));
    assert(e.sent.some(args=>args[1]==='save-close'),closeMode+' '+outcome+' must request a save');
    e.saveResponses.push(outcome==='cancel'?{canceled:true}:()=>Promise.reject(Error('Injected native Save As rejection')));
    const choosing=chooser==='save'

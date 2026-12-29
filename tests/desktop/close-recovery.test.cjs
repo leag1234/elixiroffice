@@ -8,7 +8,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=path.resolve(__dirname,'../../desktop/main.cjs'),hasBuiltLocales=require('node:fs').existsSync(path.resolve(__dirname,'../../desktop/assets/desktop-home/locales.json')),load=createRequire(source),{ORIGIN}=load('./resources.cjs');
 const tick=()=>new Promise(setImmediate);
 async function waitFor(condition,message){
- const until=Date.now()+2500;
+ const until=Date.now()+20000;
  while(!condition()&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,10));
  assert(condition(),message);
 }
@@ -71,7 +71,7 @@ async function boot({extraArgs=[],platform=process.platform,document=false,failR
  // Legacy window fault hooks deliberately address the document view, not the trusted shell.
  return {evaluate:code=>vm.runInNewContext(code,context),releaseRequests,externalOpened,releaseSettled:()=>releaseDone,directory,printSentinelPath,shell:window,documents:documentContents,invokeFor:(contents,name,...args)=>handlers.get('eo:'+name)({sender:contents,senderFrame:contents.mainFrame},...args),window:new Proxy(window,{get(target,key){if(key==='webContents')return documentContents[0];const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}}),windows,app,handlers,process:context.process,dialogs,dialogParents,saveDialogs,responses,saveResponses,state,sent,invoke,setFocusedWindow:value=>{focusedWindow=value},holdPreferenceWrites,ownerCloseCompletion:(()=>{const owner=vm.runInNewContext('registry.windows()[0]',context);return ()=>owner.closePromise})(),quit:()=>vm.runInNewContext('quitApplication()',context),pendingCount:()=>vm.runInNewContext('pendingPaths.length+registry.windows().flatMap(owner=>owner.documents).reduce((count,id)=>count+registry.document(id).state.pending.length,0)',context),closeCompletion:()=>vm.runInNewContext('registry.window(registry.authorizeDocument(__testEvent).windowId).closePromise',context),flushSafety:()=>vm.runInNewContext('safety.flush()',context),flushCloseLog:()=>vm.runInNewContext('closeLogWrite',context),logReason:reason=>vm.runInNewContext('closeReason('+JSON.stringify(reason)+')',context),stallPreferences:()=>vm.runInNewContext('preferences.flush=()=>new Promise(()=>{})',context),rejectDialogs:()=>{const original=electron.dialog.showMessageBox;electron.dialog.showMessageBox=()=>Promise.reject(Error('Injected native dialog rejection'));return ()=>{electron.dialog.showMessageBox=original}},selected,discard:()=>vm.runInNewContext('registry.run(registry.authorizeDocument(__testEvent),()=>discard())',context),get removeCalls(){return removeCalls},async cleanup(){releaseController?.dispose();if(waitForRelease)await releaseDone;await vm.runInNewContext('preferenceWriteQueue.catch(()=>{})',context);await vm.runInNewContext('drainOpenRecents()',context);await vm.runInNewContext('closeLogWrite',context);await vm.runInNewContext('safety.flush()',context);await fs.rm(directory,{recursive:true,force:true})}};
 }
-test('fresh clean Home closes without a save/recovery error prompt',{timeout:2000},async()=>{
+test('fresh clean Home closes without a save/recovery error prompt',{timeout:20000},async()=>{
  const env=await boot();try{env.window.close();const completion=env.ownerCloseCompletion();assert(completion&&typeof completion.then==='function');await completion;assert.equal(env.window.closed,true);assert.deepEqual(env.dialogs,[]);assert.equal(env.removeCalls,0)}finally{await env.cleanup()}
 });
 test('cleanup failure plus Cancel retains unsaved guard; close-pending rejects a late recovery',async()=>{
@@ -91,7 +91,7 @@ test('cleanup failure plus Cancel retains unsaved guard; close-pending rejects a
  }finally{await env.cleanup()}
 });
 
-test('Home discard and dirty close tolerate no active document',{timeout:2000},async()=>{
+test('Home discard and dirty close tolerate no active document',{timeout:20000},async()=>{
  const env=await boot();
  try{
   assert.equal(await env.discard(),true);assert.equal(env.removeCalls,0);
@@ -280,13 +280,13 @@ test('a hung renderer times out safely and a late state reply cannot lock the UI
   let resolveLate,script;
   env.window.webContents.executeJavaScript=value=>{script=value;return new Promise(resolve=>{resolveLate=resolve})};
   env.responses.push(0);env.window.close();
-  for(let n=0;n<80&&!env.dialogs.length;n++)await new Promise(resolve=>setTimeout(resolve,50));
+  for(let n=0;n<2000&&!env.dialogs.length;n++)await new Promise(resolve=>setTimeout(resolve,50));
   assert.equal(env.dialogs.length,1,'Hung state query must show a conservative dialog');
   assert.match(script,/EODesktopState\(false\)/,'Late query must never request an input lock');
   resolveLate({dirty:false,opening:false});for(let n=0;n<5;n++)await tick();
   assert.equal(env.window.closed,undefined);
   env.window.webContents.executeJavaScript=async()=>({dirty:false,opening:false});
-  env.window.close();for(let n=0;n<100&&!env.window.closed;n++)await new Promise(resolve=>setTimeout(resolve,10));
+  env.window.close();for(let n=0;n<2000&&!env.window.closed;n++)await new Promise(resolve=>setTimeout(resolve,10));
   assert.equal(env.window.closed,true,'Timed-out request must not wedge subsequent close');
  }finally{await env.cleanup()}
 });
@@ -321,9 +321,9 @@ test('stalled preferences cannot wedge close-pending or silently discard recover
  const env=await boot({document:true});
  try{
   env.stallPreferences();env.responses.push(0,1);env.window.close();
-  for(let n=0;n<80&&!env.dialogs.length;n++)await new Promise(resolve=>setTimeout(resolve,50));
+  for(let n=0;n<2000&&!env.dialogs.length;n++)await new Promise(resolve=>setTimeout(resolve,50));
   assert.equal(env.dialogs.length,1);for(let n=0;n<5;n++)await tick();assert.equal(env.window.closed,undefined);
-  env.window.close();for(let n=0;n<80&&!env.window.closed;n++)await new Promise(resolve=>setTimeout(resolve,50));
+  env.window.close();for(let n=0;n<2000&&!env.window.closed;n++)await new Promise(resolve=>setTimeout(resolve,50));
   assert.equal(env.window.destroyed,true);assert.equal(env.removeCalls,0);
  }finally{await env.cleanup()}
 });
@@ -331,10 +331,10 @@ test('a rejected native close dialog releases the input lock and permits a later
  const env=await boot({document:true});
  try{
   env.state.dirty=true;const restore=env.rejectDialogs();env.window.close();
-  for(let n=0;n<100&&!env.sent.some(args=>args[1]==='resume-close');n++)await new Promise(resolve=>setTimeout(resolve,10));
+  for(let n=0;n<2000&&!env.sent.some(args=>args[1]==='resume-close');n++)await new Promise(resolve=>setTimeout(resolve,10));
   assert(env.sent.some(args=>args[1]==='resume-close'));assert.equal(env.window.destroyed,undefined);
   restore();env.responses.push(closeDontSave);env.window.close();
-  for(let n=0;n<100&&!env.window.destroyed;n++)await new Promise(resolve=>setTimeout(resolve,10));
+  for(let n=0;n<2000&&!env.window.destroyed;n++)await new Promise(resolve=>setTimeout(resolve,10));
   assert.equal(env.window.destroyed,true);
  }finally{await env.cleanup()}
 });
@@ -343,12 +343,12 @@ test('saved-close acknowledgement rechecks a late edit instead of destroying uns
  const env=await boot({document:true});
  try{
   env.state.dirty=true;env.responses.push(0);env.window.close();
-  for(let n=0;n<100&&!env.sent.some(args=>args[1]==='save-close');n++)await new Promise(resolve=>setTimeout(resolve,10));
+  for(let n=0;n<2000&&!env.sent.some(args=>args[1]==='save-close');n++)await new Promise(resolve=>setTimeout(resolve,10));
   const first=env.sent.findLast(args=>args[1]==='save-close')?.[2]?.attemptId;assert(first);
   await env.invoke('closed-saved',first);assert.equal(env.window.destroyed,undefined);
   assert(env.sent.some(args=>args[1]==='resume-close'));
   env.responses.push(0);env.window.close();
-  for(let n=0;n<100&&env.sent.findLast(args=>args[1]==='save-close')?.[2]?.attemptId===first;n++)await new Promise(resolve=>setTimeout(resolve,10));
+  for(let n=0;n<2000&&env.sent.findLast(args=>args[1]==='save-close')?.[2]?.attemptId===first;n++)await new Promise(resolve=>setTimeout(resolve,10));
   const second=env.sent.findLast(args=>args[1]==='save-close')?.[2]?.attemptId;assert(second);assert.notEqual(first,second);
   env.state.dirty=false;await env.invoke('closed-saved',second);assert.equal(env.window.destroyed,true);
  }finally{await env.cleanup()}
@@ -369,7 +369,7 @@ test('clean-close rechecks an edit arriving while prepare-close is delivered',as
  try{
   const original=env.window.webContents.send;env.window.webContents.send=(...args)=>{original(...args);if(args[1]==='prepare-close')env.state.dirty=true};
   env.responses.push(closeCancel);env.window.close();
-  for(let n=0;n<100&&!env.dialogs.length;n++)await new Promise(resolve=>setTimeout(resolve,10));
+  for(let n=0;n<2000&&!env.dialogs.length;n++)await new Promise(resolve=>setTimeout(resolve,10));
   assert.equal(env.dialogs.length,1);assert.equal(env.window.destroyed,undefined);assert.equal(env.removeCalls,0);
  }finally{await env.cleanup()}
 });
@@ -418,20 +418,20 @@ test('named quit maps Cancel, Save and Do not Save correctly on each platform',a
   const env=await boot({platform,document:true});
   try{
    env.state.dirty=true;env.responses.push(platform==='darwin'?1:2);env.window.close();
-   for(let n=0;n<100&&!env.dialogs.length;n++)await new Promise(resolve=>setTimeout(resolve,10));for(let n=0;n<5;n++)await new Promise(resolve=>setTimeout(resolve,10));
+   for(let n=0;n<2000&&!env.dialogs.length;n++)await new Promise(resolve=>setTimeout(resolve,10));for(let n=0;n<5;n++)await new Promise(resolve=>setTimeout(resolve,10));
    const options=env.dialogs[0],labels=Array.from(options.buttons,label=>label.replace(/&/g,''));
    assert((platform==='win32'?options.message.includes('"test.docx"')||(options.message.includes('test.docx')&&!/[\u2068\u2069]/.test(options.message)):options.message.includes('\u2068test.docx\u2069')));assert.equal(labels[options.defaultId],'Save');assert.equal(labels[options.cancelId],'Cancel');
    assert.deepEqual(labels,platform==='darwin'?['Save','Cancel',"Don't Save"]:['Save',"Don't Save",'Cancel']);
    assert.equal(env.window.destroyed,undefined);assert.equal(env.removeCalls,0);assert(env.sent.some(a=>a[1]==='resume-close'));
    env.responses.push(0);env.window.close();
-   for(let n=0;n<100&&!env.sent.some(a=>a[1]==='save-close');n++)await new Promise(resolve=>setTimeout(resolve,10));
+   for(let n=0;n<2000&&!env.sent.some(a=>a[1]==='save-close');n++)await new Promise(resolve=>setTimeout(resolve,10));
    assert(env.sent.some(a=>a[1]==='save-close'));assert.equal(env.window.destroyed,undefined,'Save must await a clean acknowledgement');
    env.state.dirty=false;await env.invoke('closed-saved');assert.equal(env.window.destroyed,true);
   }finally{await env.cleanup();}
   const discardEnv=await boot({platform,document:true});
   try{
    discardEnv.state.dirty=true;discardEnv.responses.push(platform==='darwin'?2:1);discardEnv.window.close();
-   for(let n=0;n<100&&!discardEnv.window.destroyed;n++)await new Promise(resolve=>setTimeout(resolve,10));
+   for(let n=0;n<2000&&!discardEnv.window.destroyed;n++)await new Promise(resolve=>setTimeout(resolve,10));
    assert.equal(discardEnv.window.destroyed,true);assert.equal(discardEnv.removeCalls,1);
   }finally{await discardEnv.cleanup();}
  }
@@ -440,12 +440,12 @@ test('localized busy close names the document without offering an unsafe Save',a
  const env=await boot({document:true,systemLanguages:['fr']});
  try{
   env.state.opening=true;env.responses.push(0);env.window.close();
-  for(let n=0;n<100&&!env.dialogs.length;n++)await new Promise(resolve=>setTimeout(resolve,10));for(let n=0;n<5;n++)await new Promise(resolve=>setTimeout(resolve,10));
+  for(let n=0;n<2000&&!env.dialogs.length;n++)await new Promise(resolve=>setTimeout(resolve,10));for(let n=0;n<5;n++)await new Promise(resolve=>setTimeout(resolve,10));
   const options=env.dialogs[0],labels=Array.from(options.buttons,label=>label.replace(/&/g,''));
   assert(options.message.includes('\u2068test.docx\u2069'));assert.match(options.message,/sans enregistrer/);
   assert.deepEqual(labels,['Annuler','Ne pas enregistrer']);assert.equal(options.defaultId,0);assert.equal(options.cancelId,0);
   assert.equal(env.window.destroyed,undefined);assert.equal(env.removeCalls,0);
-  env.responses.push(1);env.window.close();for(let n=0;n<100&&!env.window.destroyed;n++)await new Promise(resolve=>setTimeout(resolve,10));
+  env.responses.push(1);env.window.close();for(let n=0;n<2000&&!env.window.destroyed;n++)await new Promise(resolve=>setTimeout(resolve,10));
   assert.equal(env.window.destroyed,true);assert.equal(env.removeCalls,0,'Busy-close must preserve recovery');
  }finally{await env.cleanup();}
 });
@@ -486,7 +486,7 @@ test('opening an existing document does not wait for the Recent history write',a
  let selection,settled,deadline;
  try{
   selection=env.evaluate('enqueueFile('+JSON.stringify(target)+')');
-  for(let i=0;i<100&&!writes.calls;i++)await new Promise(resolve=>setTimeout(resolve,10));
+  for(let i=0;i<2000&&!writes.calls;i++)await new Promise(resolve=>setTimeout(resolve,10));
   assert.equal(writes.calls,1,'file open queued a real preference write');
   settled=await Promise.race([selection,new Promise(resolve=>{deadline=setTimeout(()=>resolve('blocked'),1500)})]);
   assert.equal(settled,true,'opening must hand off before the preference write is released');

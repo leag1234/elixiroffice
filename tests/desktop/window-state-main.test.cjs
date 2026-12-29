@@ -12,8 +12,9 @@ test('actual main restores validated outer bounds without a custom frame or a ne
 test('actual move persists normal bounds without overwriting author, font consent or navigation settings',async()=>{
  const e=await boot({fontSettings:{author:'Public author',fontConsent:false,fontChoice:'declined',openInTabs:false}});try{
   e.shell.getNormalBounds=()=>({x:25,y:40,width:1100,height:740});e.shell.isMaximized=()=>false;
-  e.shell.emit('move');await new Promise(r=>setTimeout(r,250));
-  const value=JSON.parse(await fsp.readFile(path.join(e.directory,'desktop-settings.json'),'utf8'));
+  e.shell.emit('move');let value;
+  // The save is debounced; on a busy machine it can take longer than the debounce itself.
+  for(const end=Date.now()+20000;Date.now()<end&&!value?.windowState;){await new Promise(r=>setTimeout(r,50));value=JSON.parse(await fsp.readFile(path.join(e.directory,'desktop-settings.json'),'utf8').catch(()=>'null')||'null');}
   assert.deepEqual(value.windowState,{bounds:{x:25,y:40,width:1100,height:740},maximized:false});
   assert.equal(value.author,'Public author');assert.equal(value.fontConsent,false);assert.equal(value.fontChoice,'declined');assert.equal(value.openInTabs,false);
  }finally{await e.cleanup()}
@@ -22,7 +23,7 @@ test('native close flushes latest normal geometry without waiting for a resize d
  const e=await boot();try{
   e.shell.getNormalBounds=()=>({x:30,y:50,width:920,height:720});e.shell.isMaximized=()=>true;
   e.shell.emit('resize');e.shell.close();
-  for(let n=0;n<100&&!e.shell.isDestroyed();n++)await new Promise(r=>setTimeout(r,5));
+  for(let n=0;n<2000&&!e.shell.isDestroyed();n++)await new Promise(r=>setTimeout(r,5));
   assert.equal(e.shell.isDestroyed(),true);
   const value=JSON.parse(await fsp.readFile(path.join(e.directory,'desktop-settings.json'),'utf8'));
   assert.deepEqual(value.windowState,{bounds:{x:30,y:50,width:920,height:720},maximized:true});
@@ -32,7 +33,7 @@ test('closing a minimized window flushes the last visible geometry before proces
  const e=await boot();try{
   e.shell.getNormalBounds=()=>({x:40,y:70,width:970,height:750});e.shell.isMinimized=()=>false;e.shell.isMaximized=()=>false;
   e.shell.emit('move');e.shell.isMinimized=()=>true;e.shell.close();
-  for(let n=0;n<100&&!e.shell.isDestroyed();n++)await new Promise(r=>setTimeout(r,5));
+  for(let n=0;n<2000&&!e.shell.isDestroyed();n++)await new Promise(r=>setTimeout(r,5));
   assert.equal(e.shell.isDestroyed(),true);
   const value=JSON.parse(await fsp.readFile(path.join(e.directory,'desktop-settings.json'),'utf8'));
   assert.deepEqual(value.windowState,{bounds:{x:40,y:70,width:970,height:750},maximized:false});

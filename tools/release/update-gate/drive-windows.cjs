@@ -73,6 +73,14 @@ async function stopApp(folder) {
   await wait(2000);
 }
 
+// The updater runs the downloaded installer from the QA data folder. If a run stops while that installer
+// waits, it keeps the installer mutex and the next run's installer exits with code 2: stop it.
+async function stopQaDataProcesses() {
+  const pids = qaProcesses(path.join(process.env.APPDATA, PRODUCT));
+  if (pids.length) await stopApp(path.join(process.env.APPDATA, PRODUCT));
+  return pids;
+}
+
 async function runInstaller(file, args) {
   const started = Date.now();
   const child = spawn(file, args, { stdio: 'ignore', windowsHide: true });
@@ -213,6 +221,8 @@ async function main() {
   const server = await serve();
   let app = null;
   try {
+    const stale = await stopQaDataProcesses();
+    if (stale.length) step('stopped-stale-processes', { pids: stale });
     if (installedApp()) throw new Error('a QA package is already installed: uninstall it first');
     step('install-old', await runInstaller(OLD_INSTALLER, ['/S', '/currentuser']));
     app = await waitFor(() => installedApp(), 60000, 'the old version is not installed');
@@ -259,6 +269,7 @@ async function main() {
     const log = path.join(process.env.APPDATA, PRODUCT, runId, 'desktop-safety.log');
     if (fs.existsSync(log)) fs.copyFileSync(log, path.join(WORK, 'desktop-safety.log'));
     for (const child of children) child.kill();
+    await stopQaDataProcesses();
     const left = installedApp();
     if (left) {
       await stopApp(left.folder);

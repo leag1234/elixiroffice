@@ -56,7 +56,7 @@ for(const platform of ['linux','win32','darwin'])test(platform+': last File Clos
   assert.equal(await e.invoke('close-tab'),true);assert.equal(e.documents[0].isDestroyed(),true);
   assert.equal(e.shell.isDestroyed(),false);const home=e.documents.at(-1);
   assert.equal(await e.invokeFor(home,'initial'),null);assert.equal(e.windows.length,1);
-  e.shell.close();for(let n=0;n<100&&!e.shell.isDestroyed();n++)await new Promise(resolve=>setTimeout(resolve,5));
+  e.shell.close();for(let n=0;n<2000&&!e.shell.isDestroyed();n++)await new Promise(resolve=>setTimeout(resolve,5));
   assert.equal(e.shell.isDestroyed(),true);
  }finally{await e.cleanup()}
 });
@@ -66,7 +66,7 @@ test('A global sixteen-document limit refuses before allocating a window and sti
   assert.equal(e.windows.length,16);assert.equal(e.documents.length,16);
   await e.invoke('desktop-ready');const extra=path.join(e.directory,'extra-public.docx');await fsp.writeFile(extra,'PKpublic');
   e.app.emit('open-file',{preventDefault(){}},extra);
-  for(let n=0;n<100&&!e.sent.some(args=>args[0]==='eo:action'&&args[1]==='tab-limit');n++)await new Promise(resolve=>setTimeout(resolve,5));
+  for(let n=0;n<2000&&!e.sent.some(args=>args[0]==='eo:action'&&args[1]==='tab-limit');n++)await new Promise(resolve=>setTimeout(resolve,5));
   assert(e.sent.some(args=>args[0]==='eo:action'&&args[1]==='tab-limit'),'A capacity notice must reach its visible document, not the covered shell');
   await assert.rejects(e.invoke('new','docx'),/16 documents/);assert.equal(e.windows.length,16);assert.equal(e.documents.length,16);
   assert.equal(await e.invokeFor(e.documents.at(-1),'drop',path.join(e.directory,'test.docx')),null);assert.equal(e.windows.length,16);

@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 from zoneinfo import ZoneInfo
 
 # Apply before project imports, including when Python starts in isolated mode.
@@ -480,9 +481,11 @@ class Build:
         unit_home = self.work / "unit-home"
         unit_home.mkdir()
         self.save()
-        self.run("desktop-units", ["npm", "test"],
-                 env={**self.env, "HOME": str(unit_home), "EO_UPSTREAM": str(self.test_upstream), "EO_WEBAPPS": str(self.test_upstream / "web-apps")},
-                 cwd=self.product / "desktop")
+        # The unit tests write many small synced files: in memory they do not depend on how busy the disk is.
+        with tempfile.TemporaryDirectory(prefix="eo-units-", dir="/dev/shm" if os.access("/dev/shm", os.W_OK) else None) as unit_tmp:
+            self.run("desktop-units", ["npm", "test"],
+                     env={**self.env, "HOME": str(unit_home), "TMPDIR": unit_tmp, "EO_UPSTREAM": str(self.test_upstream), "EO_WEBAPPS": str(self.test_upstream / "web-apps")},
+                     cwd=self.product / "desktop")
         self.info["tools"] = {"node": capture([self.args.node, "--version"]), "python": capture([python, "--version"]), "fonttools": capture([python, "-c", "import fontTools;print(fontTools.__version__)"]), "pillow": capture([python, "-c", "import PIL;print(PIL.__version__)"])}
         self.info["desktop_manifest_sha256"] = digest(self.product / "desktop/assets/desktop-manifest.json")
         self.save()

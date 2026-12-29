@@ -7,20 +7,20 @@
   "author": "ElixirOffice contributors",
   "scripts": {
     "start": "electron .",
-    "test": "node --test ../tests/desktop/*.test.cjs",
+    "test": "node --test --test-concurrency=8 ../tests/desktop/*.test.cjs",
     "package": "electron-builder --linux AppImage --publish never && bash ../tools/desktop/deb.sh",
     "package:windows": "electron-builder --win nsis --x64",
     "package:mac": "electron-builder --config ../tools/desktop/mac-config.cjs --mac dmg --arm64",
     "test:print-viewer": "electron ../tests/desktop/print-viewer-contract.cjs"
   },
   "devDependencies": {
-    "electron": "44.13.3",
+    "electron": "45.8.2",
     "electron-builder": "26.15.3"
   },
   "build": {
     "appId": "org.elixiroffice.desktop",
     "productName": "ElixirOffice",
-    "electronVersion": "44.13.3",
+    "electronVersion": "45.8.2",
     "asar": true,
     "files": [
       "*.cjs",
