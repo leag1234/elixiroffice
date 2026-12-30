@@ -140,7 +140,7 @@ test('empty startup uses the full client area even when B is selected; the first
  assert.equal(document.view.bounds.y,44);assert.equal(document.view.bounds.height,556);
 });
 
-for(const command of ['save','undo','redo','search'])test('quick action '+command+' binds the expected active ready document and registry context',async()=>{
+for(const command of ['save','undo','redo','search','autosave'])test('quick action '+command+' binds the expected active ready document and registry context',async()=>{
  let received;
  const e=setup({quickAction:(document,action)=>{received={document,action,context:e.registry.context()};return true}});await e.owner.ready;
  const document=e.host.addDocument(e.owner,{state:{current:{token:'public'}}});await e.host.loadDocument(document);e.registry.status(document.id,'ready');e.registry.activate(document.id);

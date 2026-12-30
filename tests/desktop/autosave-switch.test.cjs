@@ -49,3 +49,33 @@ test('renderer repeatedly autosaves dirty eligible documents only while their ow
  file.autoSaveEnabled=true;file.autoSaveEligible=false;await context.autoSave();assert.deepEqual(writes,[true,true]);
  assert.equal(file.autoSaving,false);assert.deepEqual(cleared,[]);
 });
+test('a warning from an automatic write reaches the operation feedback',()=>{
+ const renderer=fs.readFileSync(path.join(__dirname,'../../desktop/renderer.js'),'utf8');
+ const {mount}=require('../../desktop/feedback.js');
+ const node=()=>({children:[],classList:{toggle(){},contains:()=>false},append(...items){this.children.push(...items)},setAttribute(){},removeAttribute(){},addEventListener(){},replaceChildren(){},contains:()=>false,remove(){}});
+ const document={createElement:node,activeElement:null,defaultView:{setTimeout:()=>0,clearTimeout(){},Date}};
+ const feedback=mount(document,node(),{});feedback.reset('current');
+ const context={file:{token:'current',autoSaving:true},feedback,backstage:null,info:{},lastOperation:null,statusOperation:null,status(){},fail(){},window:{dispatchEvent(){}},CustomEvent:class{}};
+ vm.runInNewContext(renderer.slice(renderer.indexOf('function operationEvent('),renderer.indexOf('\n}',renderer.indexOf('function operationEvent('))+2),context);
+ const event={id:'local-operation-1',scope:'current',kind:'save'};
+ context.operationEvent({...event,phase:'preparing'});assert.equal(feedback.element.hidden,true,'an ordinary automatic write stays silent');
+ context.operationEvent({...event,phase:'warning',reason:'durability-unconfirmed'});assert.equal(feedback.element.hidden,false);
+});
+test('the compact title bar mirrors the document switch and toggles it',()=>{
+ const code=fs.readFileSync(path.join(__dirname,'../../desktop/compact-editor.js'),'utf8');
+ let clicks=0,published;const attributes={'aria-checked':'true','aria-label':'AutoSave'};
+ const toggle={disabled:false,getAttribute:name=>attributes[name],click:()=>{clicks++}};
+ const item={height:40},title={},element=()=>({});
+ const doc={getElementById:()=>title,querySelector:()=>toggle,createElement:element,head:{append(){}},body:{classList:{add(){},remove(){}}}};
+ const window={},win={document:doc,cancelAnimationFrame(){},Common:{Utils:{InternalSettings:{get:()=>40,set(){}}}}};
+ const application={getController:name=>name==='Viewport'?{viewport:{vlayout:{getItem:()=>item,doLayout(){}}}}:undefined};
+ vm.runInNewContext(code,{window});
+ const chrome=window.EOCompactChrome.create({win,main:{getApplication:()=>application},bridge:{chromeState:async state=>{published=state}}});
+ chrome.configure(true);
+ assert.deepEqual({...published.autosave},{visible:true,enabled:true,checked:true,label:'AutoSave'});
+ assert.equal(chrome.perform('autosave'),true);assert.equal(clicks,1);
+ toggle.disabled=true;assert.equal(chrome.perform('autosave'),false);assert.equal(clicks,1);
+ const {normalize}=require('../../desktop/compact-state.cjs');
+ assert.equal(normalize({...published}).autosave.checked,true);
+ assert.throws(()=>normalize({...published,autosave:{...published.autosave,checked:'yes'}}),/compact state/i);
+});

@@ -32,6 +32,7 @@
   for(const button of document.querySelectorAll('[data-quick]')){
    const value=state.quick?.[button.dataset.quick];button.hidden=!compact||!value?.visible;button.disabled=!value?.enabled;button.title=value?.label||'';button.setAttribute('aria-label',value?.label||button.dataset.quick);
    if(button===search)button.textContent=value?.label||'';
+   if(button.dataset.quick==='autosave'){button.textContent=value?.label||'';button.setAttribute('aria-checked',String(!!value?.checked));}
   }
   add.hidden=compact&&(!state.openInTabs||!state.stripVisible);move.hidden=compact&&(!state.openInTabs||!state.stripVisible);
   if(home)home.hidden=state.openInTabs===false||!state.showHomeTab;

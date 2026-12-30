@@ -31,6 +31,10 @@ button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
 .compact button,.compact #tabs{app-region:no-drag}
 .compact #tabs{flex:1}.compact .document-tab{max-width:230px;min-width:90px;border-radius:6px;border-color:transparent}.compact .document-tab.selected{border-color:var(--tab-border)}
 #quick-access{display:flex;gap:2px;align-items:center;flex:none}#quick-access button{width:28px;height:28px;padding:4px}#quick-access svg{width:20px;height:20px;fill:currentColor}
+#quick-access button[data-quick=autosave]:not([hidden]){display:flex;gap:6px;align-items:center;width:auto;padding:4px 6px;white-space:nowrap}
+[data-quick=autosave]::after{content:'';width:26px;height:14px;border-radius:7px;background:radial-gradient(circle at 7px 7px,#fff 5px,transparent 5.5px) var(--tab-border)}
+[data-quick=autosave][aria-checked=true]::after{background:radial-gradient(circle at 19px 7px,#fff 5px,transparent 5.5px) var(--eo-module-word)}
+[dir=rtl] [data-quick=autosave]::after{transform:scaleX(-1)}
 #single-title{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;min-width:80px;overflow:hidden}#single-name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#single-dirty{font-size:8px}
 #command-search{flex:0 1 230px;min-width:40px;max-width:28vw;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--tab-border);padding:2px 10px}
 #drag-space{display:none}.compact #drag-space{display:block;min-width:32px;flex:none}

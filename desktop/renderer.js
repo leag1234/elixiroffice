@@ -416,7 +416,11 @@ function operationEvent(event){
  if(event.phase==='error')event={...event,reason:EODesktopErrors.message(event.reason,info?.strings)};
  lastOperation=event;
  if(['ready','warning','complete','error','cancelled'].includes(event.phase)&&statusOperation===event.id)status('');
- if(file?.autoSaving&&event.phase!=='warning')return;
+ if(file?.autoSaving){
+  if(event.phase!=='warning')return;
+  // Feedback only accepts an outcome for an operation it has seen start.
+  const started={...event,phase:'preparing'};feedback?.update(started);backstage?.operation?.(started);
+ }
  if(event.phase==='error')fail(event,!['open','print'].includes(event.kind));
  feedback?.update(event);backstage?.operation?.(event);
  window.dispatchEvent(new CustomEvent('eo:local-operation',{detail:event}));
@@ -863,7 +867,7 @@ eoDesktop.onAction(async (action,details)=>{
   if(closeCheck && action!=='save-close')return;
   if(choosingSaveAs)return;
   if(action==='save-close'){const attemptId=details?.attemptId;if(typeof attemptId!=='string')return;try{if(await save())await eoDesktop.closeSaved(attemptId);}catch(error){fail(error)}finally{closeCheck=false;backstage?.updateAutoSave?.();await eoDesktop.closeCancelled(attemptId).catch(()=>{});if(pendingRequested)setTimeout(drainPending,0);if(fontRefreshRequested)setTimeout(refreshFonts,0)}return}
-  if(/^quick-(save|undo|redo|search)$/.test(action)){compactChrome?.perform(action.slice(6));return;}
+  if(/^quick-(save|undo|redo|search|autosave)$/.test(action)){compactChrome?.perform(action.slice(6));return;}
   ({'tab-limit':()=>status(t('tabLimit')),'backstage-home':()=>backstage?.open().catch(fail),'external-error':()=>status(t('error')),settings:()=>showOptions(),fonts:()=>fontConsent(),'move-menu':()=>eoDesktop.moveMenu().catch(fail),close:()=>info?.capture?returnHome():eoDesktop.closeTab().catch(fail),home:()=>returnHome(),cancel:()=>abort?.abort(),'new-docx':()=>run(()=>eoDesktop.create('docx')),'new-xlsx':()=>run(()=>eoDesktop.create('xlsx')),'new-pptx':()=>run(()=>eoDesktop.create('pptx')),open:()=>run(()=>eoDesktop.choose()),save:()=>save(),'save-as':()=>save(true),export:()=>exportCopy(),pdf:()=>openPrint(false),print:()=>openPrint(true)}[action]||(()=>{}))();
 });
 document.addEventListener('dragover',event=>{if(event.dataTransfer?.types.includes('Files')){event.preventDefault();document.body.classList.add('drag')}});
