@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const source=fs.readFileSync(path.join(__dirname,'..','..','desktop','mac-titlebar.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'..','..','desktop','unified-titlebar.js'),'utf8');
 
 // A read-only editor page: the header row is hidden and the ribbon tabs take its place.
 function run(){
@@ -13,9 +13,9 @@ function run(){
  const page={body:{},head:{append(){}},getElementById:id=>id==='app-title'?{offsetHeight:0}:null,querySelector:()=>tabs,elementFromPoint:()=>null,
   createElement:()=>({}),defaultView:{location:{pathname:'/presentationeditor/'}}};
  const frame={contentDocument:page,getBoundingClientRect:()=>({left:0,top:0})},workspace={hidden:false,querySelector:()=>frame};
- const node=()=>({style:style(),classList:{add(){}},append(){},replaceChildren(){}});
+ const node=()=>({style:style(),classList:{add(){},toggle(){}},append(){},replaceChildren(){}});
  const document={body:node(),head:node(),createElement:node,querySelector:()=>frame,getElementById:id=>id==='workspace'?workspace:null};
- const window={document,innerWidth:1000,MutationObserver:class{observe(){}},addEventListener(){},setInterval:fn=>{tick=fn},requestAnimationFrame:fn=>frames.push(fn),
+ const window={document,innerWidth:1000,MutationObserver:class{observe(){}disconnect(){}},addEventListener(){},setInterval:fn=>{tick=fn},requestAnimationFrame:fn=>frames.push(fn),
   eoDesktop:{chromeMode:()=>({then:fn=>fn({macTitleBar:true,inset:80})})}};
  vm.runInNewContext(source,{window,document});
  // The interval asks for the next frame, as it does in the app.

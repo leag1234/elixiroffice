@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
-// macOS integrated title bar, laid out like Office for Mac. The window has no
-// system title bar, so the top row of the page takes its place: it keeps room for
-// the traffic lights, its empty stretches drag the window, and the message bar
-// moves below the ribbon.
+// The editor header (or the tab strip above it) doubles as the window title bar.
 (()=>{
  const bridge=window.eoDesktop;if(!bridge?.chromeMode||!window.document?.body)return;
  const HOME_BAND=40,BANNER_GAP=6,BANNER_TOP=162;
@@ -18,8 +15,9 @@
   pdfeditor:c=>`<g fill='${c}'><rect x='300' y='290' width='424' height='180' rx='30' opacity='.35'/><path d='M300 470l110-110 80 80 60-60 174 90z' opacity='.85'/>${bar(520,424)}${bar(588,300)}</g>`
  };
  const icon=(name,color)=>'url("data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='176 72 672 880'><path fill='#fff' d='M216 72H688L848 232V912Q848 952 808 952H216Q176 952 176 912V112Q176 72 216 72Z'/><path fill='${color}' d='M176 712H848V912Q848 952 808 952H216Q176 952 176 912Z'/><path fill='#c9d0da' d='M688 72V192Q688 232 728 232H848Z'/>${pages[name](color)}${flask}</svg>`)+'")';
- let inset=0,active=false,queued=false,drawn='',observed=null,observer;
- const message=document.getElementById('message'),layer=document.createElement('div');
+ let left=0,right=0,homeBand=false,active=false,queued=false,drawn='',observer,editorObserver,editorBody,lastRow;
+ const message=document.getElementById('message'),layer=document.createElement('div'),style=document.createElement('style');
+ layer.id='eo-titlebar-drag-regions';
  const set=(style,name,value)=>{if(style.getPropertyValue(name)!==value)style.setProperty(name,value);};
 
  function decorate(doc){
@@ -45,7 +43,7 @@
    ${bar} .elx-docname::before{content:'';flex:none;width:12px;height:16px;margin:0 2px 0 6px;vertical-align:middle;display:inline-block;background:${icon(name,color)} center/contain no-repeat}
    ${bar} .elx-docname *{color:#fff!important}
    ${bar} #title-doc-name{position:absolute!important;left:50%;top:6px;transform:translateX(-50%);field-sizing:content;width:auto!important;max-width:34%;padding-left:18px!important;border-color:transparent!important;color:#fff!important;background:${icon(name,color)} left center/12px 16px no-repeat!important}
-   ${bar} .elx-search{top:4px!important;left:auto!important;right:60px!important;transform:none!important;width:min(300px,26%)!important}
+   ${bar} .elx-search{top:4px!important;left:auto!important;right:60px!important;transform:none!important;width:var(--eo-search-width,min(300px,26%))!important}
    ${bar} .elx-search-input{background:transparent!important;border-color:transparent!important;color:#fff!important}
    ${bar} .elx-search-input::placeholder{color:#ffffffcc!important}
    ${bar} .elx-search-input:hover,${bar} .elx-search-input:focus{background:#ffffff26!important}
@@ -63,32 +61,30 @@
   doc.head.append(style);
  }
  // The editor's header row, null while another page than the home page is loading.
- function header(){
-  const workspace=document.getElementById('workspace');if(!workspace||workspace.hidden)return null;
+ function header(includeHidden=false){
+  const workspace=document.getElementById('workspace');if(!workspace||workspace.hidden&&!includeHidden)return null;
   const frame=workspace.querySelector('iframe'),page=frame?.contentDocument,title=page?.getElementById('app-title');
   // A read-only document hides the header row and starts with the ribbon tabs instead.
   const tabs=title?.offsetHeight?null:page?.querySelector('#toolbar .box-tabs');
   // add() rewrites the attribute even when the class is there, which would wake the observer again and again.
-  if(tabs&&!tabs.classList.contains('eo-title-row'))tabs.classList.add('eo-title-row');
   const row=tabs||title;
-  return row?{row,doc:page,origin:frame.getBoundingClientRect(),left:tabs?tabs.getBoundingClientRect().left:0}:null;
+  return row?{row,doc:page,origin:frame.getBoundingClientRect(),tabs:!!tabs}:null;
  }
  // The home page has no header row: keep a free band above both of its columns.
  function home(){
   const page=document.getElementById('home');if(!page||page.hidden)return [];
-  for(const column of page.querySelectorAll('.layout>*')){set(column.style,'box-sizing','border-box');set(column.style,'padding-top',inset?HOME_BAND+'px':'');}
-  return inset?[[0,0,window.innerWidth,HOME_BAND]]:[];
+  return homeBand?[[left,0,Math.max(0,window.innerWidth-left-right),HOME_BAND]]:[];
  }
  // The editor grows its ribbon row by the message's height, so the document moves
  // down and the message never pushes the title bar away.
- function placeMessage(target){
-  let top=target?BANNER_TOP:HOME_BAND;
+ function placeMessage(target,show=true){
+  let top=target?BANNER_TOP:homeBand?HOME_BAND:0;
   if(target){
    const win=target.doc.defaultView,layout=(win.DE||win.SSE||win.PE||win.PDFE)?.getController('Viewport')?.viewport?.vlayout,item=layout?.getItem('toolbar');
    if(item?.height){
     // The editor sets the height itself, for example when the ribbon collapses.
     if(item.height!==item.eoHeight)item.eoExtra=0;
-    const base=item.height-(item.eoExtra||0),extra=!message||message.hidden?0:message.offsetHeight+BANNER_GAP;
+    const base=item.height-(item.eoExtra||0),extra=!show||!message||message.hidden?0:message.offsetHeight+BANNER_GAP;
     if(base+extra!==item.height){item.height=base+extra;item.eoExtra=extra;layout.doLayout();win.Common?.NotificationCenter?.trigger('layout:changed','toolbar');}
     item.eoHeight=item.height;
     top=Math.round(target.origin.top+(item.el[0]||item.el).getBoundingClientRect().top+base+BANNER_GAP);
@@ -99,14 +95,18 @@
  // Gaps between the header's controls become drag areas in the top document.
  function dragAreas({row,doc,origin}){
   const view=doc.defaultView,box=row.getBoundingClientRect(),busy=[],areas=[];
+  // Ignore the native button rectangles even if the row contains no HTML controls there.
+  const edgeLeft=left-origin.left,edgeRight=window.innerWidth-right-origin.left;
+  const start=Math.max(box.left,edgeLeft),end=Math.min(box.right,edgeRight);
   for(const node of row.querySelectorAll('*')){
    const r=node.getBoundingClientRect();if(!r.width||!r.height||r.width>=box.width*.9)continue;
    const style=view.getComputedStyle(node);if(style.visibility==='hidden')continue;
    if(node.matches('button,input,select,a,[role=button],.btn,svg,img')||style.cursor==='pointer'||(!node.children.length&&node.textContent.trim()))busy.push([r.left,r.right]);
   }
-  busy.sort((a,b)=>a[0]-b[0]);busy.push([box.right,box.right]);
-  let x=box.left;
+  busy.sort((a,b)=>a[0]-b[0]);busy.push([end,end]);
+  let x=start;
   for(const [left,right] of busy){
+   if(left>end)break;
    const width=left-x-4;
    // Skip stretches that a dialog or the File page covers.
    if(width>12&&row.contains(doc.elementFromPoint(x+2+width/2,box.top+box.height/2)))areas.push([origin.left+x+2,origin.top+box.top,width,box.height]);
@@ -114,41 +114,73 @@
   }
   return areas;
  }
+ function resetRow(row){
+  if(!row)return;
+  if(row.classList.contains('eo-title-row'))row.classList.remove('eo-title-row');
+  for(const property of ['box-sizing','padding-left','padding-right','--eo-search-width'])set(row.style,property,'');
+ }
  function paint(){
-  queued=false;
-  // Style the editor while it is still building, before its own logo can show.
+  queued=false;if(!active)return;
+  // Style the editor while it builds, before its own logo can show.
   const frame=document.querySelector('#workspace iframe'),page=frame?.contentDocument;
+  if(page?.body!==editorBody){
+   editorObserver.disconnect();editorBody=page?.body;
+   if(editorBody)editorObserver.observe(editorBody,watchOptions);
+  }
   if(page?.head)decorate(page);
   if(frame&&!page?.querySelector('#box-document-title .hedset, #toolbar .box-tabs'))schedule();
   const target=header();let areas=target?[]:home();
+  if(lastRow!==target?.row){resetRow(lastRow);lastRow=target?.row;}
   if(target){
-   watch(target.doc);
-   set(target.row.style,'box-sizing','border-box');set(target.row.style,'padding-left',inset?inset-target.left+'px':'');
+   const {row,tabs,doc}=target,box=row.getBoundingClientRect();
+   if(tabs&&!row.classList.contains('eo-title-row'))row.classList.add('eo-title-row');
+   set(row.style,'box-sizing','border-box');
+   set(row.style,'padding-left',left?Math.max(0,left-box.left)+'px':'');
+   set(row.style,'padding-right',right?Math.max(0,right-(doc.defaultView.innerWidth-box.right))+'px':'');
+   set(row.style,'--eo-search-width',right?'min(300px,26%,max(32px,33% - 64px))':'');
   }
   placeMessage(target);
   if(target)areas=dragAreas(target);
   const key=JSON.stringify(areas);if(key===drawn)return;drawn=key;
   layer.replaceChildren(...areas.map(([x,y,w,h])=>{const area=document.createElement('div');area.style.cssText=`position:fixed;left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:2100;app-region:drag`;return area;}));
  }
- function schedule(){if(queued)return;queued=true;window.requestAnimationFrame(paint);}
- function watch(doc){
-  if(observed===doc.body)return;observed=doc.body;
-  observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
- }
+ function schedule(){if(!active||queued)return;queued=true;window.requestAnimationFrame(paint);}
+ const watchOptions={subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']};
+ let timer;
  function start(){
   active=true;
-  const style=document.createElement('style');
-  style.textContent=`body.eo-mac-titlebar #workspace{inset-block-start:0!important}body.eo-mac-titlebar #message{top:var(--eo-banner-top,${BANNER_TOP}px)!important;padding-block:4px!important;min-height:30px;box-sizing:border-box}`;
-  document.head.append(style);document.body.append(layer);document.body.classList.add('eo-mac-titlebar');
-  observer=new window.MutationObserver(schedule);
-  observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
+  style.textContent=`body.eo-unified-titlebar #workspace{inset-block-start:0!important}body.eo-unified-titlebar #message{top:var(--eo-banner-top,${BANNER_TOP}px)!important;padding-block:4px!important;min-height:30px;box-sizing:border-box}
+   body.eo-titlebar-home #home .layout>*{box-sizing:border-box;padding-top:${HOME_BAND}px}`;
+  document.head.append(style);document.body.append(layer);document.body.classList.add('eo-unified-titlebar');
+  observer=new window.MutationObserver(schedule);observer.observe(document.body,watchOptions);
+  editorObserver=new window.MutationObserver(schedule);
   window.addEventListener('resize',schedule);
-  // The editor builds its header inside a nested frame, unseen by the observers.
-  window.setInterval(schedule,500);
+  // The nested frame can finish building without a mutation in the outer document.
+  timer=window.setInterval(schedule,500);
+ }
+ function stop(){
+  active=false;observer.disconnect();editorObserver.disconnect();editorBody=undefined;
+  window.clearInterval(timer);window.removeEventListener('resize',schedule);
+  placeMessage(header(true),false);
+  const page=document.querySelector('#workspace iframe')?.contentDocument;
+  page?.getElementById('eo-titlebar-style')?.remove();
+  resetRow(lastRow);lastRow=null;
+  document.body.classList.remove('eo-unified-titlebar','eo-titlebar-home','eo-mac-titlebar');
+  document.body.style.removeProperty('--eo-banner-top');
+  style.remove();layer.remove();layer.replaceChildren();drawn='';
  }
  function apply(value){
-  if(value?.macTitleBar!==true)return;
-  inset=value.inset;if(!active)start();schedule();
+  const mac=value?.macTitleBar===true,linux=value?.linuxTitleBar===true;
+  if(!mac&&!linux){if(active)stop();return;}
+  left=linux?value.controls.left:value.inset;right=linux?value.controls.right:0;
+  homeBand=linux?value.homeBand:left>0;
+  if(!active)start();
+  document.body.classList.toggle('eo-titlebar-home',homeBand);
+  document.body.classList.toggle('eo-mac-titlebar',mac);
+  schedule();
  }
- bridge.chromeMode().then(apply,()=>{});bridge.onChromeMode?.(apply);
+ // An event can carry a newer owner than the initial IPC response.
+ let receivedMode=false;
+ bridge.onChromeMode?.(value=>{receivedMode=true;apply(value);});
+ bridge.chromeMode().then(value=>{if(!receivedMode)apply(value);},()=>{});
 })();

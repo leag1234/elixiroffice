@@ -15,4 +15,4 @@ It is always on; Options has no switch for it. Windows and Linux are unchanged (
 
 ## Implementation
 
-`window-chrome.cjs` returns the `unified` frame for macOS, `tabs-host.cjs` reports the room to keep, and `mac-titlebar.js` styles the editor from the desktop app, so the web editors need no rebuild. It relies on the header's `elx-*` class names and on the editor's `toolbar` layout item.
+`window-chrome.cjs` returns the `unified` frame for macOS, `tabs-host.cjs` reports the room to keep, and `unified-titlebar.js` styles the editor from the desktop app, so the web editors need no rebuild. It relies on the header's `elx-*` class names and on the editor's `toolbar` layout item.

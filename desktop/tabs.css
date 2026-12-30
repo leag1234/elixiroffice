@@ -46,13 +46,13 @@ button:disabled{opacity:.5;cursor:default}.compact button:not(:disabled):hover{b
 #single-title[data-has-document=false] .document-icon{display:none}
 [dir=rtl] [data-quick=undo] svg,[dir=rtl] [data-quick=redo] svg{transform:scaleX(-1)}
 
-/* macOS integrated title bar: the strip is the window's top row. */
+/* The tab strip is the window's top row in the integrated frame. */
 .unified #tab-bar{app-region:drag}.unified #tab-bar button,.unified .document-tab{app-region:no-drag}
 /* The scrolling tab list must not drag the window, or its scroll bar would. It takes only the width of its tabs,
    and the free room after them is a drag area of its own, with the buttons still at the far end. */
 .unified #tabs{flex:0 1 auto;app-region:no-drag}.unified #drag-space{display:block;flex:1;min-width:32px;app-region:drag}
 .unified #move-tab,.unified #new-tab,.unified #command-search,.unified #tab-error{order:1}
-/* The same module colours as the editor's header row below (mac-titlebar.js), in both themes. */
+/* The same module colours as the editor's header row below (unified-titlebar.js), in both themes. */
 .unified[data-module=word]{--title-color:#2B579A}.unified[data-module=cell]{--title-color:#217346}.unified[data-module=slide]{--title-color:#C43E1C}.unified[data-module=pdf]{--title-color:#B30B00}
 .unified[data-module]:not([data-module=""]) #tab-bar{background:var(--title-color);color:#fff;padding-bottom:0}
 /* Only the active tab is a solid white surface. Inactive tabs stay in the strip and show their document type as a light tint behind the icon. */
