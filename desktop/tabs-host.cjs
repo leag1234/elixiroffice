@@ -11,18 +11,21 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
  function disableCompact(owner){compactDisabled=true;if(!disableReady)disableReady=Promise.resolve().then(()=>actions.disableCompact?.()).catch(()=>reportFrameFailure(owner));return disableReady;}
  const stripVisible=owner=>owner.openInTabs&&registry.documents(owner.id).some(document=>document.state.current||document.name);
  const contentTop=owner=>Math.ceil((owner.frame?.effectiveFrame==='compact'?COMPACT_HEIGHT:(stripVisible(owner)?STRIP_HEIGHT:0))*interfaceScale());
+ const trafficInset=owner=>owner.frame?.effectiveFrame==='unified'&&owner.window.isFullScreen?.()!==true?92:0;
+ // Only one row touches the window's top edge: the tab strip if shown, else the editor header.
+ const chromeMode=owner=>({compact:owner.frame?.effectiveFrame==='compact',macTitleBar:owner.frame?.effectiveFrame==='unified',inset:stripVisible(owner)?0:trafficInset(owner)});
  const snapshot=owner=>{
   const active=registry.active(owner.id),state=active?.state,quick=state?.current?state.chromeState:null;
   const ready=!!active&&!owner.replacingFrame&&!owner.closeAllPending&&!active.closing&&active.status==='ready'&&!state.busy&&!state.moving&&!state.closePending;
   return {...registry.snapshot(owner.id),openInTabs:owner.openInTabs,stripVisible:!!stripVisible(owner),showHomeTab:navigation().showHomeTab===true,
-   effectiveFrame:owner.frame?.effectiveFrame||'native',titleHeight:contentTop(owner),
+   effectiveFrame:owner.frame?.effectiveFrame||'native',titleHeight:contentTop(owner),trafficInset:trafficInset(owner),
    quick:quick?Object.fromEntries(Object.entries(quick).map(([name,value])=>[name,{...value,enabled:value.enabled&&ready}])):null};
  };
  const changed=windowId=>{
   const owner=registry.window(windowId);
   if(!owner.window.isDestroyed()&&!owner.window.webContents.isDestroyed()){
    owner.window.webContents.send('eo:tabs-state',snapshot(owner));
-   for(const document of registry.documents(owner.id))if(!document.contents.isDestroyed())document.contents.send('eo:chrome-mode',{compact:owner.frame?.effectiveFrame==='compact'});
+   for(const document of registry.documents(owner.id))if(!document.contents.isDestroyed())document.contents.send('eo:chrome-mode',chromeMode(owner));
   }
  };
  registry.on('changed',changed);
@@ -107,7 +110,7 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
   };
   window.on('resize',()=>{layout();scheduleLayout();});
   for(const event of ['move'])window.on(event,remember);
-  for(const event of ['maximize','unmaximize','enter-full-screen','leave-full-screen','resized'])window.on(event,()=>{layout();scheduleLayout();});
+  for(const event of ['maximize','unmaximize','enter-full-screen','leave-full-screen','resized'])window.on(event,()=>{layout();scheduleLayout();if(owner.window===window&&owner.frame?.effectiveFrame==='unified'&&event.endsWith('full-screen'))registry.changed(owner.id);});
   window.on('closed',()=>{for(const timer of deferred)clearTimeout(timer);deferred.length=0;});
   window.on('close',event=>{
    if(owner.window!==window){event.preventDefault();return;}
@@ -282,6 +285,6 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
    throw error;
   }
  }
- return {contentTop,compactAvailable:()=>!compactDisabled&&policy({platform,...chrome()}).available,setTabbed(owner,value){const previous=owner.openInTabs;owner.openInTabs=value===true;try{bounds(owner);}catch(error){owner.openInTabs=previous;bounds(owner);throw error;}registry.changed(owner.id);},createWindow,addDocument,loadDocument,removeDocument,moveDocument,bounds,dispose(){for(const stop of [...idleWaiters])stop();registry.removeListener('changed',changed);ipcMain.removeHandler('eo:tabs-shell');}};
+ return {contentTop,chromeMode,compactAvailable:()=>!compactDisabled&&policy({platform,...chrome()}).available,setTabbed(owner,value){const previous=owner.openInTabs;owner.openInTabs=value===true;try{bounds(owner);}catch(error){owner.openInTabs=previous;bounds(owner);throw error;}registry.changed(owner.id);},createWindow,addDocument,loadDocument,removeDocument,moveDocument,bounds,dispose(){for(const stop of [...idleWaiters])stop();registry.removeListener('changed',changed);ipcMain.removeHandler('eo:tabs-shell');}};
 }
 module.exports={createTabHost,STRIP_HEIGHT};

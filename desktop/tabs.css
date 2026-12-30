@@ -45,3 +45,22 @@ button:disabled{opacity:.5;cursor:default}.compact button:not(:disabled):hover{b
 
 #single-title[data-has-document=false] .document-icon{display:none}
 [dir=rtl] [data-quick=undo] svg,[dir=rtl] [data-quick=redo] svg{transform:scaleX(-1)}
+
+/* The tab strip is the window's top row in the integrated frame. */
+.unified #tab-bar{app-region:drag}.unified #tab-bar button,.unified .document-tab{app-region:no-drag}
+/* The scrolling tab list must not drag the window, or its scroll bar would. It takes only the width of its tabs,
+   and the free room after them is a drag area of its own, with the buttons still at the far end. */
+.unified #tabs{flex:0 1 auto;app-region:no-drag}.unified #drag-space{display:block;flex:1;min-width:32px;app-region:drag}
+.unified #move-tab,.unified #new-tab,.unified #command-search,.unified #tab-error{order:1}
+/* The same module colours as the editor's header row below (unified-titlebar.js), in both themes. */
+.unified[data-module=word]{--title-color:#2B579A}.unified[data-module=cell]{--title-color:#217346}.unified[data-module=slide]{--title-color:#C43E1C}.unified[data-module=pdf]{--title-color:#B30B00}
+.unified[data-module]:not([data-module=""]) #tab-bar{background:var(--title-color);color:#fff;padding-bottom:0}
+/* Only the active tab is a solid white surface. Inactive tabs stay in the strip and show their document type as a light tint behind the icon. */
+.document-tab{--doc-color:#2B579A}.document-tab:has(.t-cell){--doc-color:#217346}.document-tab:has(.t-slide){--doc-color:#C43E1C}.document-tab:has(.t-pdf){--doc-color:#B30B00}
+.unified[data-module]:not([data-module=""]) .document-tab{background:#ffffff14;border-color:transparent;border-radius:6px}
+.unified[data-module]:not([data-module=""]) .document-tab:hover:not(.selected){background:#ffffff2e}
+.unified[data-module]:not([data-module=""]) #tab-bar .document-tab .document-icon{background:color-mix(in srgb,var(--doc-color) 22%,#fff);color:var(--doc-color);border-radius:2px;box-shadow:0 0 0 3px color-mix(in srgb,var(--doc-color) 22%,#fff)}
+.unified[data-module]:not([data-module=""]) .document-tab.selected{background:#fff;color:var(--doc-color);border-radius:8px 8px 0 0;font-weight:600}
+.unified[data-module]:not([data-module=""]) .document-tab.selected button{color:inherit;font-weight:inherit}
+.unified[data-module]:not([data-module=""]) #tab-bar .document-tab.selected .document-icon{background:none;box-shadow:none}
+.unified[data-module]:not([data-module=""]) #home-tab .home-icon path{fill:#fff}

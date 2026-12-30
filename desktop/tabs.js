@@ -21,12 +21,16 @@
   if(current&&state.revision<current.revision)return;
   const compact=state.effectiveFrame==='compact',active=state.documents.find(item=>item.id===state.activeId);
   document.body.classList.toggle('compact',compact);
+  const unified=state.effectiveFrame==='unified';document.body.classList.toggle('unified',unified);
+  if(unified)document.querySelector('#tab-bar').style.paddingLeft=(state.trafficInset||0)+'px';
   document.querySelector('#tab-bar').hidden=!compact&&(state.openInTabs===false||state.stripVisible===false);
   list.hidden=compact&&(!state.openInTabs||!state.stripVisible);
   single.hidden=!compact||state.openInTabs&&state.stripVisible;single.dataset.hasDocument=String(!!active?.name);
   document.querySelector('#single-name').textContent=String(active?.name||'ElixirOffice').replace(/[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'')+(active?.readOnly&&strings.readOnlySuffix?' ('+strings.readOnlySuffix+')':'');
   document.querySelector('#single-dirty').textContent=active?.dirty?'●':'';
   const type=/\.pdf$/i.test(active?.name||'')?'pdf':/\.(xlsx|xls|ods|csv|xltx|xlsm)$/i.test(active?.name||'')?'cell':/\.(pptx|ppt|odp|potx|ppsx)$/i.test(active?.name||'')?'slide':'word';
+  // macOS: the strip is the top of the title bar and takes the active document's module colour.
+  if(unified)document.body.dataset.module=active?.name?type:'';
   const icon=single.querySelector('svg');icon.setAttribute('class','document-icon t-'+type);icon.querySelector('use').setAttribute('href','/example/local-assets/desktop-home/icons.svg#i-'+type);
   quick.hidden=!compact||!state.quick;
   for(const button of document.querySelectorAll('[data-quick]')){

@@ -707,7 +707,7 @@ async function showOptions(){
  customFrame.addEventListener('change',()=>{if(!windowOptions.customTitleBarAvailable&&!customFrame.checked)customFrame.disabled=true;});
  customFrameDescription.id='custom-title-bar-description';customFrameDescription.textContent=t('customTitleBarDesc');
  customFrameNote.id='custom-title-bar-note';customFrameNote.textContent=windowOptions.customTitleBarAvailable?t('customTitleBarRestart'):t('nativeTitleBarUnavailable');
- customFrame.setAttribute('aria-describedby',customFrameDescription.id+' '+customFrameNote.id);customFrameLabel.append(customFrame,document.createTextNode(t('customTitleBar')));windowGroup.append(customFrameLabel,customFrameDescription,customFrameNote);
+ customFrame.setAttribute('aria-describedby',customFrameDescription.id+' '+customFrameNote.id);customFrameLabel.append(customFrame,document.createTextNode(t('customTitleBar')));if(!document.body?.classList?.contains('eo-mac-titlebar'))windowGroup.append(customFrameLabel,customFrameDescription,customFrameNote); // macOS always merges its title bar
  const gpuLabel=document.createElement('label'),gpu=document.createElement('input'),gpuNote=document.createElement('p'),gpuRestart=document.createElement('p');
  gpu.type='checkbox';gpu.id='hardware-acceleration';gpu.checked=windowOptions.hardwareAcceleration!==false;
  gpuNote.id='hardware-acceleration-note';gpuNote.textContent=t('hardwareAccelerationNote');

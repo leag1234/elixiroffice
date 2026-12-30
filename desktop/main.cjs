@@ -1043,7 +1043,7 @@ async function start() {
   const owner=tabHost.createWindow();win=owner.window;await owner.ready;
   const initialDocument=createSession(owner.id,{pending:pendingPaths.drain()});
 
-  handle('chrome-mode',()=>({compact:registry.window(registry.context().windowId).frame?.effectiveFrame==='compact'}));
+  handle('chrome-mode',()=>tabHost.chromeMode(registry.window(registry.context().windowId)));
   handle('chrome-state',value=>{const state=require('./compact-state.cjs').normalize(value),document=registry.context();document.state.chromeState=state;registry.changed(document.windowId);return true;});
   handle('identity',()=>({documentId:registry.context().id,windowId:registry.context().windowId}));
   handle('desktop-ready',()=>{perfTrace.mark('startup','home-ready',{ms:Date.now()-perfBootStart});const document=registry.context();registry.status(document.id,'ready');if(pendingLimitNotice)showTabLimit(document);backupCleanup??=appImageBackups.createScheduler({platform:process.platform,packaged:app.isPackaged,appImage:process.env.APPIMAGE,snap:process.env.SNAP,flatpak:process.env.FLATPAK_ID,home:app.getPath('home'),env:process.env,log:code=>safety.log(code)});backupCleanup.arm();const warmSession=warmEditorManager?.status().session;if(warmSession&&warmSession.id===document.id){perfTrace.mark('warm-editor','requested');document.contents.send('eo:warm-editor');}return true;});
