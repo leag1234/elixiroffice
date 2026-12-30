@@ -406,7 +406,7 @@ async function restoreRecovery(id){
  entry.promise=prepareDocument(async()=>{
   const restored=await recovery.read(id);
   const token=crypto.randomUUID(),document=registry.context(),validate=registry.capture(document.id);
-  documentState().current={token,recoveryId:token,restoredFrom:id,name:restored.name,format:restored.format,target:null,embeddedObjects:['odt','ods','odp'].includes(restored.format)?packageGuard.embeddedObjects(restored.data):0};
+  documentState().current={token,recoveryId:token,restoredFrom:id,name:restored.name,format:restored.format,target:null,autoSaveEnabled:autoSaveDefault(),embeddedObjects:['odt','ods','odp'].includes(restored.format)?packageGuard.embeddedObjects(restored.data):0};
   documentState().current.protected=password.encrypted(restored.data,restored.format);documentState().current.recoveryLocked=documentState().current.protected;
   documentState().dirty=true;title();entry.documentId=document.id;recoveryRestores.set(token,entry);
   // A restored copy has its own durable recovery identity. Do not let it share
@@ -414,7 +414,7 @@ async function restoreRecovery(id){
   await files.scoped({scope:token,id:'recovery-restore'},options=>recovery.save({id:token,name:restored.name,format:restored.format},restored.data,options));validate();
   const otherOwner=registry.windows().some(owner=>registry.documents(owner.id).some(other=>other!==document&&other.state.current&&(other.state.current.recoveryId||other.state.current.token)===id));
   if(!otherOwner){await recovery.remove(id);validate();}
-  return {token:documentState().current.token,name:documentState().current.name,format:documentState().current.format,bytes:restored.data,recovered:true,runtime:conversionRuntime};
+  return {token:documentState().current.token,name:documentState().current.name,format:documentState().current.format,bytes:restored.data,recovered:true,...autoSaveState(documentState().current),runtime:conversionRuntime};
  });
  try{return await entry.promise;}
  catch(error){for(const [key,value] of recoveryRestores)if(value===entry)recoveryRestores.delete(key);throw error;}
@@ -486,8 +486,8 @@ async function newBlank(format){
  return prepareDocument(async()=>{
   if(!['docx','xlsx','pptx'].includes(format))throw Error('Unsupported template');
   const bytes=await fs.readFile(format==='docx'?path.join(assets,'desktop-home/blanks',documentLanguage()+'.docx'):path.join(assets,'templates','new.'+format));
-  clearDestination();documentState().current={token:crypto.randomUUID(),name:t('untitled')+'.'+format,format,target:null};documentState().dirty=false;title();
-  return {token:documentState().current.token,name:documentState().current.name,format,bytes:new Uint8Array(bytes),runtime:conversionRuntime,blankStart:true};
+  clearDestination();documentState().current={token:crypto.randomUUID(),name:t('untitled')+'.'+format,format,target:null,autoSaveEnabled:autoSaveDefault()};documentState().dirty=false;title();
+  return {token:documentState().current.token,name:documentState().current.name,format,bytes:new Uint8Array(bytes),...autoSaveState(documentState().current),runtime:conversionRuntime,blankStart:true};
  });
 }
 async function openFile(filename,{fromSystem=false}={}){
@@ -854,6 +854,12 @@ function rememberOpen(target){
 async function drainOpenRecents(){
   while(openRecentWrites.size)await Promise.allSettled([...openRecentWrites]);
 }
+function canAutoSave(file){
+ return !!(file?.target&&file.sourceFormat===file.format&&['docx','xlsx','pptx','odt','ods','odp'].includes(file.format)&&
+   !file.readOnly&&!file.temporary&&!file.protected&&!file.recoveryLocked&&!tempLocation.isTemporaryPath(file.target));
+}
+function autoSaveDefault(){return !captureOptions&&settings.autoSaveEnabled===true;}
+function autoSaveState(file){return {autoSaveEligible:!captureOptions&&canAutoSave(file),autoSaveEnabled:!captureOptions&&file?.autoSaveEnabled===true};}
 async function select(filename,prepared,{readOnly=false}={}) {
   let opened;
   try{opened=prepared||await files.read(filename)}
@@ -866,12 +872,12 @@ async function select(filename,prepared,{readOnly=false}={}) {
   try{require('./container-check.cjs').check(bytes,sourceFormat)}
   catch(error){await safety.log('file-error');throw Error(require('./errors.js').openMessage(error,languageInfo?.strings,process.platform));}
   documentState().artifacts.clear();clearDestination();
-  documentState().current={...metadata,sourceTarget:opened.target,token:crypto.randomUUID(),name:path.basename(opened.target),format,sourceFormat,temporary:tempLocation.isTemporaryPath(opened.target),readOnly:readOnly===true};
+  documentState().current={...metadata,sourceTarget:opened.target,token:crypto.randomUUID(),name:path.basename(opened.target),format,sourceFormat,temporary:tempLocation.isTemporaryPath(opened.target),readOnly:readOnly===true,autoSaveEnabled:autoSaveDefault()};
   documentState().current.protected=password.encrypted(bytes,sourceFormat);documentState().current.recoveryLocked=documentState().current.protected;
   if(format!==sourceFormat){documentState().current.target=null;documentState().current.name=path.basename(opened.target).replace(/\.[^.]+$/,'.'+format)}
   documentState().dirty=false;title();
   rememberOpen(opened.target);
-  return {token:documentState().current.token,name:documentState().current.name,bytes:new Uint8Array(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,runtime:conversionRuntime};
+  return {token:documentState().current.token,name:documentState().current.name,bytes:new Uint8Array(bytes),format:documentState().current.format,sourceFormat,temporary:documentState().current.temporary,readOnly:documentState().current.readOnly,...autoSaveState(documentState().current),runtime:conversionRuntime};
 }
 let homeFontDiscovery,homeFontGeneration;
 let openFontTimer;
@@ -1098,8 +1104,8 @@ async function start() {
     const fontOptions=await templateFonts([selected],documentLanguage());
     const template=require('./templates.cjs').resolve(selected,documentLanguage(),fontOptions);
     const bytes=await fs.readFile(path.join(assets,'desktop-home/templates',template.file));
-    clearDestination();documentState().current={token:crypto.randomUUID(),name:(template.title||t(template.titleKey))+'.'+template.format,format:template.format,target:null};documentState().dirty=false;title();
-    return {token:documentState().current.token,name:documentState().current.name,format:documentState().current.format,bytes:new Uint8Array(bytes),runtime:conversionRuntime};
+    clearDestination();documentState().current={token:crypto.randomUUID(),name:(template.title||t(template.titleKey))+'.'+template.format,format:template.format,target:null,autoSaveEnabled:autoSaveDefault()};documentState().dirty=false;title();
+    return {token:documentState().current.token,name:documentState().current.name,format:documentState().current.format,bytes:new Uint8Array(bytes),...autoSaveState(documentState().current),runtime:conversionRuntime};
   })));
   handle('open',()=>operation(async()=>{
     if(captureOptions)throw Error('Capture mode uses generated documents only');
@@ -1227,12 +1233,19 @@ async function start() {
     active(token);const collided=documentState().busy,version=await password.lock(documentState().current,recovery);active(token);
     if(collided)throw Error('Another file operation is running');return {recoveryVersion:version};
   });
-  handle('save',(token,input,as,protection,operationId,ticket)=>operation(()=>files.scoped({scope:token,id:operationId},async writeOptions=>{
+  function saveDocument(token,input,as,protection,operationId,ticket,automatic=false){
+   if(automatic){
+    active(token);
+    const state=documentState();
+    const auto=autoSaveState(state.current);
+    if(!auto.autoSaveEnabled||!auto.autoSaveEligible||state.busy||state.moving||state.closePending||state.closing||appClosing||protection?.protected||protection?.remove)return null;
+   }
+   return operation(()=>files.scoped({scope:token,id:operationId},async writeOptions=>{
     active(token);if(documentState().current.format==='pdf'&&protection?.protected)throw Error('PDF password protection is unavailable');const bytes=documentState().current.format==='pdf'?output(input,documentState().current.format):password.validate(input,documentState().current.format,protection||{protected:documentState().current.protected===true,remove:false},documentState().current);let target=documentState().current.target,copy=false;
     const selected=ticket?await takeDestination(ticket,documentState().current.format,'save'):null;
     try{packageGuard.protect(bytes,documentState().current.format,documentState().current.embeddedObjects)}
     catch(error){
-      if(error.code!=='OBJECT_LOSS')throw error;
+      if(error.code!=='OBJECT_LOSS'||automatic)throw error;
       operationStage(token,operationId,'awaiting-user');
       const result=await dialog.showMessageBox(documentWindow(),{type:'warning',message:t('objectsWarning'),detail:t('saveError'),buttons:[t('cancel'),t('saveCopy')],normalizeAccessKeys:true,defaultId:0,cancelId:0});
       if(result.response!==1)throw Error('Save cancelled: embedded objects could not be preserved');
@@ -1263,10 +1276,13 @@ async function start() {
     const wasReadOnly=documentState().current.readOnly===true;
     operationStage(token,operationId,'writing');
     const saved=await withDestination(target,{adopt:true},()=>perfTrace.span('save','atomic-write',()=>password.write(files,target,bytes,selected&&!copy?selected.state||{absent:true}:!as&&!copy&&documentState().current.target?documentState().current:undefined,writeOptions),{target:path.basename(target)}));
-    documentState().current={...documentState().current,...saved,sourceTarget:target,sourceFormat:documentState().current.format,readOnly:false,protected:password.encrypted(bytes,documentState().current.format),name:path.basename(target),temporary:false,embeddedObjects:['odt','ods','odp'].includes(documentState().current.format)?packageGuard.embeddedObjects(bytes):0};const preferencesSaved=await remember(target);title();await lockFor(registry.context(),documentState().current.target||target);
+    documentState().current={...documentState().current,...saved,sourceTarget:target,sourceFormat:documentState().current.format,readOnly:false,protected:password.encrypted(bytes,documentState().current.format),name:path.basename(target),temporary:false,embeddedObjects:['odt','ods','odp'].includes(documentState().current.format)?packageGuard.embeddedObjects(bytes):0};const preferencesSaved=automatic||await remember(target);title();await lockFor(registry.context(),documentState().current.target||target);
     documentState().current.recoveryVersion=(documentState().current.recoveryVersion||0)+1;
-    return {reopen:wasReadOnly,artifactId:documentState().artifacts.register(saved,documentState().current.token),name:documentState().current.name,bytes:saved.bytes,recoveryVersion:documentState().current.recoveryVersion,preferencesSaved,durabilityUnconfirmed:saved.durabilityUnconfirmed===true,backupName:saved.backupName||null};
-  })));
+    return {reopen:wasReadOnly,artifactId:documentState().artifacts.register(saved,documentState().current.token),name:documentState().current.name,bytes:saved.bytes,recoveryVersion:documentState().current.recoveryVersion,...autoSaveState(documentState().current),preferencesSaved,durabilityUnconfirmed:saved.durabilityUnconfirmed===true,backupName:saved.backupName||null};
+   }));
+  }
+  handle('save',(token,input,as,protection,operationId,ticket)=>saveDocument(token,input,as,protection,operationId,ticket));
+  handle('auto-save',(token,input,protection,operationId)=>saveDocument(token,input,false,protection,operationId,undefined,true));
   handle('save-source',(token,input,operationId)=>operation(()=>files.scoped({scope:token,id:operationId},async writeOptions=>{
     active(token);const current=documentState().current;
     if(current.sourceFormat!=='md'||current.format!=='docx')throw Error('Only Markdown originals use source save');
@@ -1425,6 +1441,23 @@ async function start() {
       }
     }
     await persist();for(const owner of registry.windows())registry.changed(owner.id);if('showQuickAccess' in value)broadcastQuickAccess();if('keepReadyInBackground' in value){refreshResidentTray();if(!value.keepReadyInBackground)disposeWarmEditor();else if(!visibleWindows().length)scheduleWarmEditor();}return true;
+  });
+  handle('auto-save-enabled',autoSaveDefault);
+  handle('auto-save-document',(token,enabled)=>{
+    active(token);
+    if(captureOptions||typeof enabled!=='boolean')throw Error('Invalid document AutoSave setting');
+    const state=documentState();
+    if(state.busy||state.moving||state.closePending||state.closing||appClosing||enabled&&!canAutoSave(state.current))return autoSaveState(state.current);
+    state.current.autoSaveEnabled=enabled;
+    return autoSaveState(state.current);
+  });
+  handle('auto-save-settings',async enabled=>{
+    if(captureOptions||typeof enabled!=='boolean')throw Error('Invalid AutoSave setting');
+    return preferenceWrite(async()=>{
+      await preferences.save({...settings,autoSaveEnabled:enabled});
+      settings.autoSaveEnabled=enabled;
+      return true;
+    });
   });
   handle('recovery-options',()=>({enabled:settings.recoveryEnabled!==false,seconds:[15,30,60,120,300].includes(settings.recoverySeconds)?settings.recoverySeconds:60}));
   handle('recovery-settings',async(value)=>{

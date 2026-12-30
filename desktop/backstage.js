@@ -2,7 +2,37 @@
 // Extend only this packaged editor's existing shared Fluent backstage instance.
 (() => {
 'use strict';
-window.EODesktopBackstage=async function(win,main,info,action){
+// Reuse the editor's visual switch styles, not its collaborative-save handlers.
+function mountAutoSaveSwitch(win,strings,control){
+ const doc=win.document,title=doc.querySelector('#box-document-title');
+ if(!title)return null;
+ const label=doc.createElement('label'),caption=doc.createElement('span'),toggle=doc.createElement('button'),knob=doc.createElement('span');
+ label.className='elx-autosave eo-desktop-autosave';caption.className='elx-autosave-label';caption.textContent=strings.autoSaveSwitch;
+ toggle.type='button';toggle.className='elx-switch';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',strings.autoSaveSwitch);knob.className='elx-switch-knob';toggle.append(knob);label.append(caption,toggle);
+ let pending=false;
+ function update(){
+  const state=control.state(),on=state.eligible&&state.enabled&&!state.failed;
+  toggle.setAttribute('aria-checked',String(on));toggle.classList.toggle('on',on);
+  toggle.disabled=!!(pending||!state.eligible||state.failed||state.busy);
+  label.title=state.failed?strings.autoSaveFailed:!state.eligible?strings.autoSaveUnavailable:strings.autoSaveDocumentTip;
+ }
+ function attach(){
+  // The upstream header is allowed to rebuild its own controls. Never let its
+  // web/CoAuthoring switch return alongside the native document switch.
+  for(const node of title.querySelectorAll('.elx-autosave:not(.eo-desktop-autosave)'))node.remove();
+  if(!label.isConnected){const qat=title.querySelector('.hedset[role=menubar]');if(qat)qat.before(label);else title.prepend(label);}
+  update();
+ }
+ toggle.addEventListener('click',async event=>{
+  event.preventDefault();event.stopPropagation();if(toggle.disabled)return;
+  pending=true;update();try{await control.change(!control.state().enabled);}finally{pending=false;update();}
+ });
+ attach();
+ const style=doc.createElement('style');style.textContent='body.elx-no-qat #box-document-title .eo-desktop-autosave {display:inline-flex!important}';doc.head.append(style);
+ const observer=new win.MutationObserver(attach);observer.observe(title,{childList:true,subtree:true});
+ return {update,dispose(){observer.disconnect();label.remove();style.remove();}};
+}
+window.EODesktopBackstage=async function(win,main,info,action,autoSaveControl){
  const app=win.DE||win.SSE||win.PE||win.PDFE;
  if(win.PDFE&&!app.getController('ElixirChrome')){
   const fm=app.getController('LeftMenu').leftMenu.menuFile,originalGet=app.getController.bind(app);
@@ -18,8 +48,9 @@ window.EODesktopBackstage=async function(win,main,info,action){
  const fm=bs.fm,$=win.$,t=key=>info.strings[key],parent=window;
  // #94: expose the existing desktop action bridge to the title bar.
  chrome.titleBar&&(chrome.titleBar.desktopAction=action);
- // Desktop AutoRecover is configured in Options; the inherited server AutoSave switch is not applicable.
+ // The web switch writes collaborative settings; desktop uses a document-scoped native switch instead.
  chrome.titleBar?.$autosave?.remove();
+ const autoSaveSwitch=autoSaveControl&&!info.capture?mountAutoSaveSwitch(win,info.strings,autoSaveControl):null;
  const original=bs.afterApplyMode;
  bs.afterApplyMode=function(){
   original.apply(this,arguments);if(!this.rendered)return;
@@ -213,7 +244,7 @@ window.EODesktopBackstage=async function(win,main,info,action){
  }
  chrome.titleBar?.fitName();
  bs.afterApplyMode();bs.enhanceNew();
- return {operation:showOperation,renameLabel:bs.txtRename,setName:()=>fm.loadDocument({doc:main.document||main.appOptions.spreadsheet}),open:async()=>{
+ return {operation:showOperation,updateAutoSave:()=>autoSaveSwitch?.update(),disposeAutoSave:()=>autoSaveSwitch?.dispose(),renameLabel:bs.txtRename,setName:()=>fm.loadDocument({doc:main.document||main.appOptions.spreadsheet}),open:async()=>{
   const deadline=Date.now()+30000;
   while(!win.Common.Controllers.LaunchController.isScriptLoaded()){
    if(Date.now()>deadline)throw Error('File menu scripts did not finish loading');

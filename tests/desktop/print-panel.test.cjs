@@ -122,7 +122,7 @@ test('direct export without a panel keeps default options',async()=>{
 // ---- Export a copy ------------------------------------------------------------------------------------------------
 function exportEnv(format){
  const opened=[],chosen=[];
- const context=vm.createContext({controller:{canSave:()=>true},operationBusy:false,choosingSaveAs:false,file:{format,token:'tok'},window:{},
+ const context=vm.createContext({controller:{canSave:()=>true},operationBusy:false,choosingSaveAs:false,backstage:null,file:{format,token:'tok'},window:{},
   frame:{document:{body:{className:''}},getComputedStyle:()=>({getPropertyValue:()=>''})},info:{language:'en'},pendingRequested:false,fontRefreshRequested:false,saveAsTicket:null,
   t:key=>({saveAs:'Save As',ok:'OK',cancel:'Cancel',saveFormat:'File format',exportTitle:'Export a copy',exportButton:'Export',exportNote:'The document stays open on its original file.'})[key]||key,
   status(){},fail:error=>{throw error},exportAs:async()=>true,
@@ -146,7 +146,7 @@ test('Save As keeps its title, button, formats and non-export dialog flag',async
 test('choosing PDF in Export a copy or Save As opens the print panel instead of exporting directly',async()=>{
  for(const copy of [true,false]){
   const opened=[],chosen=[],panel=[];
-  const context=vm.createContext({controller:{canSave:()=>true},operationBusy:false,choosingSaveAs:false,file:{format:'xlsx',token:'tok'},window:{},
+  const context=vm.createContext({controller:{canSave:()=>true},operationBusy:false,choosingSaveAs:false,backstage:null,file:{format:'xlsx',token:'tok'},window:{},
    frame:{document:{body:{className:''}},getComputedStyle:()=>({getPropertyValue:()=>''}),Common:{NotificationCenter:{}}},main:{appOptions:{canPrint:true}},
    info:{language:'en'},pendingRequested:false,fontRefreshRequested:false,saveAsTicket:null,t:key=>key,status(){},fail:error=>{throw error},
    exportAs:async()=>{throw Error('direct export must not run for PDF')},openPrint:print=>panel.push(print),setTimeout:fn=>fn(),
@@ -161,7 +161,7 @@ test('choosing PDF in Export a copy or Save As opens the print panel instead of 
 function systemDialogEnv(format,selected='pdf'){
  const log=[],timers=[];
  const operation={id:'op1',progress(){},phase(){},finish(){},fail(){}};
- const context=vm.createContext({AbortController,Error,Object,Promise,Date,window:{},abort:null,savingAs:false,operationBusy:false,choosingSaveAs:false,
+ const context=vm.createContext({AbortController,Error,Object,Promise,Date,window:{},abort:null,savingAs:false,operationBusy:false,choosingSaveAs:false,backstage:null,
   controller:{canSave:()=>true,beginOperation:()=>operation,snapshot:async()=>{},confirmUnprotectedExport:async()=>true,exportCopy:async target=>log.push(['export',target])},
   file:{format,token:'tok'},saveAsTicket:null,pdfDestination:null,pendingRequested:false,fontRefreshRequested:false,info:{language:'en',strings:{}},
   EOOperationFeedback:{paint:async()=>{}},status(){},t:key=>key,script:async()=>{},buttons(){},fail:error=>log.push(['fail',error.message]),

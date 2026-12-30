@@ -6,7 +6,7 @@ const mainPath=path.resolve(__dirname,'../../desktop/main.cjs'),requireDesktop=c
 const {DocumentRegistry}=requireDesktop('./document-registry.cjs'),{DocumentFiles}=requireDesktop('./document-files.cjs'),files=requireDesktop('./files.cjs');
 const main=fs.readFileSync(mainPath,'utf8');
 const part=(start,end)=>{const at=main.indexOf(start),to=main.indexOf(end,at+1);assert(at>=0&&to>at);return main.slice(at,to);};
-const source=part('function enqueueFile(','// Lock files next to open documents')+part('async function routedSession(','async function openFile(')+part('async function openFile(','const CLOSE_SAVE_TIMEOUT')+part('async function operation(','function operationStage(');
+const source=part('function enqueueFile(','// Lock files next to open documents')+part('async function routedSession(','async function openFile(')+part('async function openFile(','const CLOSE_SAVE_TIMEOUT')+part('async function operation(','function operationStage(')+part('function canAutoSave(','async function select(');
 const deferred=()=>Promise.withResolvers();
 async function fixture(t,openInTabs){
  const temporary=await fsp.mkdtemp(path.join(os.tmpdir(),'eo-system-home-')),filename=path.join(temporary,'External.txt');

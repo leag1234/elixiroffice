@@ -74,6 +74,75 @@ async function boot({extraArgs=[],platform=process.platform,document=false,failR
 test('fresh clean Home closes without a save/recovery error prompt',{timeout:20000},async()=>{
  const env=await boot();try{env.window.close();const completion=env.ownerCloseCompletion();assert(completion&&typeof completion.then==='function');await completion;assert.equal(env.window.closed,true);assert.deepEqual(env.dialogs,[]);assert.equal(env.removeCalls,0)}finally{await env.cleanup()}
 });
+test('desktop AutoSave is opt-in, writes in place and preserves external edits',async()=>{
+ const env=await boot({document:true});
+ try{
+  const target=path.join(env.directory,'test.docx'),original=await fs.readFile(target);
+  const write=value=>env.invoke('auto-save',env.selected.token,new Uint8Array(Buffer.from(value)));
+  assert.equal(env.selected.autoSaveEligible,true);
+  assert.equal(env.selected.autoSaveEnabled,false);
+  assert.equal(await env.invoke('auto-save-enabled'),false);
+  assert.equal(await write('PKfirst edit'),null);
+  assert.deepEqual(await fs.readFile(target),original);
+  await env.invoke('auto-save-settings',true);
+  assert.equal(JSON.parse(await fs.readFile(path.join(env.directory,'desktop-settings.json'))).autoSaveEnabled,true);
+  assert.equal(await write('PKfirst edit'),null,'changing the default must not enable an already open document');
+  assert.equal((await env.invoke('auto-save-document',env.selected.token,true)).autoSaveEnabled,true);
+  assert.equal((await write('PKfirst edit')).recoveryVersion,1);
+  assert.equal((await write('PKsecond edit')).recoveryVersion,2);
+  assert.equal(await fs.readFile(target,'utf8'),'PKsecond edit');
+  await fs.writeFile(target,'PKexternal edit');
+  await assert.rejects(write('PKthird edit'),/original changed on disk/i);
+  assert.equal(await fs.readFile(target,'utf8'),'PKexternal edit');
+  await env.invoke('auto-save-settings',false);
+  assert.equal((await env.invoke('auto-save-document',env.selected.token,false)).autoSaveEnabled,false);
+  assert.equal(await write('PKthird edit'),null);
+  assert.deepEqual(env.saveDialogs,[]);
+  assert.deepEqual(env.dialogs,[]);
+ }finally{await env.cleanup()}
+});
+test('desktop AutoSave default applies to new tabs, switches stay document-scoped, and first Save enables eligibility',async()=>{
+ const env=await boot({document:true,fontSettings:{openInTabs:true,autoSaveEnabled:false}});
+ try{
+  const first=env.selected,bytes=new Uint8Array(Buffer.from('PKedit'));
+  await env.invoke('auto-save-settings',true);
+  await env.invoke('new','docx');
+  const second=env.documents.at(-1),selected=await env.invokeFor(second,'initial');
+  assert.notEqual(selected.token,first.token);
+  assert.equal(selected.autoSaveEnabled,true);
+  assert.equal(selected.autoSaveEligible,false);
+  assert.equal(await env.invokeFor(second,'auto-save',selected.token,bytes),null);
+  assert.equal(await env.invoke('auto-save',first.token,bytes),null);
+  await assert.rejects(env.invokeFor(second,'auto-save-document',first.token,true),/No active document handle/);
+  const dest=path.join(env.directory,'new.docx');env.saveResponses.push({filePath:dest});
+  const saved=await env.invokeFor(second,'save',selected.token,bytes,false);
+  assert.equal(saved.autoSaveEligible,true);assert.equal(saved.autoSaveEnabled,true);
+  await env.invoke('auto-save-settings',false);
+  assert.ok(await env.invokeFor(second,'auto-save',selected.token,new Uint8Array(Buffer.from('PKnext edit'))));
+  assert.equal((await env.invokeFor(second,'auto-save-document',selected.token,false)).autoSaveEnabled,false);
+  assert.equal(await env.invokeFor(second,'auto-save',selected.token,bytes),null);
+  await env.invoke('auto-save-document',first.token,true);
+  assert.ok(await env.invoke('auto-save',first.token,bytes));
+  assert.equal(await env.invoke('auto-save-enabled'),false,'a document switch must not persist the global default');
+ }finally{await env.cleanup()}
+});
+test('desktop AutoSave cannot open a chooser for an ineligible document',async()=>{
+ const env=await boot({document:true,fontSettings:{autoSaveEnabled:true}});
+ try{
+  const write=()=>env.invoke('auto-save',env.selected.token,new Uint8Array(Buffer.from('PKedit')));
+  const target=path.join(env.directory,'test.docx'),original=await fs.readFile(target);
+  for(const changes of [{target:null},{sourceFormat:'doc'},{format:'pdf',sourceFormat:'pdf'},{readOnly:true},{temporary:true},{recoveryLocked:true}]){
+   env.evaluate(`registry.run(registry.authorizeDocument(__testEvent),()=>{
+    const current=documentState().current;
+    Object.assign(current,{target:${JSON.stringify(target)},sourceFormat:'docx',format:'docx',readOnly:false,temporary:false,recoveryLocked:false},${JSON.stringify(changes)});
+   })`);
+   assert.equal(await write(),null);
+  }
+  assert.deepEqual(await fs.readFile(target),original);
+  assert.deepEqual(env.saveDialogs,[]);
+  assert.deepEqual(env.dialogs,[]);
+ }finally{await env.cleanup()}
+});
 test('cleanup failure plus Cancel retains unsaved guard; close-pending rejects a late recovery',async()=>{
  const env=await boot({document:true,failRemove:true});
  try{
@@ -295,7 +364,7 @@ test('renderer save-close unlocks after cancelled save, rejected save or rejecte
  const match=sourceText.match(/eoDesktop\.onAction\((async \(action,details\)=>\{[\s\S]*?)\n\}\);/);assert(match);
  for(const mode of ['cancel','save-rejection','ack-rejection']){
   let handler,failures=0;
-  const context={closeCheck:true,choosingSaveAs:false,pendingRequested:false,fontRefreshRequested:false,setTimeout,
+  const context={backstage:null,closeCheck:true,choosingSaveAs:false,pendingRequested:false,fontRefreshRequested:false,setTimeout,
    save:async()=>{if(mode==='save-rejection')throw Error('Injected save error');return mode!=='cancel'},
    fail:()=>{failures++},eoDesktop:{onAction:fn=>{handler=fn},closeCancelled:async()=>{},closeSaved:async()=>{throw Error('Injected acknowledgement error')}}};
   vm.runInNewContext('eoDesktop.onAction('+match[1]+'\n});',context);
@@ -405,7 +474,7 @@ test('native actions wait for Save As selection while close lock/resume remain r
  const sourceText=require('node:fs').readFileSync(path.join(__dirname,'../../desktop/renderer.js'),'utf8');
  const match=sourceText.match(/eoDesktop\.onAction\((async \(action,details\)=>\{[\s\S]*?)\n\}\);/);assert(match);
  let handler,calls=0;
- const context={closeCheck:false,choosingSaveAs:true,pendingRequested:false,fontRefreshRequested:false,
+ const context={backstage:null,closeCheck:false,choosingSaveAs:true,pendingRequested:false,fontRefreshRequested:false,
   eoDesktop:{onAction:fn=>{handler=fn}},run:()=>{calls++}};
  vm.runInNewContext('eoDesktop.onAction('+match[1]+'\n});',context);
  await handler('open');assert.equal(calls,0);
