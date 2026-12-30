@@ -8,7 +8,7 @@ function fixture(){
  const LF={desktopPolicy:null,hasConsent(){return !!this.consent},setConsent(v){this.consent=v},setStatus(v){states.push(v)},readList:async()=>[],register:()=>['Public Font'],guiFonts:n=>n.map(name=>({name})),enable:async()=>{enabled++}};
  const win={Common:{ElixirLocalFonts:LF},EOComputerFonts:{install(){installed++;LF.desktopPolicy={}}}};
  const api={sync_InitEditorFonts:fonts=>synced.push(fonts)},session={win,api,file:{token:'public-token'},controller:{}};
- const context={window:{EOLocalSession:session},frame:win,file:session.file,controller:session.controller,opening:false,operationBusy:false,choosingSaveAs:false,closeCheck:false,pendingRequested:false,fontRefreshRequested:false,fontRefreshRunning:false,fontRefreshNotify:false,
+ const context={backstage:null,window:{EOLocalSession:session},frame:win,file:session.file,controller:session.controller,opening:false,operationBusy:false,choosingSaveAs:false,closeCheck:false,pendingRequested:false,fontRefreshRequested:false,fontRefreshRunning:false,fontRefreshNotify:false,
   eoDesktop:{fontPermission:async()=>permission,fontIndex:async()=>({system:[]}),onAction:fn=>{action=fn}},
   script:async()=>{},status:value=>messages.push(value),t:k=>k,setTimeout:fn=>scheduled.push(fn),buttons:busy=>{context.operationBusy=busy},refreshHome:async()=>{},$:()=>({hidden:true}),drainPending(){}};
  vm.createContext(context);vm.runInContext(source.slice(source.indexOf('async function installFonts('),source.indexOf('async function drainPending(')),context);

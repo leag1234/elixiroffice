@@ -27,11 +27,12 @@ function fixture({home=false,bodyInvoker=false,closedInvoker=false,pending=false
  if(bodyInvoker)invoker=document.body;
  if(closedInvoker){const old=element('dialog');old.className='desktop-options';old.open=false;invoker=element('button');old.append(invoker);}
  document.activeElement=invoker;
- const context={document,frame:originalFrame,file:originalFile,controller:originalController,main:null,
+ const context={document,frame:originalFrame,file:originalFile,controller:originalController,main:null,info:{},
   t:x=>x,eoDesktop:{interfaceSize:async()=>({value:100,levels:require('../../desktop/interface-size.cjs').levels}),interfaceSizeSet:async value=>{interfaceSaved.push(require('../../desktop/interface-size.cjs').validate(value));return {value};},languageOptions:async()=>({value:'',active:'en',system:'en',locales:[{language:'en',name:'English'},{language:'de',name:'Deutsch'},{language:'fr',name:'français'}]}),languageSettings:async value=>languageSaved.push(value),restart:async()=>restarts.push(true),releaseOptions:async()=>({enabled:true}),releaseSettings:async()=>{},windowOptions:async()=>({customTitleBar,customTitleBarAvailable,openInTabs,showHomeTab,effectiveFrame:'native'}),windowSettings:async value=>windowSaved.push(value),recoveryOptions:async()=>({enabled:false,seconds:30}),author:()=>pending?new Promise(r=>release=r):Promise.resolve('Public author'),recoverySettings:async()=>{},authorSave:async v=>v},
   modal:()=>{const box=element('dialog');box.className='desktop-options';box.open=true;boxes.push(box);document.activeElement=document.body;opened();return box;},
   addFontOptions:async()=>{},modalButton:(box,label,fn)=>{const b=element('button');b.textContent=label;b.action=fn;box.append(b);return b;}
  };
+ context.eoDesktop.autoSaveEnabled=async()=>false;
  vm.createContext(context);vm.runInContext(source.slice(start,end)+'\nthis.runOptions=showOptions;',context);
  const open=async()=>{const result=context.runOptions();await opening;return {box:boxes.at(-1),result};};
  const clear=()=>focused.splice(0);const close=box=>{box.close();clear();box.dispatchClose();};
@@ -127,6 +128,18 @@ test('General interface size offers bounded presets and persists only after expl
  assert.equal(field.value,'100');assert.deepEqual(field.children.map(node=>node.textContent),['80%','90%','100%','110%','125%','150%','175%','200%']);
  field.value='125';assert.deepEqual(f.interfaceSaved,[]);
  await nodes.find(node=>node.className==='btn btn-primary').action();assert.deepEqual(f.interfaceSaved,[125]);
+});
+test('Options persists AutoSave only when the user applies a changed setting',async()=>{
+ const f=fixture(),saved=[];
+ f.context.eoDesktop.autoSaveSettings=async enabled=>saved.push(enabled);
+ const {box,result}=await f.open();await result;
+ const all=node=>[node,...(node.children||[]).flatMap(all)],nodes=all(box);
+ const checkbox=nodes.find(node=>node.id==='auto-save-enabled');
+ assert.equal(checkbox.checked,false);
+ assert.equal(nodes.find(node=>node.id==='auto-save-default-note').textContent,'autoSaveDefaultNote');
+ checkbox.checked=true;assert.deepEqual(saved,[]);
+ await nodes.find(node=>node.className==='btn btn-primary').action();
+ assert.deepEqual(saved,[true]);
 });
 test('a failed interface-size write keeps Options open and prevents restart',async()=>{
  const f=fixture(),{box,result}=await f.open();await result;

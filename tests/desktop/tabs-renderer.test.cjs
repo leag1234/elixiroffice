@@ -5,20 +5,25 @@ function fixture(){
  class Node{
   constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.attributes={};this.hidden=false;const classes=new Set();this.classList={toggle:(name,value)=>{if(value)classes.add(name);else classes.delete(name)},contains:name=>classes.has(name)};}
   setAttribute(key,value){this.attributes[key]=value;}append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}
-  contains(){return false;}querySelector(key){return this.children.find(child=>child.tagName===key)||null;}querySelectorAll(){return [];}scrollIntoView(){}focus(){}
+  contains(){return false;}get namespaceURI(){return 'http://www.w3.org/2000/svg';}querySelector(key){return this.children.find(child=>child.tagName===key)||null;}querySelectorAll(){return [];}scrollIntoView(){}focus(){}
  }
  const elements={'#tab-bar':new Node(),'#move-tab':new Node(),'#tabs':new Node(),'#new-tab':new Node(),'#tab-error':new Node(),'#tab-error-text':new Node(),'#tab-error-dismiss':new Node()};
  for(const name of ['quick-access','single-title','single-name','single-dirty','command-search'])elements['#'+name]=new Node();
  const svg=new Node('svg');svg.append(new Node('use'));elements['#single-title'].append(svg);
+ // The quick access buttons come from the shipped markup, so a button the script cannot initialize fails here.
+ const markup=fs.readFileSync(path.join(__dirname,'../../desktop/tabs.html'),'utf8');
+ const buttons=[...markup.matchAll(/<button[^>]*data-quick="([a-z]+)"/g)].map(match=>{const node=new Node('button');node.dataset.quick=match[1];return node;});
+ elements['#command-search']=buttons.find(node=>node.dataset.quick==='search');
+ elements['#quick-access'].querySelectorAll=()=>buttons.filter(node=>node.dataset.quick!=='search');
  let listener,limitListener,resolve;
  const initial=new Promise(done=>{resolve=done;});
  const window={eoTabs:{appearance:()=>Promise.resolve(),onLimit:callback=>{limitListener=callback},onState:callback=>{listener=callback;},initial:()=>initial}};
- const document={addEventListener(){},body:new Node('body'),querySelectorAll:()=>[],documentElement:{},dir:'ltr',activeElement:null,querySelector:key=>elements[key],createElement:tag=>new Node(tag),createElementNS:(_namespace,tag)=>new Node(tag)};
+ const document={addEventListener(){},body:new Node('body'),querySelectorAll:key=>key==='[data-quick]'?buttons:[],documentElement:{},dir:'ltr',activeElement:null,querySelector:key=>elements[key],createElement:tag=>new Node(tag),createElementNS:(_namespace,tag)=>new Node(tag)};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../desktop/tabs.js'),'utf8'),{window,document,Promise,matchMedia:()=>({matches:false,addEventListener(){}})});
  const state=(revision,id)=>({windowId:'owner',revision,activeId:id,documents:[{id,name:id,dirty:false,closing:false,status:'ready'}]});
  const initialize=state=>resolve({strings:{tabsLabel:'Documents',tabNew:'New document',tabClose:'Close {name}',tabCloseHint:'Delete',tabUntitled:'Untitled',tabModified:'Unsaved changes'},language:'en',direction:'ltr',state});
  elements['#tab-error'].hidden=true;
- return {window,elements,state,initialize,emit:value=>listener(value),limit:()=>limitListener(),label:()=>elements['#tabs'].children[0].children[0].children.find(n=>n.className==='document-name').textContent};
+ return {window,elements,buttons,state,initialize,emit:value=>listener(value),limit:()=>limitListener(),label:()=>elements['#tabs'].children[0].children[0].children.find(n=>n.className==='document-name').textContent};
 }
 test('tab changes arriving before initialization are queued and newer state wins',async()=>{
  const f=fixture();assert.doesNotThrow(()=>f.emit(f.state(2,'newer')));
@@ -60,4 +65,14 @@ for(const [name,symbol] of [['Public.docx','word'],['Public.ODT','word'],['Publi
  const tab=f.elements['#tabs'].children[0].children[0],icon=tab.children.find(n=>n.tagName==='svg'),dot=tab.children.find(n=>n.className==='document-dirty');
  assert(icon);assert.equal(icon.attributes['aria-hidden'],'true');assert.equal(icon.children[0].attributes.href,'/example/local-assets/desktop-home/icons.svg#i-'+symbol);
  assert.equal(dot.textContent,'●');assert.equal(dot.attributes['aria-hidden'],'true');assert.equal(tab.attributes['aria-label'],'⁨'+name+'⁩, Unsaved changes');assert.equal(f.label(),name);
+});
+
+test('the shipped quick access buttons initialize, and the AutoSave switch renders as text',async()=>{
+ const f=fixture(),quick=Object.fromEntries(['autosave','save','undo','redo','search'].map(name=>[name,{visible:true,enabled:true,label:name}]));
+ quick.autosave={visible:true,enabled:true,checked:true,label:'AutoSave'};
+ f.initialize({...f.state(1,'one'),effectiveFrame:'compact',quick});await new Promise(setImmediate);
+ assert.equal(f.window.EOTabShellReady,true);
+ const button=name=>f.buttons.find(node=>node.dataset.quick===name);
+ assert.equal(button('autosave').textContent,'AutoSave');assert.equal(button('autosave').attributes['aria-checked'],'true');
+ assert.equal(button('autosave').children.length,0);assert.equal(button('save').children.length,1);
 });

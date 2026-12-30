@@ -47,7 +47,7 @@ function createTabHost({BrowserWindow,WebContentsView,ipcMain,registry,session,r
   if(typeof id!=='string'||!owner.documents.includes(id))throw Error('Document is not in this window');
   const document=registry.document(id);
   if(command==='quick-action'){
-   if(typeof argument!=='string'||!['save','undo','redo','search'].includes(argument))throw Error('Invalid quick action');
+   if(typeof argument!=='string'||!['save','undo','redo','search','autosave'].includes(argument))throw Error('Invalid quick action');
    if(owner.activeId!==id||owner.replacingFrame||owner.closeAllPending||document.closing||document.status!=='ready'||!document.state.current||document.state.busy||document.state.moving||document.state.closePending)return false;
    return typeof actions.quickAction==='function'?registry.run(document,()=>{document.contents.focus();return actions.quickAction(document,argument)}):false;
   }

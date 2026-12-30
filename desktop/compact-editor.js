@@ -6,7 +6,12 @@ window.EOCompactChrome=Object.freeze({create({win,main,bridge,isBusy=()=>false})
  let compact=false,disposed=false,last='',saved,observer,searchFrame,quickAccess=true;
  const clean=value=>String(value||'').replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,200);
  const node=button=>button?.$el?.[0]||button?.el;
+ const autoSaveSwitch=()=>doc.querySelector('#box-document-title .eo-desktop-autosave button');
  function control(name){
+  if(name==='autosave'){
+   const element=autoSaveSwitch();
+   return {visible:!!element,enabled:!!element&&!element.disabled&&!isBusy(),checked:element?.getAttribute('aria-checked')==='true',label:clean(element?.getAttribute('aria-label'))};
+  }
   if(name==='search'){
    if(bar)return {visible:!!bar.$input?.[0],enabled:!!bar.$input?.[0]&&!isBusy(),label:clean(bar.$input?.[0]?.placeholder||bar.txtSearch||'Search')};
    const button=header?.btnSearch,element=node(button),visible=!!element&&element.nodeType===1&&!element.classList.contains('hidden')&&win.getComputedStyle(element).display!=='none';
@@ -26,7 +31,7 @@ window.EOCompactChrome=Object.freeze({create({win,main,bridge,isBusy=()=>false})
  }
  function publish(){
   if(disposed)return;attachSearch();
-  const state=Object.fromEntries(['save','undo','redo','search'].map(name=>[name,control(name)])),key=JSON.stringify(state);
+  const state=Object.fromEntries(['autosave','save','undo','redo','search'].map(name=>[name,control(name)])),key=JSON.stringify(state);
   if(key===last)return;last=key;void bridge.chromeState(state).catch(()=>{last=''});
  }
  function setQuickAccess(value){quickAccess=value!==false;publish();}
@@ -62,7 +67,7 @@ window.EOCompactChrome=Object.freeze({create({win,main,bridge,isBusy=()=>false})
  return Object.freeze({
   configure,setQuickAccess,refresh:publish,
   perform(name){
-   if(disposed||!compact||!['save','undo','redo','search'].includes(name))return false;
+   if(disposed||!compact||!['autosave','save','undo','redo','search'].includes(name))return false;
    attachSearch();const state=control(name);if(!state.visible||!state.enabled)return false;
    if(name==='search'){
     // Moving focus between native WebContents lets the SDK focus its canvas.
@@ -73,6 +78,7 @@ window.EOCompactChrome=Object.freeze({create({win,main,bridge,isBusy=()=>false})
      if(bar?.focusSearch)bar.focusSearch();else (header.btnSearch.cmpEl?.[0]||node(header.btnSearch)?.querySelector('button')||node(header.btnSearch))?.click();
     })});
    }
+   else if(name==='autosave')autoSaveSwitch().click();
    else header.fireEvent(name,header);
    return true;
   },

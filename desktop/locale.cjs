@@ -32,6 +32,8 @@ async function load(assets,preferred,display){
  const language=choose(preferred,supported),strings=JSON.parse(await fs.readFile(path.join(home,'i18n',language+'.json'),'utf8'));
  const safety=require('./save-messages.cjs');
  strings.saveRestoreUncertain||=safety[language]||safety.en;
+ const autoSave=require('./autosave-strings.cjs');
+ Object.assign(strings,autoSave[language]||autoSave.en);
  return {language,strings,supported};
 }
 module.exports={match,choose,region,load};

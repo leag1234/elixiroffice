@@ -41,7 +41,7 @@ function setup(){
  const feedback={dispose(){},reset(){}};
  const context={
   window,Worker,AbortController,info:{language:'en',strings:{}},opening:false,editor:null,
-  frame:null,main:null,controller:null,abort:null,compactChrome:null,pdfCompatibility:null,
+  frame:null,main:null,controller:null,abort:null,backstage:null,compactChrome:null,pdfCompatibility:null,
   recoveryNotified:null,lastRecovery:null,lastOperation:null,openingOperation:null,file:null,feedback:null,
   EOMarkdownWriter:{},EODesktopAI:async()=>{},buttons(){},installFonts:async()=>{},
   $:()=>buttonState,t:key=>key,status(){},script:async(f,url)=>{scripts.push(url);if(url.endsWith('/wasm-convert/api.js'))f.EOWasmConvert={formats:{},convert(){}};},refreshHome:async()=>{},
