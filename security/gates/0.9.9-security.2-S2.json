@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "gate": "S2",
+  "purpose": "pre-publish",
+  "timestamp_utc": "2026-12-31T11:57:50.345253Z",
+  "version": "0.9.9-security.2",
+  "commit": "27cb18c402ce7e227f672a075d65de182c47ef28",
+  "archive_sha256": "fbf5889e10fbf575e6db2f9127ea9e4ef2a256bb1eebeeefc38d6896662e7a90",
+  "build_id": "plain c599e3431e56, murena e2f10f432b4c (hardy)",
+  "scanners": [
+    {
+      "scanner": "electron_chromium_security_releases",
+      "result": "reviewed",
+      "counts": {
+        "desktop_not_published": 1
+      }
+    },
+    {
+      "scanner": "node_security_releases",
+      "result": "pass",
+      "counts": {
+        "embedded_24_24_0_is_newest_24": 1
+      }
+    },
+    {
+      "scanner": "cisa_kev",
+      "result": "pass",
+      "counts": {
+        "catalog_2026_12_30_relevant_entries": 0
+      }
+    },
+    {
+      "scanner": "github_advisories_shipped_dependencies",
+      "result": "reviewed",
+      "counts": {
+        "packages_checked": 453,
+        "packages_with_advisories_not_affected": 6
+      }
+    },
+    {
+      "scanner": "osv_delta",
+      "result": "pass",
+      "counts": {
+        "new_affected_since_S1": 0
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "CVE-2026-162252, CVE-2026-162253, CVE-2026-162251 (ws)",
+      "component": "ws in the docservice binary",
+      "severity": "high",
+      "status": "fixed",
+      "reason": "ws 8.23.4 read in both built images."
+    },
+    {
+      "id": "Node.js 2026-12-09 security release",
+      "component": "service binaries",
+      "severity": "high",
+      "status": "fixed",
+      "reason": "node-v24.24.0 read in the four service binaries of both images."
+    },
+    {
+      "id": "CVE-2026-62985",
+      "component": "request-filtering-agent 2.0.1",
+      "severity": "high",
+      "status": "deferred",
+      "reason": "Not affected: own wrapper requestFilteringAgent.js with a regression test."
+    },
+    {
+      "id": "CVE-2026-144616",
+      "component": "axios 1.21.0",
+      "severity": "medium",
+      "status": "deferred",
+      "reason": "Not affected: browser issue with a slash-only baseURL; no baseURL in the server code. Next dependency refresh."
+    },
+    {
+      "id": "node-forge 1.4.5, js-yaml 4.3.2, mysql2 3.24.6, tedious 18.6.2",
+      "component": "server dependencies",
+      "severity": "high",
+      "status": "deferred",
+      "reason": "Not affected, verdicts of the daily reviews of 2026-12-30 and 2026-12-31; next dependency refresh."
+    }
+  ],
+  "sources_checked": [
+    {
+      "source": "CISA KEV catalog 2026.12.30",
+      "date": "2026-12-31",
+      "result": "no entry for a shipped component"
+    },
+    {
+      "source": "Euro-Office core and server, main and stable-9.3",
+      "date": "2026-12-31",
+      "result": "no new commit since S1"
+    },
+    {
+      "source": "OSV API on the 453 packages of the server lock files",
+      "date": "2026-12-31",
+      "result": "6 packages with advisories, none affected"
+    },
+    {
+      "source": "Trivy, both images after the build",
+      "date": "2026-12-31",
+      "result": "0 critical, 0 high, 251 medium, 29 low; none with a fixed version"
+    },
+    {
+      "source": "runtime checks",
+      "date": "2026-12-31",
+      "result": "both images: healthcheck true, api.js 200, /docbuilder 403, /converter without token error -8, docx/xlsx/pptx/CFF docx to pdf OK; Nextcloud 33 with the ONLYOFFICE connector: open, edit, close and saved text OK for docx, xlsx and pptx"
+    }
+  ],
+  "operator": "lead"
+}

@@ -60,12 +60,49 @@ Excel references) before it is integrated.
 Every release follows the two mandatory checks in [docs/release-security-gate.md](docs/release-security-gate.md):
 a pre-build check (S1, valid 6 hours) and a pre-publication check (S2, valid 3 hours).
 
+### 2027-01-01 (server security update 0.9.9-security.3)
+
+- **Current server image:** `ghcr.io/leag1234/elixiroffice-server:v0.9.9-security.3` (`sha256:cfa4c372ede43dea4409962f39db9e543d60b2c1811790cef612743f3ac00295`). Source: release `v0.9.9-security.3`, archive SHA-256 `e8e59823d0654a4473a7fc4267e9bd92ff08c42ab1432f0aabf338a228c424f1`. It replaces 0.9.9-security.2.
+- **Fix, custom functions stored in a spreadsheet:** a spreadsheet can carry custom functions, which are program code. That code ran as soon as the spreadsheet was opened in the editor, without the macro question, and on the server during a conversion, for example to PDF. Now the editor asks first, as it does for macros, and the converter never runs it. Severity high, no CVE. The fix comes from Euro-Office (five commits, public sdkjs branch `security/0.9.9-custom-functions`).
+- **Desktop apps:** they use the same code, so they are affected. The fix comes with 1.0. Until then, open spreadsheets from unknown senders with care.
+- **Document engine image:** by code reading, `elixiroffice-docengine:0.9.9-security.1` is affected too: a conversion runs the code inside its container. Its update comes with 1.0. Until then, do not give it spreadsheets from unknown senders.
+- **Checks (S1 and S2 passed, records in `security/gates/`):**
+  - a harmless test spreadsheet whose custom function writes a word in a cell: with 0.9.9-security.2 the word appears at opening and in the PDF; with 0.9.9-security.3 it does not appear in the PDF, and in the editor only after Yes to the macro question;
+  - spreadsheet engine tests: 1,488 checks of the API page pass; other test pages that fail give the same results before and after the change;
+  - health check, `POST /docbuilder` answers 403, the converter refuses requests without a token;
+  - Word, Excel and PowerPoint documents, and a document with an OpenType/CFF font, convert to PDF;
+  - Nextcloud 33 with the ONLYOFFICE connector: docx, xlsx and pptx open, are edited and are saved, with both images;
+  - Trivy: no critical or high finding in either image, and none with an available fix.
+- **Known limits:** the images still contain OpenSSL 4.0.1 in the converter libraries, and further hardening of the script engine of the converter is not included; both come with 1.0.
+
+### 2026-12-31 (server security update 0.9.9-security.2)
+
+- **Current server image:** `ghcr.io/leag1234/elixiroffice-server:v0.9.9-security.2` (`sha256:7922f234599a1a38ad3aa18f52ce6f9eba9f807848e05082d44a6a6201cd47f4`). Source: release `v0.9.9-security.2`, archive SHA-256 `fbf5889e10fbf575e6db2f9127ea9e4ef2a256bb1eebeeefc38d6896662e7a90`. It replaces 0.9.9-security.1.
+- **Fix 1, WebSocket library:** `ws` 8.23.0 to 8.23.4 (CVE-2026-162252, CVE-2026-162253, CVE-2026-162251, CVE-2026-162250). Crafted frames could crash or block the document service; by code reading, this can happen before the client's token is checked. Severity high, denial of service, no access to documents. The last of the four did not apply here (message compression is off).
+- **Fix 2, download command:** an editor's download command takes a source address only from a verified token. Before, a signed-in user could make the server fetch a public address of their choice. Severity medium, no CVE.
+- **Fix 3, Node.js:** the service programs contain Node.js 24.24.0 (security release of 2026-12-09) instead of 24.22.1. The record `security/gates/0.9.9-security.1-S1.json` said 24.23.0; that was wrong.
+- **Fix 4, system packages:** Ubuntu packages up to date on 2026-12-31, including SQLite, curl, glibc, expat and sudo.
+- Fixes 1 to 3 are in the public server branch `security/0.9.9-ws`. The desktop apps are not concerned by fixes 1 to 4.
+- **Checks (S1 and S2 passed, records in `security/gates/`):**
+  - server unit tests: 1,219 passed, 1 skipped (run before the Node.js change);
+  - `ws` 8.23.4 and Node.js 24.24.0 read in the finished images, standard and Murena;
+  - health check, `POST /docbuilder` answers 403, the converter refuses requests without a token;
+  - Word, Excel and PowerPoint documents, and a document with an OpenType/CFF font, convert to PDF;
+  - Nextcloud 33 with the ONLYOFFICE connector: docx, xlsx and pptx open, are edited and are saved, with both images;
+  - Trivy: no critical or high finding in either image, and none with an available fix.
+  - The `ws` attack itself was not simulated.
+- **Known limit:** the images still contain OpenSSL 4.0.1 in the converter libraries; the update comes with 1.0.
+
 ### 2026-12-29 (desktop 1.0.0 release candidate 5, build 137)
 
 - Pre-build security check (S1) ran on the release commit; the pre-publication check (S2) runs before publication.
   Desktop production dependencies: 0 high or critical.
-- Desktop: Electron 45.8.2 (Chromium 156.0.8078.159, Node.js 24.24.0) is unchanged. No Chrome stable or extended stable
-  security release appeared after the fixes of 2026-12-17 that it contains.
+- Desktop: Electron 45.8.2 (Chromium 156.0.8078.159, Node.js 24.24.0) is unchanged.
+- Correction of 2026-12-30: this entry first said that Electron 45.8.2 contains all the Chrome fixes of 2026-12-17.
+  Two of high severity are missing: CVE-2026-155243 (use after free in XML/XSLT) and CVE-2026-155245 (use after free in
+  Paint). Release candidates 4 and 5 are affected. Electron 45.8.3, published on 2026-12-30, contains both fixes and
+  will be used for 1.0. Exposure is reduced: the main windows load only local application pages, and the application
+  does not use XSLT.
 - No new security fix in Euro-Office or ONLYOFFICE since the check of release candidate 4.
 
 ### 2026-12-29 (desktop 1.0.0 release candidate 4, build 136)

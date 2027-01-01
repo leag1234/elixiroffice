@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "gate": "S2",
+  "purpose": "pre-publish",
+  "timestamp_utc": "2027-01-01T20:48:34.889762Z",
+  "version": "0.9.9-security.3",
+  "commit": "27cb18c402ce7e227f672a075d65de182c47ef28",
+  "archive_sha256": "e8e59823d0654a4473a7fc4267e9bd92ff08c42ab1432f0aabf338a228c424f1",
+  "build_id": "plain 840ce378b2d9, murena 3d4fe58dcaa1 (hardy)",
+  "scanners": [
+    {
+      "scanner": "electron_chromium_security_releases",
+      "result": "reviewed",
+      "counts": {
+        "desktop_not_published": 1
+      }
+    },
+    {
+      "scanner": "node_security_releases",
+      "result": "pass",
+      "counts": {
+        "embedded_24_24_0_is_newest_24": 1
+      }
+    },
+    {
+      "scanner": "cisa_kev",
+      "result": "pass",
+      "counts": {
+        "catalog_2026_12_31_relevant_entries": 0
+      }
+    },
+    {
+      "scanner": "github_advisories_shipped_dependencies",
+      "result": "reviewed",
+      "counts": {
+        "packages_checked": 453,
+        "packages_with_advisories_not_affected": 6
+      }
+    },
+    {
+      "scanner": "osv_delta",
+      "result": "pass",
+      "counts": {
+        "new_affected_since_S1": 0
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "Custom functions of a spreadsheet run without the macro question (Euro-Office 8f654248b9)",
+      "component": "sdkjs cell, editors and converter",
+      "severity": "high",
+      "status": "fixed",
+      "reason": "Checked in both built images with a harmless workbook: nothing runs in the PDF conversion; in the editor only after Yes to the macro question."
+    },
+    {
+      "id": "doctrenderer script and native object hardening (e07c33f622 and 13 others)",
+      "component": "core doctrenderer",
+      "severity": "medium",
+      "status": "deferred",
+      "reason": "The converter no longer runs the custom functions of a document; the docbuilder API answers 403. With 1.0."
+    },
+    {
+      "id": "CVE-2026-62985",
+      "component": "request-filtering-agent 2.0.1",
+      "severity": "high",
+      "status": "deferred",
+      "reason": "Not affected: own wrapper requestFilteringAgent.js with a regression test."
+    },
+    {
+      "id": "CVE-2026-144616",
+      "component": "axios 1.21.0",
+      "severity": "medium",
+      "status": "deferred",
+      "reason": "Not affected: browser issue with a slash-only baseURL; no baseURL in the server code. Updated in 1.0."
+    },
+    {
+      "id": "node-forge 1.4.5, js-yaml 4.3.2, mysql2 3.24.6, tedious 18.6.2",
+      "component": "server dependencies",
+      "severity": "high",
+      "status": "deferred",
+      "reason": "Not affected, verdicts of the daily reviews; same versions as in 0.9.9-security.2."
+    }
+  ],
+  "sources_checked": [
+    {
+      "source": "CISA KEV catalog 2026.12.31",
+      "date": "2027-01-01",
+      "result": "no entry for a shipped component"
+    },
+    {
+      "source": "Euro-Office core, server, sdkjs and web-apps main",
+      "date": "2027-01-01",
+      "result": "since S1: nothing new after 14:45 UTC (read again 20:50 UTC); before that, server http to https redirect and axios, ai-proxy token operation (already picked for 1.0), core CI only"
+    },
+    {
+      "source": "OSV API on the 453 packages of the server lock files",
+      "date": "2027-01-01",
+      "result": "6 packages with advisories, none affected, same as for security.2"
+    },
+    {
+      "source": "Trivy on both built images",
+      "date": "2027-01-01",
+      "result": "plain and murena: 0 critical, 0 high, 251 medium, 29 low, none with an available fix"
+    },
+    {
+      "source": "runtime checks",
+      "date": "2027-01-01",
+      "result": "both images: healthcheck true, api.js 200, /docbuilder 403, /converter without token error -8, docx/xlsx/pptx/CFF docx to pdf OK; Nextcloud 33 with the ONLYOFFICE connector: open, edit, close and saved text OK for docx, xlsx and pptx"
+    }
+  ],
+  "operator": "lead"
+}

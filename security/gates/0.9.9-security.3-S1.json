@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "gate": "S1",
+  "purpose": "pre-build",
+  "timestamp_utc": "2027-01-01T12:02:37.593872Z",
+  "version": "0.9.9-security.3",
+  "commit": "27cb18c402ce7e227f672a075d65de182c47ef28",
+  "archive_sha256": "e8e59823d0654a4473a7fc4267e9bd92ff08c42ab1432f0aabf338a228c424f1",
+  "build_id": "0.9.9-security.3 plain and murena (hardy), before the build",
+  "scanners": [
+    {
+      "scanner": "osv_canonical_sources",
+      "result": "reviewed",
+      "counts": {
+        "new_since_previous": 0
+      }
+    },
+    {
+      "scanner": "desktop_npm_audit_production",
+      "result": "reviewed",
+      "counts": {
+        "desktop_not_rebuilt": 1
+      }
+    },
+    {
+      "scanner": "trivy_plain_server_image",
+      "result": "reviewed",
+      "counts": {
+        "previous_image_security_2_critical": 0,
+        "previous_image_security_2_high": 0,
+        "rescan_after_build": 1
+      }
+    },
+    {
+      "scanner": "trivy_murena_server_image",
+      "result": "reviewed",
+      "counts": {
+        "previous_image_security_2_critical": 0,
+        "previous_image_security_2_high": 0,
+        "rescan_after_build": 1
+      }
+    },
+    {
+      "scanner": "electron_chromium_security_releases",
+      "result": "reviewed",
+      "counts": {
+        "desktop_not_rebuilt": 1
+      }
+    },
+    {
+      "scanner": "node_security_releases",
+      "result": "reviewed",
+      "counts": {
+        "server_pkg_24_24_0_is_newest_24": 1
+      }
+    },
+    {
+      "scanner": "upstream_security_commits",
+      "result": "reviewed",
+      "counts": {
+        "fixed_in_this_update": 1,
+        "core_hardening_deferred": 3
+      }
+    },
+    {
+      "scanner": "vendored_c_cpp_libraries",
+      "result": "reviewed",
+      "counts": {
+        "new_since_previous": 0
+      }
+    },
+    {
+      "scanner": "ubuntu_usns_server_base",
+      "result": "reviewed",
+      "counts": {
+        "new_for_our_packages": 0
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "Custom functions of a spreadsheet run without the macro question (Euro-Office 8f654248b9)",
+      "component": "sdkjs cell, editors and converter",
+      "severity": "high",
+      "status": "fixed",
+      "reason": "sdkjs security/0.9.9-custom-functions 277f967ac3, five upstream commits; 1488 js-api checks pass, other cell test pages as before the change. To be checked in the built image."
+    },
+    {
+      "id": "doctrenderer script and native object hardening (e07c33f622 and 13 others)",
+      "component": "core doctrenderer",
+      "severity": "medium",
+      "status": "deferred",
+      "reason": "By code reading a document reached these objects through its custom functions, which the converter no longer runs; the docbuilder API answers 403. With the Euro-Office merge before 1.0."
+    },
+    {
+      "id": "OLE directory cycles (upstream PR branch 03b7f8eb54) and ODS number format limits (0457f788ac, 33e10f7c29, 26a94b0cd4)",
+      "component": "core x2t",
+      "severity": "medium",
+      "status": "deferred",
+      "reason": "Converter CPU or memory on a crafted file, bounded by the converter timeout; with the next Euro-Office merge."
+    },
+    {
+      "id": "OpenSSL 4.0.1 prebuilt library in the core",
+      "component": "core third party",
+      "severity": "medium",
+      "status": "deferred",
+      "reason": "Unchanged from 0.9.9; fixed in 1.0."
+    },
+    {
+      "id": "node-forge 1.4.5 and js-yaml 4.3.2",
+      "component": "server",
+      "severity": "high",
+      "status": "deferred",
+      "reason": "Not affected: node-forge only through win-ca, off on Linux; js-yaml only through xmlbuilder2, no YAML is parsed. Updated in 1.0."
+    },
+    {
+      "id": "GHSA-2mw9-3rwf-qwcg, GHSA-f763-mv98-7rv9",
+      "component": "tedious 18.6.2, mysql2 3.24.6 (server)",
+      "severity": "high",
+      "status": "deferred",
+      "reason": "Not affected: the server uses PostgreSQL."
+    }
+  ],
+  "sources_checked": [
+    {
+      "source": "daily security review daily-open.md",
+      "date": "2027-01-01",
+      "result": "custom functions item opened, fixed in source"
+    },
+    {
+      "source": "Euro-Office core, sdkjs and server main",
+      "date": "2027-01-01",
+      "result": "read in the daily review"
+    },
+    {
+      "source": "CISA KEV catalog 2026.12.31",
+      "date": "2027-01-01",
+      "result": "no entry for a shipped component"
+    },
+    {
+      "source": "OSV nightly 2027-01-01",
+      "date": "2027-01-01",
+      "result": "0 new"
+    }
+  ],
+  "operator": "lead"
+}
